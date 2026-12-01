@@ -8,6 +8,7 @@ import {
 import { normalizeRecurringPlanName, normalizeRecurringWeekday } from './recurring'
 import { normalizeAccounts } from './accounts'
 import { normalizeMerchantRules, type MerchantRule } from './csvImport'
+import { normalizeSubscriptions, type Subscription } from './subscriptions'
 import type {
   Account,
   Bill,
@@ -28,6 +29,7 @@ const BILLS_KEY = 'leftly.bills'
 const EXPENSES_KEY = 'leftly.expenses'
 const ACCOUNTS_KEY = 'leftly.accounts'
 const MERCHANT_RULES_KEY = 'leftly.merchantRules'
+const SUBSCRIPTIONS_KEY = 'leftly.subscriptions'
 const LAST_EXPENSE_ACCOUNT_KEY = 'leftly.lastExpenseAccountId'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
@@ -45,6 +47,7 @@ const RESTORE_STORAGE_KEYS = [
   EXPENSES_KEY,
   ACCOUNTS_KEY,
   MERCHANT_RULES_KEY,
+  SUBSCRIPTIONS_KEY,
   RECURRING_TEMPLATES_KEY,
   PAY_PERIOD_HISTORY_KEY,
   CATEGORY_TARGETS_KEY,
@@ -98,6 +101,8 @@ export type LeftlyBackup = {
   accounts?: Account[]
   /** Missing in backups made before bank CSV import existed; restoring those leaves current rules alone. */
   merchantRules?: MerchantRule[]
+  /** Missing in backups made before the subscriptions tracker existed; restoring those leaves current subscriptions alone. */
+  subscriptions?: Subscription[]
 }
 
 export type LeftlyDataSafetyMeta = {
@@ -157,6 +162,7 @@ export function buildLeftlyBackup(params: {
   preferences?: LeftlyPreferences
   accounts?: Account[]
   merchantRules?: MerchantRule[]
+  subscriptions?: Subscription[]
 }): LeftlyBackup {
   const exportedAt = new Date().toISOString()
   const summary = getLeftlyBackupSummary(params)
@@ -181,6 +187,7 @@ export function buildLeftlyBackup(params: {
     preferences: params.preferences,
     accounts: params.accounts,
     ...(params.merchantRules && params.merchantRules.length > 0 ? { merchantRules: params.merchantRules } : {}),
+    ...(params.subscriptions && params.subscriptions.length > 0 ? { subscriptions: params.subscriptions } : {}),
   }
 }
 
@@ -421,7 +428,8 @@ function isLeftlyBackup(value: unknown): value is LeftlyBackup {
     (backup.sortMode === undefined || backup.sortMode === 'amount-desc' || backup.sortMode === 'amount-asc' || backup.sortMode === 'date' || backup.sortMode === 'name') &&
     (backup.preferences === undefined || isLeftlyPreferences(backup.preferences)) &&
     (backup.accounts === undefined || Array.isArray(backup.accounts)) &&
-    (backup.merchantRules === undefined || Array.isArray(backup.merchantRules))
+    (backup.merchantRules === undefined || Array.isArray(backup.merchantRules)) &&
+    (backup.subscriptions === undefined || Array.isArray(backup.subscriptions))
   )
 }
 
@@ -472,6 +480,9 @@ export function saveLeftlyBackup(backup: LeftlyBackup) {
   if (backup.merchantRules !== undefined) {
     saveMerchantRules(normalizeMerchantRules(backup.merchantRules))
   }
+  if (backup.subscriptions !== undefined) {
+    saveSubscriptions(normalizeSubscriptions(backup.subscriptions))
+  }
 }
 
 export type RestoreResult = { ok: true } | { ok: false; error: string; failedKeys?: string[]; rollbackFailedKeys?: string[] }
@@ -502,6 +513,7 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     [PREFERENCES_KEY, normalizePreferences(backup.preferences ?? DEFAULT_PREFERENCES)],
     ...(backup.accounts !== undefined ? [[ACCOUNTS_KEY, normalizeAccounts(backup.accounts)] as [string, unknown]] : []),
     ...(backup.merchantRules !== undefined ? [[MERCHANT_RULES_KEY, normalizeMerchantRules(backup.merchantRules)] as [string, unknown]] : []),
+    ...(backup.subscriptions !== undefined ? [[SUBSCRIPTIONS_KEY, normalizeSubscriptions(backup.subscriptions)] as [string, unknown]] : []),
   ]
 
   const previousValues = new Map<string, string | null>()
@@ -604,6 +616,14 @@ export function loadMerchantRules(): MerchantRule[] {
 
 export function saveMerchantRules(rules: MerchantRule[]) {
   writeJson(MERCHANT_RULES_KEY, rules)
+}
+
+export function loadSubscriptions(): Subscription[] {
+  return normalizeSubscriptions(readJson<unknown>(SUBSCRIPTIONS_KEY, []))
+}
+
+export function saveSubscriptions(subscriptions: Subscription[]) {
+  writeJson(SUBSCRIPTIONS_KEY, subscriptions)
 }
 
 /** The account quick add pre-selects: the last one used. '' means no account. */
@@ -811,6 +831,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(EXPENSES_KEY)
     window.localStorage.removeItem(ACCOUNTS_KEY)
     window.localStorage.removeItem(MERCHANT_RULES_KEY)
+    window.localStorage.removeItem(SUBSCRIPTIONS_KEY)
     window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)

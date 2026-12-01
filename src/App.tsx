@@ -18,6 +18,7 @@ import {
   loadExpenses,
   loadAccounts,
   loadMerchantRules,
+  loadSubscriptions,
   loadPreferences,
   loadDataSafetyMeta,
   loadPayPeriodHistory,
@@ -35,6 +36,7 @@ import {
   saveExpenses,
   saveAccounts,
   saveMerchantRules,
+  saveSubscriptions,
   savePayPeriodHistory,
   restoreLeftlyBackup,
   recordJsonExportInitiated,
@@ -118,6 +120,8 @@ import { getLeftlyCloudConfig } from './lib/cloudConfig'
 import { buildForecast, parseForecastIncome } from './lib/forecast'
 import { PlansSection } from './components/PlansSection'
 import { ImportCsvSection } from './components/ImportCsvSection'
+import { SubscriptionsSection } from './components/SubscriptionsSection'
+import { detectSubscriptionCandidates, type Subscription } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
 import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
@@ -138,7 +142,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'import' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -335,6 +339,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Plan your next paycheck, see cash flow and get smart insights.',
   },
   {
+    key: 'subscriptions',
+    label: 'Subscriptions',
+    helper: 'See what your subscriptions cost each month and year, and when they renew.',
+  },
+  {
     key: 'import',
     label: 'Import transactions',
     helper: 'Bring in spending from a bank CSV file.',
@@ -379,6 +388,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   accounts: 'Accounts',
   plans: 'Plans',
   import: 'Import transactions',
+  subscriptions: 'Subscriptions',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -394,6 +404,7 @@ const initialBills = loadBills()
 const initialExpenses = loadExpenses()
 const initialAccounts = loadAccounts()
 const initialMerchantRules = loadMerchantRules()
+const initialSubscriptions = loadSubscriptions()
 const initialRecurringTemplates = loadRecurringTemplates()
 const initialPayPeriodHistory = loadPayPeriodHistory()
 const initialSortMode = loadSortMode()
@@ -587,6 +598,7 @@ function App() {
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>(initialMerchantRules)
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialSubscriptions)
   // Quick add remembers the last account used, so a daily purchase is two fields and a tap.
   const [quickAddAccountId, setQuickAddAccountId] = useState(() => loadLastExpenseAccountId())
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
@@ -834,6 +846,10 @@ function App() {
   useEffect(() => {
     saveMerchantRules(merchantRules)
   }, [merchantRules])
+
+  useEffect(() => {
+    saveSubscriptions(subscriptions)
+  }, [subscriptions])
 
   useEffect(() => {
     saveLastExpenseAccountId(quickAddAccountId)
@@ -1430,7 +1446,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
@@ -1450,6 +1466,7 @@ function App() {
         activeTab === 'categories' ||
         activeTab === 'plans' ||
         activeTab === 'import' ||
+        activeTab === 'subscriptions' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -1633,6 +1650,7 @@ function App() {
       preferences,
       accounts,
       merchantRules,
+      subscriptions,
     })
 
     const filename = getBackupFilename()
@@ -2192,6 +2210,7 @@ function App() {
     const nextExpenses = loadExpenses()
     const nextAccounts = loadAccounts()
     const nextMerchantRules = loadMerchantRules()
+    const nextSubscriptions = loadSubscriptions()
     const nextRecurringTemplates = loadRecurringTemplates()
     const nextHistory = loadPayPeriodHistory()
     const nextCustomCategories = loadCustomCategories()
@@ -2208,6 +2227,7 @@ function App() {
     setAccounts(nextAccounts)
     setRecurringTemplates(nextRecurringTemplates)
     setMerchantRules(nextMerchantRules)
+    setSubscriptions(nextSubscriptions)
     setPayPeriodHistory(nextHistory)
     setPreferences(nextPreferences)
     setCustomCategories(nextCustomCategories)
@@ -2844,6 +2864,20 @@ function App() {
     finishConfirmation()
   }
 
+  const subscriptionCandidates = useMemo(
+    () => detectSubscriptionCandidates([...expenses, ...payPeriodHistory.flatMap((snapshot) => snapshot.expenses)], subscriptions),
+    [expenses, payPeriodHistory, subscriptions],
+  )
+
+  function deleteSubscription(subscription: Subscription) {
+    const index = subscriptions.findIndex((item) => item.id === subscription.id)
+    if (index === -1) return
+    setSubscriptions((current) => current.filter((item) => item.id !== subscription.id))
+    offerUndo(`Deleted subscription “${subscription.name}”.`, () => {
+      setSubscriptions((current) => reinsertAt(current, subscription, index))
+    })
+  }
+
   function deleteAccount(account: Account) {
     const index = accounts.findIndex((item) => item.id === account.id)
     if (index === -1) return
@@ -2937,6 +2971,7 @@ function App() {
     setExpenses([])
     setAccounts([])
     setMerchantRules([])
+    setSubscriptions([])
     setQuickAddAccountId('')
     setRecurringTemplates([])
     setPayPeriodHistory([])
@@ -3795,6 +3830,21 @@ function App() {
             </SectionShell>
           ) : null}
 
+          {activeTab === 'subscriptions' ? (
+            <SectionShell title="Subscriptions" description="What your subscriptions cost and when they renew.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <SubscriptionsSection
+                subscriptions={subscriptions}
+                candidates={subscriptionCandidates}
+                formatCurrency={formatCurrency}
+                onAdd={(subscription) => setSubscriptions((current) => [...current, subscription])}
+                onUpdate={(subscription) => setSubscriptions((current) => current.map((item) => (item.id === subscription.id ? subscription : item)))}
+                onDelete={deleteSubscription}
+                onOpenBillPlan={() => setActiveTab('recurring')}
+              />
+            </SectionShell>
+          ) : null}
+
           {activeTab === 'import' ? (
             <SectionShell title="Import transactions" description="Bring in spending from your bank’s CSV file.">
               <MoreBackBar onBack={openMoreMenu} />
@@ -3818,7 +3868,8 @@ function App() {
                 onAdd={(account) => setAccounts((current) => [...current, account])}
                 onUpdate={(account) => setAccounts((current) => current.map((item) => (item.id === account.id ? account : item)))}
                 onDelete={deleteAccount}
-                onOpenBillPlan={() => setActiveTab('recurring')}
+                subscriptionCount={subscriptions.filter((item) => item.active).length}
+                onOpenSubscriptions={() => setActiveTab('subscriptions')}
                 formatCurrency={formatCurrency}
               />
             </SectionShell>

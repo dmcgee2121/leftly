@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 // Phone-only bottom navigation: four tabs with icons plus a raised Quick Add button in the middle.
 
-export type MobileTabId = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
+export type MobileTabId = 'overview' | 'quick-add' | 'activity' | 'plans' | 'more'
 
 type MobileTabBarProps = {
   activeTab: MobileTabId | null
@@ -13,8 +13,8 @@ type MobileTabBarProps = {
   isMoreOpen: boolean
   onOverview: () => void
   onQuickAdd: () => void
-  onBillPlan: () => void
-  onHistory: () => void
+  onActivity: () => void
+  onPlans: () => void
   onMore: () => void
 }
 
@@ -45,18 +45,17 @@ const icons = {
       <path d="M10 20v-5h4v5" />
     </Icon>
   ),
-  billPlan: (
+  transactions: (
     <Icon>
-      <rect x="4" y="5" width="16" height="15" rx="2.5" />
-      <path d="M4 10h16M9 3v4M15 3v4" />
-      <path d="m9 15 2 2 4-4" />
+      <path d="M7 4h10a1.5 1.5 0 0 1 1.5 1.5V20l-2.25-1.5L14 20l-2-1.5L10 20l-2.25-1.5L5.5 20V5.5A1.5 1.5 0 0 1 7 4Z" />
+      <path d="M9 9h6M9 13h6" />
     </Icon>
   ),
-  history: (
+  plans: (
     <Icon>
-      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
-      <path d="M3 4v4h4" />
-      <path d="M12 8v4l3 2" />
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="m7.5 14 3.5-4 3 2.5 4.5-5.5" />
     </Icon>
   ),
   more: (
@@ -117,15 +116,15 @@ export function MobileTabBar({
   isMoreOpen,
   onOverview,
   onQuickAdd,
-  onBillPlan,
-  onHistory,
+  onActivity,
+  onPlans,
   onMore,
 }: MobileTabBarProps) {
   return (
     <nav aria-label="Main" className="leftly-tab-bar md:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-5 items-end">
         <TabButton label="Overview" ariaLabel="Go to Overview" icon={icons.overview} isActive={activeTab === 'overview'} onClick={onOverview} />
-        <TabButton label="Bill Plan" ariaLabel="Go to Bill Plan" icon={icons.billPlan} isActive={activeTab === 'recurring'} onClick={onBillPlan} />
+        <TabButton label="Transactions" ariaLabel="Go to Transactions" icon={icons.transactions} isActive={activeTab === 'activity'} onClick={onActivity} />
         <div className="flex justify-center">
           <button
             type="button"
@@ -139,7 +138,7 @@ export function MobileTabBar({
             {icons.plus}
           </button>
         </div>
-        <TabButton label="History" ariaLabel="Go to History" icon={icons.history} isActive={activeTab === 'history'} onClick={onHistory} />
+        <TabButton label="Plans" ariaLabel="Go to Plans" icon={icons.plans} isActive={activeTab === 'plans'} onClick={onPlans} />
         <TabButton
           label="More"
           ariaLabel="Open More"

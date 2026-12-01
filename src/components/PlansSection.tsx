@@ -34,6 +34,7 @@ export function PlansSection({
   onOpenGoals,
   debtSummary,
   onOpenDebt,
+  onOpenCashFlow,
 }: {
   forecast: ForecastViewModel
   horizon: PlanningHorizon
@@ -46,6 +47,7 @@ export function PlansSection({
   onOpenGoals: () => void
   debtSummary: { count: number; balance: number; minPayments: number }
   onOpenDebt: () => void
+  onOpenCashFlow: () => void
 }) {
   return (
     <div className="grid gap-3">
@@ -72,9 +74,15 @@ export function PlansSection({
         </button>
       </PlanCard>
 
+      <PlanCard icon={icons.chart} title="4-week cash flow" caption="See your balance week by week from paychecks, bills and spending.">
+        <button type="button" onClick={onOpenCashFlow} className="button-secondary w-full" aria-label="Open 4-week cash flow">
+          View cash flow
+        </button>
+      </PlanCard>
+
       <PlanCard
-        icon={icons.chart}
-        title="Cash flow"
+        icon={icons.calendar}
+        title="Planning horizon"
         caption={horizon.available && !horizon.emptyReason ? `${horizon.horizonLabel}: ${formatCurrency(horizon.totalProjectedAmount)} scheduled from your Bill Plan.` : 'Add Bill Plan items to see future pay periods.'}
       >
         <button type="button" onClick={onOpenHorizon} className="button-secondary w-full" aria-label="View planning horizon">

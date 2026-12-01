@@ -1407,6 +1407,15 @@ function App() {
     })
   }
 
+  function undoImport(batchId: string) {
+    const removed = expenses.filter((expense) => expense.importBatchId === batchId)
+    if (removed.length === 0) return
+    setExpenses((current) => current.filter((expense) => expense.importBatchId !== batchId))
+    offerUndo(`Removed ${removed.length} imported ${removed.length === 1 ? 'expense' : 'expenses'}.`, () => {
+      setExpenses((current) => [...removed, ...current])
+    })
+  }
+
   function handleInsightAction(action: InsightAction) {
     if (action === 'forecast') openForecast()
     else if (action === 'bills') setActiveTab(dueSoonBills.some((item) => item.bill.source !== 'recurring') ? 'bill' : 'recurring')
@@ -4028,6 +4037,7 @@ function App() {
                 rules={merchantRules}
                 formatCurrency={formatCurrency}
                 onImport={importTransactions}
+                onUndoImport={undoImport}
               />
             </SectionShell>
           ) : null}

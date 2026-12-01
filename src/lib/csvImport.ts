@@ -358,7 +358,7 @@ export function buildImportPreview(params: {
 }
 
 /** Turn the chosen preview rows into saved expenses. */
-export function importRowsToExpenses(rows: ImportRow[], accountId: string | undefined, createdAt = new Date().toISOString()): Expense[] {
+export function importRowsToExpenses(rows: ImportRow[], accountId: string | undefined, createdAt = new Date().toISOString(), importBatchId: string = crypto.randomUUID()): Expense[] {
   return rows.map((row) => ({
     id: crypto.randomUUID(),
     name: row.name,
@@ -366,6 +366,7 @@ export function importRowsToExpenses(rows: ImportRow[], accountId: string | unde
     date: row.date,
     category: row.category,
     source: 'manual' as const,
+    importBatchId,
     createdAt,
     ...(accountId ? { accountId } : {}),
   }))
@@ -374,4 +375,30 @@ export function importRowsToExpenses(rows: ImportRow[], accountId: string | unde
 /** Keep saved rules pointing at a category after it is renamed or replaced. */
 export function renameRuleCategory(rules: MerchantRule[], from: BudgetCategory, to: BudgetCategory): MerchantRule[] {
   return rules.some((rule) => rule.category === from) ? rules.map((rule) => (rule.category === from ? { ...rule, category: to } : rule)) : rules
+}
+
+export type ImportBatchSummary = { batchId: string; count: number; total: number; importedAt: string; firstDate: string; lastDate: string }
+
+/** The most recent import still in your expenses, or null when there is none to undo. */
+export function findLastImportBatch(expenses: Expense[]): ImportBatchSummary | null {
+  const batches = new Map<string, ImportBatchSummary>()
+  for (const expense of expenses) {
+    if (!expense.importBatchId) continue
+    const existing = batches.get(expense.importBatchId)
+    const importedAt = expense.createdAt ?? ''
+    if (!existing) {
+      batches.set(expense.importBatchId, { batchId: expense.importBatchId, count: 1, total: expense.amount, importedAt, firstDate: expense.date, lastDate: expense.date })
+    } else {
+      existing.count += 1
+      existing.total += expense.amount
+      if (importedAt > existing.importedAt) existing.importedAt = importedAt
+      if (expense.date < existing.firstDate) existing.firstDate = expense.date
+      if (expense.date > existing.lastDate) existing.lastDate = expense.date
+    }
+  }
+  let latest: ImportBatchSummary | null = null
+  for (const batch of batches.values()) {
+    if (!latest || batch.importedAt > latest.importedAt) latest = batch
+  }
+  return latest ? { ...latest, total: Math.round(latest.total * 100) / 100 } : null
 }

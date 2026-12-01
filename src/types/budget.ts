@@ -95,6 +95,8 @@ export type Expense = {
   notes?: string
   /** The account the money came out of (see Accounts). */
   accountId?: string
+  /** Set on expenses brought in from a bank CSV, so one import can be undone together. */
+  importBatchId?: string
   createdAt?: string
 }
 

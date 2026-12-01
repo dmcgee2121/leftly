@@ -504,6 +504,24 @@
     @apply rounded-[1.1rem] border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200;
   }
 
+  .leftly-snackbar-region {
+    @apply pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3;
+    bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
+  }
+
+  .leftly-snackbar {
+    @apply pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-900/95 py-2 pl-4 pr-2 shadow-2xl shadow-slate-950/60 backdrop-blur;
+    animation: leftly-snackbar-in 160ms ease-out;
+  }
+
+  .leftly-snackbar-action {
+    @apply min-h-[2.75rem] shrink-0 rounded-xl px-4 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
+  }
+
+  .leftly-snackbar-dismiss {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg text-slate-400 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
+  }
+
   .leftly-tab-bar {
     @apply fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/80 bg-slate-950/95 px-2 pt-1.5 shadow-[0_-20px_40px_rgba(2,6,23,0.35)] backdrop-blur;
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.35rem);
@@ -741,5 +759,22 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@keyframes leftly-snackbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leftly-snackbar {
+    animation: none;
   }
 }

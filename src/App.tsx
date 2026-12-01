@@ -98,6 +98,8 @@ import { ConfirmActionOverlay, type ConfirmActionDetail } from './components/Con
 import { PwaLifecycle } from './components/PwaLifecycle'
 import { MobileTabBar } from './components/MobileTabBar'
 import { ItemRow, PaidToggle } from './components/ItemRow'
+import { UndoSnackbar, type UndoAction } from './components/UndoSnackbar'
+import { reinsertAt } from './lib/undo'
 import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
 import { BackupReminderCard } from './components/BackupReminderCard'
@@ -556,6 +558,8 @@ function App() {
   const [expandedCategories, setExpandedCategories] = useState<Set<BudgetCategory>>(() => new Set())
   const [isCategorySortOpen, setIsCategorySortOpen] = useState(false)
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false)
+  // Deleting a single item happens right away; this offers a few seconds to take it back.
+  const [undoAction, setUndoAction] = useState<UndoAction | null>(null)
   // Target messages render beside the category list, not inside the collapsed Manage categories section.
   const [targetError, setTargetError] = useState('')
   const [targetStatus, setTargetStatus] = useState('')
@@ -647,6 +651,8 @@ function App() {
     setIsConfirming(false)
     confirmationPreviousOverlayRef.current = null
     setActiveOverlay(nextOverlay)
+    // Confirmed actions (new pay period, demo data, restore, reset) replace data; an old Undo must not apply to it.
+    setUndoAction(null)
   }
 
   useEffect(() => {
@@ -1473,6 +1479,7 @@ function App() {
     clearSetupDraft()
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(generated.bills)
     setExpenses(generated.expenses)
     setRecurringTemplates(generated.templates)
@@ -1508,6 +1515,7 @@ function App() {
   }
 
   function handleApplyBillPlan(result: { bills: Bill[]; expenses: Expense[]; templates: RecurringItemTemplate[] }) {
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setRecurringTemplates(result.templates)
@@ -1937,6 +1945,7 @@ function App() {
     const nextPayPeriodHistory = updateTargetKeysAcrossHistorySnapshots(result.payPeriodHistory, category, validation.value)
     const nextCategoryTargets = renameCategoryTargetKey(categoryTargets, category, validation.value)
 
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setRecurringTemplates(result.recurringTemplates)
@@ -2038,6 +2047,7 @@ function App() {
       const nextPayPeriodHistory = removeTargetKeyAcrossHistorySnapshots(result.payPeriodHistory, deletingCategory)
       const nextCategoryTargets = removeCategoryTargetKey(categoryTargets, deletingCategory)
 
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(result.bills)
       setExpenses(result.expenses)
       setRecurringTemplates(result.recurringTemplates)
@@ -2102,6 +2112,7 @@ function App() {
     const nextPreferences = loadPreferences()
 
     setPayPeriod(nextPayPeriod)
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
     setRecurringTemplates(nextRecurringTemplates)
@@ -2198,23 +2209,16 @@ function App() {
     setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? template : item)))
   }
 
+  function offerUndo(message: string, undo: () => void) {
+    setUndoAction({ key: Date.now(), message, undo, scope: payPeriod ? `${payPeriod.startDate}|${payPeriod.endDate}` : '' })
+  }
+
   function deleteRecurringTemplate(template: RecurringItemTemplate) {
-    requestConfirmation({
-      kind: 'recurring',
-      title: `Delete Bill Plan item “${template.name}”`,
-      description: 'Deleting this template stops the plan item from being used in future generation. Already-generated current-period items are not retroactively removed.',
-      details: [
-        { label: 'Amount', value: formatCurrency(template.amount) },
-        { label: 'Schedule', value: formatPlanSchedule(template) },
-        { label: 'Plan', value: normalizeRecurringPlanName(template.planName) },
-        { label: 'Status', value: template.isActive ? 'Active' : 'Inactive' },
-        ...(template.setAsideEnabled ? [{ label: 'Set-aside', value: formatCurrency(template.setAsideAmount ?? 0) }] : []),
-      ],
-      confirmLabel: 'Delete Bill Plan item',
-      execute: () => {
-        setRecurringTemplates((current) => current.filter((item) => item.id !== template.id))
-        finishConfirmation()
-      },
+    const index = recurringTemplates.findIndex((item) => item.id === template.id)
+    if (index === -1) return
+    setRecurringTemplates((current) => current.filter((item) => item.id !== template.id))
+    offerUndo(`Deleted “${template.name}” from Bill Plan.`, () => {
+      setRecurringTemplates((current) => reinsertAt(current, template, index))
     })
   }
 
@@ -2283,11 +2287,13 @@ function App() {
 
       const generatedRecurringBills = generated.bills.slice(manualBills.length)
       mergedBills = mergeBillsForNewPeriod([...manualBills, ...carriedBills], generatedRecurringBills)
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(generated.expenses)
       setRecurringTemplates(generated.templates)
     } else {
       mergedBills = mergeBillsForNewPeriod(manualBills, carriedBills)
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(nextExpenses)
     }
@@ -2327,6 +2333,7 @@ function App() {
 
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setCategoryTargets(result.categoryTargets)
@@ -2703,6 +2710,7 @@ function App() {
 
     setPayPeriod(nextPayPeriod)
     setPayPeriodDraft(getDraftFromPeriod(nextPayPeriod))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
     setRecurringTemplates(nextRecurringTemplates)
@@ -2736,44 +2744,23 @@ function App() {
   }
 
   function deleteBill(id: string) {
-    const bill = bills.find((item) => item.id === id)
-    if (!bill) return
-    requestConfirmation({
-      kind: 'bill',
-      title: `Delete bill “${bill.name}”`,
-      description: 'This bill will be removed from the active pay period. Your other calculations will update from the remaining items.',
-      details: [
-        { label: 'Amount', value: formatCurrency(bill.amount) },
-        { label: 'Status', value: bill.isPaid ? 'Paid' : 'Unpaid' },
-        { label: 'Due date', value: bill.dueDate || 'Not set' },
-      ],
-      confirmLabel: 'Delete bill',
-      execute: () => {
-        setBills((current) => current.filter((item) => item.id !== id))
-        finishConfirmation()
-      },
+    const index = bills.findIndex((item) => item.id === id)
+    if (index === -1) return
+    const bill = bills[index]
+    setBills((current) => current.filter((item) => item.id !== id))
+    offerUndo(`Deleted bill “${bill.name}”.`, () => {
+      setBills((current) => reinsertAt(current, bill, index))
     })
   }
 
   function deleteExpense(id: string) {
-    const expense = expenses.find((item) => item.id === id)
-    if (!expense) return
-    const classification = expense.setAsideForTemplateId ? 'Set-aside' : expense.isPlanned ? 'Planned expense' : 'Manual expense'
+    const index = expenses.findIndex((item) => item.id === id)
+    if (index === -1) return
+    const expense = expenses[index]
     const label = expense.setAsideForTemplateId ? 'set-aside' : expense.isPlanned ? 'planned expense' : 'expense'
-    requestConfirmation({
-      kind: 'expense',
-      title: `Delete ${label} “${expense.name}”`,
-      description: 'This item will be removed from the active pay period. Its classification and remaining calculations will be preserved.',
-      details: [
-        { label: 'Amount', value: formatCurrency(expense.amount) },
-        { label: 'Date', value: expense.date || 'Not set' },
-        { label: 'Classification', value: classification },
-      ],
-      confirmLabel: expense.setAsideForTemplateId ? 'Delete set-aside' : expense.isPlanned ? 'Delete planned expense' : 'Delete expense',
-      execute: () => {
-        setExpenses((current) => current.filter((item) => item.id !== id))
-        finishConfirmation()
-      },
+    setExpenses((current) => current.filter((item) => item.id !== id))
+    offerUndo(`Deleted ${label} “${expense.name}”.`, () => {
+      setExpenses((current) => reinsertAt(current, expense, index))
     })
   }
 
@@ -2835,6 +2822,7 @@ function App() {
     clearAllAppData()
     setPreferences({ ...DEFAULT_PREFERENCES })
     setPayPeriod(null)
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills([])
     setExpenses([])
     setRecurringTemplates([])
@@ -4231,6 +4219,11 @@ function App() {
           />
           </div>
         </section>
+
+        <UndoSnackbar
+          action={undoAction && undoAction.scope === (payPeriod ? `${payPeriod.startDate}|${payPeriod.endDate}` : '') ? undoAction : null}
+          onDismiss={() => setUndoAction(null)}
+        />
 
         <MobileTabBar
           activeTab={

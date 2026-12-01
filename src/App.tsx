@@ -3919,7 +3919,7 @@ function App() {
                   templates: recurringTemplates,
                   subscriptions,
                   startingBalance: spendableBalance(accounts),
-                  dailySpending: estimateDailySpending({ snapshots: payPeriodHistory, period: payPeriod, expenses, today: localToday() }),
+                  dailySpending: estimateDailySpending({ snapshots: payPeriodHistory, period: payPeriod, expenses, today: localToday(), subscriptions }),
                 })}
                 formatCurrency={formatCurrency}
                 onOpenAccounts={() => setActiveTab('accounts')}

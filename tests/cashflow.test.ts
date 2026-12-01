@@ -70,6 +70,20 @@ describe('mid-week dips and subscription matching', () => {
   })
 })
 
+describe('subscription double counting', () => {
+  const sub = { id: 's', name: 'Netflix', amount: 15, cycle: 'monthly', renewsOn: '2026-12-10', active: true } as unknown as Subscription
+  it('does not deduct a renewal that a paid bill already covers', () => {
+    const cf = buildCashFlow({ ...base, subscriptions: [sub], bills: [bill({ id: 'n', name: 'Netflix', amount: 15, dueDate: '2026-12-10', isPaid: true })] })
+    expect(cf.weeks.reduce((sum, week) => sum + week.bills + week.subscriptions, 0)).toBe(0)
+  })
+  it('leaves subscription charges out of the everyday spending average', () => {
+    const exp = (name: string, amount: number): Expense => ({ id: name, name, amount, date: '2026-11-03', category: 'Food' }) as Expense
+    const snapshot = { id: 's', label: 'p', cadence: 'biweekly', startDate: '2026-11-01', endDate: '2026-11-28', income: 0, bills: [], expenses: [exp('Netflix', 28)], categoryTargets: {}, totals: {}, createdAt: '', archivedAt: '' } as never
+    expect(estimateDailySpending({ snapshots: [snapshot], period, expenses: [], today })).toBe(1)
+    expect(estimateDailySpending({ snapshots: [snapshot], period, expenses: [], today, subscriptions: [sub] })).toBe(0)
+  })
+})
+
 describe('helpers', () => {
   it('spendableBalance adds checking and cash only', () => {
     const accounts = [

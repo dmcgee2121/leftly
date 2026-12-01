@@ -64,8 +64,12 @@ export function estimateDailySpending(params: {
   period: Pick<BudgetPeriod, 'startDate'> | null
   expenses: Expense[]
   today: string
+  /** Tracked subscriptions are forecast on their own, so charges with the same name are left out of everyday spending. */
+  subscriptions?: Subscription[]
 }): number {
-  const real = (list: Expense[] | undefined) => (Array.isArray(list) ? list : []).filter((expense) => expense && !expense.setAsideForTemplateId && !expense.isPlanned)
+  const subscriptionNames = new Set((params.subscriptions ?? []).filter((subscription) => subscription.active).map((subscription) => normalizeName(subscription.name)))
+  const real = (list: Expense[] | undefined) =>
+    (Array.isArray(list) ? list : []).filter((expense) => expense && !expense.setAsideForTemplateId && !expense.isPlanned && !subscriptionNames.has(normalizeName(String(expense.name ?? ''))))
   const recent = [...params.snapshots].sort((a, b) => String(a.endDate).localeCompare(String(b.endDate))).slice(-SPENDING_LOOKBACK_PERIODS)
   let totalCents = 0
   let days = 0
@@ -160,6 +164,12 @@ export function buildCashFlow(params: {
 
   // Subscription renewals, unless a bill with the same name is already counted for that renewal (within a few days).
   const countedBills = events.filter((event) => event.kind === 'bill').map((event) => ({ name: normalizeName(event.name), date: event.date, used: false }))
+  // Bills already paid are in your balance, so they are not subtracted again, but they do cover a matching renewal.
+  for (const bill of params.bills) {
+    if (bill.isPaid && parseDateOnly(bill.dueDate) && bill.dueDate >= windowStart && bill.dueDate <= windowEnd) {
+      countedBills.push({ name: normalizeName(bill.name), date: bill.dueDate, used: false })
+    }
+  }
   const matchesCountedBill = (name: string, date: string) => {
     const key = normalizeName(name)
     const match = countedBills.find((bill) => !bill.used && bill.name === key && Math.abs(daysUntil(bill.date, date) ?? 99) <= SUBSCRIPTION_MATCH_DAYS)

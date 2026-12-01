@@ -1479,6 +1479,7 @@ function App() {
     clearSetupDraft()
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(generated.bills)
     setExpenses(generated.expenses)
     setRecurringTemplates(generated.templates)
@@ -1514,6 +1515,7 @@ function App() {
   }
 
   function handleApplyBillPlan(result: { bills: Bill[]; expenses: Expense[]; templates: RecurringItemTemplate[] }) {
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setRecurringTemplates(result.templates)
@@ -1943,6 +1945,7 @@ function App() {
     const nextPayPeriodHistory = updateTargetKeysAcrossHistorySnapshots(result.payPeriodHistory, category, validation.value)
     const nextCategoryTargets = renameCategoryTargetKey(categoryTargets, category, validation.value)
 
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setRecurringTemplates(result.recurringTemplates)
@@ -2044,6 +2047,7 @@ function App() {
       const nextPayPeriodHistory = removeTargetKeyAcrossHistorySnapshots(result.payPeriodHistory, deletingCategory)
       const nextCategoryTargets = removeCategoryTargetKey(categoryTargets, deletingCategory)
 
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(result.bills)
       setExpenses(result.expenses)
       setRecurringTemplates(result.recurringTemplates)
@@ -2108,6 +2112,7 @@ function App() {
     const nextPreferences = loadPreferences()
 
     setPayPeriod(nextPayPeriod)
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
     setRecurringTemplates(nextRecurringTemplates)
@@ -2282,11 +2287,13 @@ function App() {
 
       const generatedRecurringBills = generated.bills.slice(manualBills.length)
       mergedBills = mergeBillsForNewPeriod([...manualBills, ...carriedBills], generatedRecurringBills)
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(generated.expenses)
       setRecurringTemplates(generated.templates)
     } else {
       mergedBills = mergeBillsForNewPeriod(manualBills, carriedBills)
+      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(nextExpenses)
     }
@@ -2326,6 +2333,7 @@ function App() {
 
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(result.bills)
     setExpenses(result.expenses)
     setCategoryTargets(result.categoryTargets)
@@ -2702,6 +2710,7 @@ function App() {
 
     setPayPeriod(nextPayPeriod)
     setPayPeriodDraft(getDraftFromPeriod(nextPayPeriod))
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
     setRecurringTemplates(nextRecurringTemplates)
@@ -2813,6 +2822,7 @@ function App() {
     clearAllAppData()
     setPreferences({ ...DEFAULT_PREFERENCES })
     setPayPeriod(null)
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills([])
     setExpenses([])
     setRecurringTemplates([])

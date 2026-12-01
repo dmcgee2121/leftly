@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { buildActivityEntries, filterActivity, groupActivityByDay, type ActivityAccountFilter } from '../lib/activityFeed'
 import { formatDateLabel } from '../lib/dateLabels'
-import { localToday } from '../lib/accounts'
+import { useLocalToday } from '../hooks/useLocalToday'
 import type { Account, Bill, Expense } from '../types/budget'
 import { ItemRow } from './ItemRow'
 import { Field } from './ui'
@@ -25,10 +25,11 @@ export function ActivitySection({
   onEditExpense: (expense: Expense) => void
   onAddExpense: () => void
 }) {
+  const today = useLocalToday()
   const [query, setQuery] = useState('')
   const [accountFilter, setAccountFilter] = useState<ActivityAccountFilter>('all')
 
-  const allEntries = useMemo(() => buildActivityEntries(bills, expenses, localToday()), [bills, expenses])
+  const allEntries = useMemo(() => buildActivityEntries(bills, expenses, today), [bills, expenses, today])
   const visible = useMemo(() => filterActivity(allEntries, accounts, { query, account: accountFilter }), [allEntries, accounts, query, accountFilter])
   const days = useMemo(() => groupActivityByDay(visible), [visible])
   const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts])

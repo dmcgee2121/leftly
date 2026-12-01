@@ -58,3 +58,11 @@ describe('activity feed', () => {
     expect(buildActivityEntries([], list, '2026-12-02').map((entry) => entry.item.name)).toEqual(['Dinner'])
   })
 })
+
+describe('msUntilNextLocalDay', () => {
+  it('waits until just after the next local midnight', async () => {
+    const { msUntilNextLocalDay } = await import('../src/hooks/useLocalToday')
+    expect(msUntilNextLocalDay(new Date(2026, 11, 1, 23, 59, 0))).toBe(61_000)
+    expect(msUntilNextLocalDay(new Date(2026, 11, 1, 0, 0, 0))).toBe(86_401_000)
+  })
+})

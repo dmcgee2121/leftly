@@ -123,6 +123,9 @@ import { buildRecentActivity } from './lib/recentActivity'
 import { formatDateLabel, formatDateRangeLabel } from './lib/dateLabels'
 import { CategoryCard } from './components/CategoryCards'
 import { HistoryInsightsSummaryCard, HistorySection, PayPeriodInsightsPanel } from './components/HistorySection'
+import { CategoryIcon } from './components/icons'
+import { icons } from './components/iconSet'
+import { SpendingBreakdownCard, type BreakdownSlice } from './components/OverviewCards'
 import { FinancialPulseHero, OverviewSectionHeader, OverviewActionCard, OverviewListRow, DueSoonStatusBadge, NextPaycheckForecastCard, BillPaymentProgress, PaycheckAllocation, BillPaymentSummaryBlock, ForecastDetail } from './components/OverviewCards'
 import { Field, FormMessage, EmptyState, TabButton, SectionShell, SuccessMessage, Badge, MoreBackBar } from './components/ui'
 import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib/appHelpers'
@@ -174,11 +177,6 @@ type PendingConfirmation = {
 }
 
 type CurrentPeriodItemFilter = 'all' | 'bills' | 'expenses' | 'set-asides' | 'unpaid-bills' | 'paid-bills'
-type SpendingSnapshotRow = {
-  category: BudgetCategory
-  total: number
-  count: number
-}
 
 function formatIsoDate(date: Date) {
   return date.toISOString().slice(0, 10)
@@ -1171,38 +1169,24 @@ function App() {
       )
   }, [bills, payPeriod, recurringTemplateById])
 
-  const spendingSnapshot = useMemo<SpendingSnapshotRow[]>(() => {
+  const spendingBreakdown = useMemo<{ slices: BreakdownSlice[]; total: number }>(() => {
     if (!payPeriod || expenses.length === 0) {
-      return []
+      return { slices: [], total: 0 }
     }
 
-    const byCategory = new Map<BudgetCategory, SpendingSnapshotRow>()
-
+    const byCategory = new Map<string, number>()
     for (const expense of expenses) {
-      const current = byCategory.get(expense.category)
-      if (current) {
-        current.total += expense.amount
-        current.count += 1
-      } else {
-        byCategory.set(expense.category, {
-          category: expense.category,
-          total: expense.amount,
-          count: 1,
-        })
-      }
+      byCategory.set(expense.category, (byCategory.get(expense.category) ?? 0) + expense.amount)
     }
 
-    return [...byCategory.values()]
-      .sort((left, right) => right.total - left.total || left.category.localeCompare(right.category))
-      .slice(0, 4)
-  }, [expenses, payPeriod])
+    const sorted = [...byCategory.entries()]
+      .filter(([, value]) => value > 0)
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    const total = sorted.reduce((sum, [, value]) => sum + value, 0)
+    const top = sorted.slice(0, 5).map(([label, value]) => ({ label, value }))
+    const otherTotal = sorted.slice(5).reduce((sum, [, value]) => sum + value, 0)
 
-  const spendingSnapshotCategoryCount = useMemo(() => {
-    if (!payPeriod || expenses.length === 0) {
-      return 0
-    }
-
-    return new Set(expenses.map((expense) => expense.category)).size
+    return { slices: otherTotal > 0 ? [...top, { label: 'Other', value: otherTotal }] : top, total }
   }, [expenses, payPeriod])
 
   const quickAddSuggestions = useMemo(
@@ -3301,6 +3285,7 @@ function App() {
               title="Overview"
               description="A snapshot of the current pay period and recent activity."
               compact
+              bare
             >
               {setupSuccess ? (
                 <div className="leftly-banner-success mb-4">
@@ -3368,40 +3353,36 @@ function App() {
                   </div>
 
                   <div className="lg:col-span-2">
-                    <div className="leftly-overview-section">
-                      <OverviewSectionHeader
-                        title="Quick actions"
-                        description={payPeriod && bills.length === 0 && expenses.length === 0 ? 'Add your first bill or expense to get started.' : 'Add what happened or move to your next paycheck.'}
-                        aside={!payPeriod ? <p className="text-xs leading-5 text-slate-500">Start a pay period to unlock bill and expense actions.</p> : undefined}
+                    {billStatus ? <div className="mb-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <OverviewActionCard
+                        eyebrow="Spend"
+                        title="Add expense"
+                        helper="Quick add"
+                        icon={icons.plusCircle}
+                        onClick={openQuickAddExpense}
+                        disabled={!payPeriod}
+                        tone="accent"
                       />
-
-                      {billStatus ? <div className="mt-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}
-
-                      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                        <OverviewActionCard
-                          eyebrow="Spend"
-                          title="Add expense"
-                          helper="Enter a name and amount."
-                          onClick={openQuickAddExpense}
-                          disabled={!payPeriod}
-                          tone="accent"
-                        />
-                        <OverviewActionCard
-                          eyebrow="Bill"
-                          title="Add bill"
-                          helper="Enter a one-time bill here."
-                          onClick={openQuickAddBill}
-                          disabled={!payPeriod}
-                        />
-                        {payPeriod ? (
+                      <OverviewActionCard
+                        eyebrow="Bill"
+                        title="Add bill"
+                        helper="One-time bill"
+                        icon={icons.receipt}
+                        onClick={openQuickAddBill}
+                        disabled={!payPeriod}
+                      />
+                      {payPeriod ? (
+                        <div className="col-span-2">
                           <OverviewActionCard
                             eyebrow="Paycheck"
                             title="Next paycheck"
-                            helper="Archive this one and carry forward what matters."
+                            helper={`This one ends ${formatDateLabel(payPeriod.endDate)}`}
+                            icon={icons.calendar}
                             onClick={openStartNewPayPeriod}
                           />
-                        ) : null}
-                      </div>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
@@ -3409,20 +3390,16 @@ function App() {
                     <div className="leftly-overview-section">
                       <OverviewSectionHeader
                         title="Due soon"
-                        description="Needs attention now."
+                        description={
+                          payPeriod && dueSoonBills.length > 0
+                            ? `${dueSoonBills.length} upcoming ${dueSoonBills.length === 1 ? 'bill' : 'bills'} · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))}`
+                            : 'Needs attention now.'
+                        }
                         aside={
                           payPeriod && dueSoonBills.length > 0 ? (
-                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
-                              <span className="leftly-chip border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-rose-100">
-                                {dueSoonBills.filter((item) => item.status === 'Overdue').length} overdue
-                              </span>
-                              <span className="leftly-chip border-cyan-400/20 bg-cyan-400/10 px-2.5 py-1 text-cyan-100">
-                                {dueSoonBills.filter((item) => item.status === 'Due today').length} today
-                              </span>
-                              <span className="leftly-chip border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-amber-100">
-                                {dueSoonBills.filter((item) => item.status === 'Due in next 7 days').length} soon
-                              </span>
-                            </div>
+                            <button type="button" onClick={() => setActiveTab('bill')} className="text-sm font-semibold text-cyan-300" aria-label="View all bills">
+                              View all ›
+                            </button>
                           ) : undefined
                         }
                       />
@@ -3434,6 +3411,7 @@ function App() {
                               {dueSoonBills.slice(0, 3).map(({ bill, status, statusTone, dueDateLabel }) => (
                                 <OverviewListRow
                                   key={bill.id}
+                                  icon={<CategoryIcon category={bill.category} />}
                                   title={bill.name}
                                   badges={
                                     <>
@@ -3469,14 +3447,6 @@ function App() {
                               ))}
                             </div>
 
-                            {dueSoonBills.length > 3 ? (
-                              <div className="mt-3 flex flex-col gap-2 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                                <p>+{dueSoonBills.length - 3} more unpaid bills</p>
-                                <button type="button" onClick={() => setActiveTab('bill')} className="button-secondary w-full sm:w-auto">
-                                  View all bills
-                                </button>
-                              </div>
-                            ) : null}
                           </>
                         ) : (
                           <p className="mt-3 text-sm text-emerald-100">Nothing urgent in the next 7 days.</p>
@@ -3488,19 +3458,16 @@ function App() {
                   </div>
 
                   <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2">
+                    <SpendingBreakdownCard
+                      slices={spendingBreakdown.slices}
+                      total={spendingBreakdown.total}
+                      formatCurrency={formatCurrency}
+                      onView={() => setActiveTab('categories')}
+                    />
+
                     <NextPaycheckForecastCard forecast={forecast} formatCurrency={formatCurrency} onView={openForecast} />
 
                     <BillPaymentProgress summary={billPaymentSummary} formatCurrency={formatCurrency} />
-
-                    <section className="leftly-overview-section leftly-overview-section-quiet">
-                      <OverviewSectionHeader title="Spending" description="Current pay period" />
-                      <p className="mt-3 text-xl font-semibold text-white">{formatCurrency(totals.totalExpenses)}</p>
-                      <p className="mt-1 text-sm text-slate-400">
-                        {spendingSnapshotCategoryCount} {spendingSnapshotCategoryCount === 1 ? 'category' : 'categories'}
-                        {spendingSnapshot[0] ? ` · Top: ${spendingSnapshot[0].category} ${formatCurrency(spendingSnapshot[0].total)}` : ''}
-                      </p>
-                      <button type="button" onClick={() => setActiveTab('categories')} className="mt-3 button-secondary w-full sm:w-auto">View spending</button>
-                    </section>
 
                     {categoryTargetProgress.length > 0 ? (
                       <section className="leftly-overview-section leftly-overview-section-quiet">
@@ -3513,7 +3480,11 @@ function App() {
                     ) : null}
 
                     <section className="leftly-overview-section leftly-overview-section-quiet lg:col-span-2">
-                      <OverviewSectionHeader title="Recent activity" description="Latest bills and expenses" />
+                      <OverviewSectionHeader
+                        title="Recent activity"
+                        description="Latest bills and expenses"
+                        aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all activity">View all ›</button>}
+                      />
                       {recentActivity.length > 0 ? (
                         <div className="mt-3 space-y-2">
                           {recentActivity.map((activity) => {
@@ -3522,6 +3493,7 @@ function App() {
                               return (
                                 <OverviewListRow
                                   key={`bill:${bill.id}`}
+                                  icon={<CategoryIcon category={bill.category} />}
                                   title={bill.name}
                                   badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}</>}
                                   meta={`Bill · ${bill.category} · due ${formatDateLabel(bill.dueDate)}`}
@@ -3535,6 +3507,7 @@ function App() {
                             return (
                               <OverviewListRow
                                 key={`expense:${expense.id}`}
+                                icon={<CategoryIcon category={expense.category} />}
                                 title={expense.name}
                                 badges={expense.setAsideForTemplateId ? <Badge muted>Set-aside</Badge> : undefined}
                                 meta={`Expense · ${expense.category} · ${formatDateLabel(expense.date)}`}
@@ -3546,7 +3519,6 @@ function App() {
                         </div>
                       ) : <p className="mt-3 text-sm text-slate-400">Activity will appear after you add a bill or expense.</p>}
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setActiveTab('activity')} className="button-secondary w-full sm:w-auto">See all activity</button>
                         <button type="button" onClick={() => setActiveTab('bill')} className="button-secondary w-full sm:w-auto">Review bills</button>
                       </div>
                     </section>

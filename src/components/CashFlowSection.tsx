@@ -29,7 +29,7 @@ export function CashFlowSection({
 
   const biggest = Math.max(1, ...cashFlow.weeks.map((week) => Math.abs(week.endBalance)))
   const lowestWeek = cashFlow.lowest ? cashFlow.weeks[cashFlow.lowest.week] : null
-  const negativeWeek = cashFlow.weeks.find((week) => week.endBalance < 0)
+  const negativeWeek = cashFlow.weeks.find((week) => week.lowBalance < 0)
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -39,7 +39,7 @@ export function CashFlowSection({
           value={formatCurrency(cashFlow.endBalance)}
           caption={
             lowestWeek && cashFlow.lowest
-              ? `Lowest point: ${formatCurrency(cashFlow.lowest.balance)} at the end of week ${cashFlow.lowest.week + 1}. Starting from ${formatCurrency(cashFlow.startingBalance)} in checking and cash.`
+              ? `Lowest point: ${formatCurrency(cashFlow.lowest.balance)} during week ${cashFlow.lowest.week + 1}. Starting from ${formatCurrency(cashFlow.startingBalance)} in checking and cash.`
               : ''
           }
         />

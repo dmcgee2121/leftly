@@ -54,6 +54,22 @@ describe('buildCashFlow', () => {
   })
 })
 
+describe('mid-week dips and subscription matching', () => {
+  it('flags a bill that lands before payday even when the week ends positive', () => {
+    const cf = buildCashFlow({ ...base, startingBalance: 100, bills: [bill({ amount: 800 })] })
+    expect(cf.weeks[0].endBalance).toBe(1300)
+    expect(cf.weeks[0].lowBalance).toBe(-700)
+    expect(cf.goesNegative).toBe(true)
+    expect(cf.lowest).toEqual({ week: 0, balance: -700 })
+  })
+  it('only skips the weekly renewal that a bill already covers', () => {
+    const sub = { id: 's', name: 'Gym', amount: 15, cycle: 'weekly', renewsOn: '2026-12-02', active: true } as unknown as Subscription
+    const cf = buildCashFlow({ ...base, subscriptions: [sub], bills: [bill({ id: 'g', name: 'Gym', amount: 15, dueDate: '2026-12-02' })] })
+    const total = cf.weeks.reduce((sum, week) => sum + week.bills + week.subscriptions, 0)
+    expect(total).toBe(60)
+  })
+})
+
 describe('helpers', () => {
   it('spendableBalance adds checking and cash only', () => {
     const accounts = [

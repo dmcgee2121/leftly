@@ -9,6 +9,7 @@ import type { Account, Bill, BudgetPeriod, Expense, PayPeriodSnapshot, Recurring
 
 export const CASHFLOW_WEEKS = 4
 const SPENDING_LOOKBACK_PERIODS = 3
+const SUBSCRIPTION_MATCH_DAYS = 3
 
 export type CashFlowEvent = { id: string; kind: 'income' | 'bill' | 'subscription'; name: string; date: string; amount: number }
 
@@ -24,6 +25,8 @@ export type CashFlowWeek = {
   net: number
   /** Balance at the end of the week. When there is no starting balance this is the change since today. */
   endBalance: number
+  /** The lowest the balance gets on any day inside the week (a bill can land before payday). */
+  lowBalance: number
   events: CashFlowEvent[]
 }
 
@@ -132,12 +135,10 @@ export function buildCashFlow(params: {
   }
 
   // Bills already in Leftly that are unpaid. Overdue ones count in the first week.
-  const billNames = new Set<string>()
   for (const bill of params.bills) {
     if (bill.isPaid) continue
     const date = bill.dueDate < windowStart ? windowStart : bill.dueDate
     if (!parseDateOnly(bill.dueDate) || date > windowEnd) continue
-    billNames.add(normalizeName(bill.name))
     events.push({ id: `bill-${bill.id}`, kind: 'bill', name: bill.name, date, amount: bill.amount })
   }
 
@@ -150,7 +151,6 @@ export function buildCashFlow(params: {
       const futurePeriod: BudgetPeriod = { ...params.period, startDate: next.startDate, endDate: next.endDate }
       for (const item of buildRecurringPreview({ templates: params.templates, period: futurePeriod }).bills) {
         if (item.dateLabel >= windowStart && item.dateLabel <= windowEnd) {
-          billNames.add(normalizeName(item.name))
           events.push({ id: `plan-${item.templateId}-${item.dateLabel}`, kind: 'bill', name: item.name, date: item.dateLabel, amount: item.amount })
         }
       }
@@ -158,13 +158,22 @@ export function buildCashFlow(params: {
     }
   }
 
-  // Subscription renewals, unless a bill with the same name is already counted above.
+  // Subscription renewals, unless a bill with the same name is already counted for that renewal (within a few days).
+  const countedBills = events.filter((event) => event.kind === 'bill').map((event) => ({ name: normalizeName(event.name), date: event.date, used: false }))
+  const matchesCountedBill = (name: string, date: string) => {
+    const key = normalizeName(name)
+    const match = countedBills.find((bill) => !bill.used && bill.name === key && Math.abs(daysUntil(bill.date, date) ?? 99) <= SUBSCRIPTION_MATCH_DAYS)
+    if (match) match.used = true
+    return Boolean(match)
+  }
   for (const subscription of params.subscriptions) {
-    if (!subscription.active || billNames.has(normalizeName(subscription.name))) continue
+    if (!subscription.active) continue
     let date = nextRenewal(subscription, windowStart)
     // A weekly subscription can renew more than once inside the window.
     for (let guard = 0; date && date <= windowEnd && guard < 6; guard += 1) {
-      events.push({ id: `sub-${subscription.id}-${date}`, kind: 'subscription', name: subscription.name, date, amount: subscription.amount })
+      if (!matchesCountedBill(subscription.name, date)) {
+        events.push({ id: `sub-${subscription.id}-${date}`, kind: 'subscription', name: subscription.name, date, amount: subscription.amount })
+      }
       date = subscription.cycle === 'weekly' ? addDateOnlyDays(date, 7) : null
     }
   }
@@ -183,7 +192,17 @@ export function buildCashFlow(params: {
     const subscriptions = sum('subscription')
     const spending = dailyCents * 7
     const net = income - bills - subscriptions - spending
-    balance += net
+    // Walk day by day so a bill that lands before payday shows up as a dip.
+    let low = balance
+    for (let day = 0; day < 7; day += 1) {
+      const date = addDateOnlyDays(start, day) as string
+      for (const event of weekEvents) {
+        if (event.date !== date) continue
+        balance += event.kind === 'income' ? cents(event.amount) : -cents(event.amount)
+      }
+      balance -= dailyCents
+      low = Math.min(low, balance)
+    }
     weeks.push({
       index,
       start,
@@ -194,19 +213,20 @@ export function buildCashFlow(params: {
       spending: dollars(spending),
       net: dollars(net),
       endBalance: dollars(balance),
+      lowBalance: dollars(low),
       events: weekEvents,
     })
   }
 
-  const lowestWeek = weeks.reduce((low, week) => (week.endBalance < low.endBalance ? week : low), weeks[0])
+  const lowestWeek = weeks.reduce((low, week) => (week.lowBalance < low.lowBalance ? week : low), weeks[0])
   return {
     available: true,
     hasStartingBalance,
     startingBalance: hasStartingBalance ? dollars(cents(params.startingBalance as number)) : 0,
     weeks,
-    lowest: { week: lowestWeek.index, balance: lowestWeek.endBalance },
+    lowest: { week: lowestWeek.index, balance: lowestWeek.lowBalance },
     endBalance: weeks[weeks.length - 1].endBalance,
-    goesNegative: hasStartingBalance && weeks.some((week) => week.endBalance < 0),
+    goesNegative: hasStartingBalance && weeks.some((week) => week.lowBalance < 0),
     dailySpending: dollars(dailyCents),
   }
 }

@@ -324,6 +324,7 @@ const tabLabels: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'quick-add', label: 'Quick Add' },
   { key: 'activity', label: 'Transactions' },
+  { key: 'plans', label: 'Plans' },
   { key: 'income', label: 'Paycheck' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'bill', label: 'Bills' },

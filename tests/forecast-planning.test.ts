@@ -53,4 +53,8 @@ describe('Phase 10 planning horizon', () => {
     const zeroOccurrence = buildPlanningHorizon({ activePayPeriod: period, templates: [template({ dueDay: 31 })], horizonLength: 6 })
     expect(zeroOccurrence.periods.some((item) => item.occurrenceCount === 0)).toBe(true)
   })
+
+  it('reports expected income in dollars, not cents', () => {
+    expect(buildForecast({ period, templates: [], expectedIncome: 3200 }).expectedIncome).toBe(3200)
+  })
 })

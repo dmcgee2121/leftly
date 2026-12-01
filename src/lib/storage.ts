@@ -325,6 +325,7 @@ function normalizeExpense(expense: Expense | Record<string, unknown>): Expense {
     setAsideForTemplateId: typeof expense.setAsideForTemplateId === 'string' ? expense.setAsideForTemplateId : undefined,
     notes: typeof expense.notes === 'string' && expense.notes ? expense.notes : undefined,
     accountId: typeof expense.accountId === 'string' && expense.accountId ? expense.accountId : undefined,
+    importBatchId: typeof expense.importBatchId === 'string' && expense.importBatchId ? expense.importBatchId : undefined,
     createdAt: typeof expense.createdAt === 'string' ? expense.createdAt : undefined,
   }
 }

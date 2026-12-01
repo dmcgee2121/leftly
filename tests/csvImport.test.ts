@@ -4,7 +4,7 @@ import {
   normalizeMerchantRules, renameRuleCategory, parseCsv, parseCsvAmount, parseCsvDate, suggestKeyword, upsertMerchantRule,
   type MerchantRule,
 } from '../src/lib/csvImport'
-import type { Expense } from '../src/types/budget'
+import type { Bill, Expense } from '../src/types/budget'
 
 describe('parseCsv', () => {
   it('handles quotes, commas inside quotes, doubled quotes, CRLF and BOM', () => {
@@ -110,6 +110,26 @@ describe('buildImportPreview', () => {
     const preview = buildImportPreview({ ...base, existingExpenses: existing })
     expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
     expect(preview.rows.find((r) => r.name === 'Coffee Shop')?.duplicate).toBe(false)
+  })
+  it('treats the same amount within a few days as already added, even with a different name', () => {
+    const typedIn: Expense[] = [{ id: 'e', name: 'Gas', amount: 40, date: '2026-11-07', category: 'Transportation' }]
+    const preview = buildImportPreview({ ...base, existingExpenses: typedIn })
+    expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
+    const farAway: Expense[] = [{ id: 'e', name: 'Gas', amount: 40, date: '2026-11-12', category: 'Transportation' }]
+    expect(buildImportPreview({ ...base, existingExpenses: farAway }).rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(false)
+  })
+  it('treats a bill you already added as already there, paid or not', () => {
+    const bills: Bill[] = [{ id: 'b', name: 'Fuel card', amount: 40, dueDate: '2026-11-04', isPaid: true, paidDate: '2026-11-05', category: 'Transportation' } as Bill]
+    const preview = buildImportPreview({ ...base, existingBills: bills })
+    expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
+    expect(preview.rows.find((r) => r.name === 'Coffee Shop')?.duplicate).toBe(false)
+  })
+  it('lets one saved expense cover only one bank row', () => {
+    const coffees = parseCsv(['Date,Description,Amount', '11/03/2026,Cafe,-5.00', '11/04/2026,Cafe,-5.00', '11/05/2026,Cafe,-5.00'].join('\n'))
+    const typedIn: Expense[] = [{ id: 'e', name: 'Coffee', amount: 5, date: '2026-11-04', category: 'Other / Misc' }]
+    const preview = buildImportPreview({ ...base, parsed: coffees, columns: detectColumns(coffees.headers)!, existingExpenses: typedIn })
+    expect(preview.rows.filter((r) => r.duplicate)).toHaveLength(1)
+    expect(preview.rows.find((r) => r.duplicate)?.date).toBe('2026-11-04')
   })
   it('supports separate debit and credit columns', () => {
     const split = parseCsv('Date,Payee,Debit,Credit\n11/05/2026,Rent,500.00,\n11/06/2026,Refund,,20.00')

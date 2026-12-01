@@ -2,7 +2,7 @@
 // previewed, and only saved as ordinary expenses when the person taps Import.
 
 import { FALLBACK_CATEGORY } from './categories'
-import type { BudgetCategory, Expense } from '../types/budget'
+import type { Bill, BudgetCategory, Expense } from '../types/budget'
 
 export type MerchantRule = { id: string; keyword: string; category: BudgetCategory }
 
@@ -229,12 +229,65 @@ export function upsertMerchantRule(rules: MerchantRule[], keyword: string, categ
   return [...rules, { id: crypto.randomUUID(), keyword: normalized, category }]
 }
 
-function isDuplicate(row: { date: string; amount: number; name: string }, existing: Expense[]) {
-  const name = normalizeMerchant(row.name)
-  const cents = Math.round(row.amount * 100)
-  return existing.some(
-    (expense) => expense.date === row.date && Math.round(expense.amount * 100) === cents && normalizeMerchant(expense.name) === name,
-  )
+const DUPLICATE_WINDOW_DAYS = 3
+
+function daysApart(a: string, b: string) {
+  const first = Date.parse(`${a}T00:00:00Z`)
+  const second = Date.parse(`${b}T00:00:00Z`)
+  if (!Number.isFinite(first) || !Number.isFinite(second)) return Number.POSITIVE_INFINITY
+  return Math.abs(first - second) / 86_400_000
+}
+
+/**
+ * Marks rows that are probably already in Leftly. A bank names things differently than you do
+ * ("NAVY FED PYMT" vs "Car payment"), so the same amount within a few days counts, for both
+ * spending you typed in and bills you added (a paid bill shows up in the bank file as spending).
+ * Each saved expense or bill covers at most one bank row: exact matches go first, then the
+ * closest date, so three $5 coffees are not all hidden by one $5 coffee you already entered.
+ */
+function markDuplicates(rows: ImportRow[], existing: Expense[], bills: Bill[]) {
+  type Candidate = { cents: number; dates: string[]; name: string | null; used: boolean }
+  const pool: Candidate[] = [
+    ...existing.map((expense) => ({ cents: Math.round(expense.amount * 100), dates: [expense.date], name: normalizeMerchant(expense.name), used: false })),
+    ...bills.map((bill) => ({
+      cents: Math.round(bill.amount * 100),
+      dates: [bill.dueDate, bill.paidDate].filter((date): date is string => Boolean(date)),
+      name: null,
+      used: false,
+    })),
+  ]
+  const closest = (candidate: Candidate, date: string) => Math.min(...candidate.dates.map((value) => daysApart(value, date)))
+  const duplicates = new Set<string>()
+
+  // Pass 1: same date, amount and name as something you entered.
+  for (const row of rows) {
+    const cents = Math.round(row.amount * 100)
+    const name = normalizeMerchant(row.name)
+    const match = pool.find((candidate) => !candidate.used && candidate.name === name && candidate.cents === cents && candidate.dates.includes(row.date))
+    if (match) {
+      match.used = true
+      duplicates.add(row.key)
+    }
+  }
+  // Pass 2: same amount within a few days. The closest pairs are matched first, so each saved
+  // item ends up beside the bank row that is nearest to it.
+  const pairs: Array<{ row: ImportRow; candidate: Candidate; gap: number }> = []
+  for (const row of rows) {
+    if (duplicates.has(row.key)) continue
+    const cents = Math.round(row.amount * 100)
+    for (const candidate of pool) {
+      if (candidate.used || candidate.cents !== cents) continue
+      const gap = closest(candidate, row.date)
+      if (gap <= DUPLICATE_WINDOW_DAYS) pairs.push({ row, candidate, gap })
+    }
+  }
+  pairs.sort((a, b) => a.gap - b.gap)
+  for (const { row, candidate } of pairs) {
+    if (candidate.used || duplicates.has(row.key)) continue
+    candidate.used = true
+    duplicates.add(row.key)
+  }
+  return duplicates
 }
 
 export function buildImportPreview(params: {
@@ -245,9 +298,11 @@ export function buildImportPreview(params: {
   periodEnd: string
   rules: MerchantRule[]
   existingExpenses: Expense[]
+  /** Bills already in Leftly, so a bill you added is not imported again as spending. */
+  existingBills?: Bill[]
   availableCategories: BudgetCategory[]
 }): ImportPreview {
-  const { parsed, columns, spendingIsNegative, periodStart, periodEnd, rules, existingExpenses, availableCategories } = params
+  const { parsed, columns, spendingIsNegative, periodStart, periodEnd, rules, existingExpenses, existingBills = [], availableCategories } = params
   const rows: ImportRow[] = []
   let skippedIncome = 0
   let skippedOutsidePeriod = 0
@@ -292,10 +347,12 @@ export function buildImportPreview(params: {
       amount: spent,
       category,
       matchedRule: Boolean(rule) && category === rule?.category,
-      duplicate: isDuplicate({ date, amount: spent, name }, existingExpenses),
+      duplicate: false,
     })
   })
 
+  const duplicates = markDuplicates(rows, existingExpenses, existingBills)
+  for (const row of rows) row.duplicate = duplicates.has(row.key)
   rows.sort((a, b) => b.date.localeCompare(a.date))
   return { rows, skippedIncome, skippedOutsidePeriod, skippedUnreadable }
 }

@@ -24,8 +24,8 @@ export default defineConfig(({ mode }) => ({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#050914',
-        theme_color: '#050914',
+        background_color: '#061317',
+        theme_color: '#061317',
         icons: [
           {
             src: '/icons/leftly-icon-192.png',

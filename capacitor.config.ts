@@ -5,10 +5,10 @@ const config: CapacitorConfig = {
   appName: 'Leftly',
   webDir: 'dist',
   android: {
-    backgroundColor: '#050914',
+    backgroundColor: '#061317',
   },
   ios: {
-    backgroundColor: '#050914',
+    backgroundColor: '#061317',
   },
 }
 

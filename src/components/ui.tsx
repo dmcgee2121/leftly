@@ -155,3 +155,48 @@ export function MiniTargetStat({ label, value }: { label: string; value: string 
     </div>
   )
 }
+
+// ---- LFT-033 design system components ----
+
+/** Big gradient card used for the headline number on a screen (e.g. Safe to Spend). */
+export function HeroCard({
+  label,
+  value,
+  caption,
+  aside,
+  children,
+}: {
+  label: string
+  value: string
+  caption?: string
+  aside?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <section className="leftly-hero" aria-label={label}>
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="leftly-hero-label">{label}</p>
+          <p className="leftly-hero-value break-words">{value}</p>
+          {caption ? <p className="mt-1.5 text-sm text-cyan-100/80">{caption}</p> : null}
+        </div>
+        {aside ? <div className="relative z-10 shrink-0 text-right text-sm text-cyan-50/90">{aside}</div> : null}
+      </div>
+      {children ? <div className="relative z-10 mt-3">{children}</div> : null}
+    </section>
+  )
+}
+
+/** Rounded square that holds an icon, used at the start of list rows. */
+export function IconTile({ children, warn = false }: { children: ReactNode; warn?: boolean }) {
+  return (
+    <span className={`leftly-icon-tile ${warn ? 'leftly-icon-tile-warn' : ''}`} aria-hidden="true">
+      {children}
+    </span>
+  )
+}
+
+/** Marks a feature that is planned but not built yet, instead of hiding or faking it. */
+export function ComingSoon({ children = 'Coming soon' }: { children?: ReactNode }) {
+  return <span className="leftly-coming-soon">{children}</span>
+}

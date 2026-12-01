@@ -130,7 +130,7 @@ import { DebtSection } from './components/DebtSection'
 import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
 import { CashFlowSection } from './components/CashFlowSection'
-import { buildCashFlow, estimateDailySpending, spendableBalance } from './lib/cashflow'
+import { buildCashFlow, estimateDailySpending, spendableBalance, spendableBalanceAge } from './lib/cashflow'
 import { buildTrends } from './lib/trends'
 import { buildUpcoming, UPCOMING_CARD_DAYS, UPCOMING_SCREEN_DAYS } from './lib/upcoming'
 import { summarizeDebts, type Debt } from './lib/debt'
@@ -3922,6 +3922,7 @@ function App() {
                   dailySpending: estimateDailySpending({ snapshots: payPeriodHistory, period: payPeriod, expenses, today: localToday(), subscriptions }),
                 })}
                 formatCurrency={formatCurrency}
+                balanceAge={spendableBalanceAge(accounts, localToday())}
                 onOpenAccounts={() => setActiveTab('accounts')}
               />
             </SectionShell>

@@ -17,6 +17,7 @@ import {
   loadCustomCategories,
   loadExpenses,
   loadAccounts,
+  loadMerchantRules,
   loadPreferences,
   loadDataSafetyMeta,
   loadPayPeriodHistory,
@@ -33,6 +34,7 @@ import {
   saveCustomCategories,
   saveExpenses,
   saveAccounts,
+  saveMerchantRules,
   savePayPeriodHistory,
   restoreLeftlyBackup,
   recordJsonExportInitiated,
@@ -115,6 +117,8 @@ import { usePwaLifecycle } from './components/usePwaLifecycle'
 import { getLeftlyCloudConfig } from './lib/cloudConfig'
 import { buildForecast, parseForecastIncome } from './lib/forecast'
 import { PlansSection } from './components/PlansSection'
+import { ImportCsvSection } from './components/ImportCsvSection'
+import type { MerchantRule } from './lib/csvImport'
 import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
@@ -134,7 +138,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'import' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -331,6 +335,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Plan your next paycheck, see cash flow and get smart insights.',
   },
   {
+    key: 'import',
+    label: 'Import transactions',
+    helper: 'Bring in spending from a bank CSV file.',
+  },
+  {
     key: 'accounts',
     label: 'Accounts',
     helper: 'Checking, savings, credit cards and cash, with your net worth.',
@@ -369,6 +378,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   income: 'Paycheck',
   accounts: 'Accounts',
   plans: 'Plans',
+  import: 'Import transactions',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -383,6 +393,7 @@ const initialPayPeriod = loadActiveBudgetPeriod()
 const initialBills = loadBills()
 const initialExpenses = loadExpenses()
 const initialAccounts = loadAccounts()
+const initialMerchantRules = loadMerchantRules()
 const initialRecurringTemplates = loadRecurringTemplates()
 const initialPayPeriodHistory = loadPayPeriodHistory()
 const initialSortMode = loadSortMode()
@@ -575,6 +586,7 @@ function App() {
   const [bills, setBills] = useState<Bill[]>(initialBills)
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
+  const [merchantRules, setMerchantRules] = useState<MerchantRule[]>(initialMerchantRules)
   // Quick add remembers the last account used, so a daily purchase is two fields and a tap.
   const [quickAddAccountId, setQuickAddAccountId] = useState(() => loadLastExpenseAccountId())
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
@@ -818,6 +830,10 @@ function App() {
   useEffect(() => {
     saveAccounts(accounts)
   }, [accounts])
+
+  useEffect(() => {
+    saveMerchantRules(merchantRules)
+  }, [merchantRules])
 
   useEffect(() => {
     saveLastExpenseAccountId(quickAddAccountId)
@@ -1311,6 +1327,18 @@ function App() {
         formatCurrency,
     })
 
+  function importTransactions(newExpenses: Expense[], nextRules: MerchantRule[]) {
+    if (newExpenses.length === 0) return
+    const ids = new Set(newExpenses.map((expense) => expense.id))
+    const previousRules = merchantRules
+    setExpenses((current) => [...newExpenses, ...current])
+    setMerchantRules(nextRules)
+    offerUndo(`Imported ${newExpenses.length} ${newExpenses.length === 1 ? 'expense' : 'expenses'}.`, () => {
+      setExpenses((current) => current.filter((expense) => !ids.has(expense.id)))
+      setMerchantRules(previousRules)
+    })
+  }
+
   function handleInsightAction(action: InsightAction) {
     if (action === 'forecast') openForecast()
     else if (action === 'bills') setActiveTab(dueSoonBills.some((item) => item.bill.source !== 'recurring') ? 'bill' : 'recurring')
@@ -1402,7 +1430,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
@@ -1421,6 +1449,7 @@ function App() {
         activeTab === 'expense' ||
         activeTab === 'categories' ||
         activeTab === 'plans' ||
+        activeTab === 'import' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -1603,6 +1632,7 @@ function App() {
       sortMode,
       preferences,
       accounts,
+      merchantRules,
     })
 
     const filename = getBackupFilename()
@@ -2159,6 +2189,7 @@ function App() {
     const nextBills = loadBills()
     const nextExpenses = loadExpenses()
     const nextAccounts = loadAccounts()
+    const nextMerchantRules = loadMerchantRules()
     const nextRecurringTemplates = loadRecurringTemplates()
     const nextHistory = loadPayPeriodHistory()
     const nextCustomCategories = loadCustomCategories()
@@ -2174,6 +2205,7 @@ function App() {
     setExpenses(nextExpenses)
     setAccounts(nextAccounts)
     setRecurringTemplates(nextRecurringTemplates)
+    setMerchantRules(nextMerchantRules)
     setPayPeriodHistory(nextHistory)
     setPreferences(nextPreferences)
     setCustomCategories(nextCustomCategories)
@@ -3756,6 +3788,21 @@ function App() {
                 onOpenForecast={openForecast}
                 onOpenHorizon={openPlanningHorizon}
                 onInsightAction={handleInsightAction}
+              />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'import' ? (
+            <SectionShell title="Import transactions" description="Bring in spending from your bank’s CSV file.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <ImportCsvSection
+                payPeriod={payPeriod}
+                expenses={expenses}
+                accounts={accounts}
+                categories={allCategories}
+                rules={merchantRules}
+                formatCurrency={formatCurrency}
+                onImport={importTransactions}
               />
             </SectionShell>
           ) : null}

@@ -7,6 +7,7 @@ import {
 } from './categories'
 import { normalizeRecurringPlanName, normalizeRecurringWeekday } from './recurring'
 import { normalizeAccounts } from './accounts'
+import { normalizeMerchantRules, type MerchantRule } from './csvImport'
 import type {
   Account,
   Bill,
@@ -26,6 +27,7 @@ const ACTIVE_BUDGET_KEY = 'leftly.activeBudgetPeriod'
 const BILLS_KEY = 'leftly.bills'
 const EXPENSES_KEY = 'leftly.expenses'
 const ACCOUNTS_KEY = 'leftly.accounts'
+const MERCHANT_RULES_KEY = 'leftly.merchantRules'
 const LAST_EXPENSE_ACCOUNT_KEY = 'leftly.lastExpenseAccountId'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
@@ -42,6 +44,7 @@ const RESTORE_STORAGE_KEYS = [
   BILLS_KEY,
   EXPENSES_KEY,
   ACCOUNTS_KEY,
+  MERCHANT_RULES_KEY,
   RECURRING_TEMPLATES_KEY,
   PAY_PERIOD_HISTORY_KEY,
   CATEGORY_TARGETS_KEY,
@@ -93,6 +96,8 @@ export type LeftlyBackup = {
   preferences?: LeftlyPreferences
   /** Missing in backups made before accounts existed; restoring those leaves current accounts alone. */
   accounts?: Account[]
+  /** Missing in backups made before bank CSV import existed; restoring those leaves current rules alone. */
+  merchantRules?: MerchantRule[]
 }
 
 export type LeftlyDataSafetyMeta = {
@@ -151,6 +156,7 @@ export function buildLeftlyBackup(params: {
   sortMode?: SortMode
   preferences?: LeftlyPreferences
   accounts?: Account[]
+  merchantRules?: MerchantRule[]
 }): LeftlyBackup {
   const exportedAt = new Date().toISOString()
   const summary = getLeftlyBackupSummary(params)
@@ -174,6 +180,7 @@ export function buildLeftlyBackup(params: {
     sortMode: params.sortMode,
     preferences: params.preferences,
     accounts: params.accounts,
+    ...(params.merchantRules && params.merchantRules.length > 0 ? { merchantRules: params.merchantRules } : {}),
   }
 }
 
@@ -413,7 +420,8 @@ function isLeftlyBackup(value: unknown): value is LeftlyBackup {
     (backup.categoryOrderMode === undefined || backup.categoryOrderMode === 'total-desc' || backup.categoryOrderMode === 'custom') &&
     (backup.sortMode === undefined || backup.sortMode === 'amount-desc' || backup.sortMode === 'amount-asc' || backup.sortMode === 'date' || backup.sortMode === 'name') &&
     (backup.preferences === undefined || isLeftlyPreferences(backup.preferences)) &&
-    (backup.accounts === undefined || Array.isArray(backup.accounts))
+    (backup.accounts === undefined || Array.isArray(backup.accounts)) &&
+    (backup.merchantRules === undefined || Array.isArray(backup.merchantRules))
   )
 }
 
@@ -461,6 +469,9 @@ export function saveLeftlyBackup(backup: LeftlyBackup) {
   if (backup.accounts !== undefined) {
     saveAccounts(normalizeAccounts(backup.accounts))
   }
+  if (backup.merchantRules !== undefined) {
+    saveMerchantRules(normalizeMerchantRules(backup.merchantRules))
+  }
 }
 
 export type RestoreResult = { ok: true } | { ok: false; error: string; failedKeys?: string[]; rollbackFailedKeys?: string[] }
@@ -490,6 +501,7 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     [SORT_MODE_KEY, backup.sortMode ?? DEFAULT_SORT_MODE],
     [PREFERENCES_KEY, normalizePreferences(backup.preferences ?? DEFAULT_PREFERENCES)],
     ...(backup.accounts !== undefined ? [[ACCOUNTS_KEY, normalizeAccounts(backup.accounts)] as [string, unknown]] : []),
+    ...(backup.merchantRules !== undefined ? [[MERCHANT_RULES_KEY, normalizeMerchantRules(backup.merchantRules)] as [string, unknown]] : []),
   ]
 
   const previousValues = new Map<string, string | null>()
@@ -584,6 +596,14 @@ export function loadAccounts(): Account[] {
 
 export function saveAccounts(accounts: Account[]) {
   writeJson(ACCOUNTS_KEY, accounts)
+}
+
+export function loadMerchantRules(): MerchantRule[] {
+  return normalizeMerchantRules(readJson<unknown>(MERCHANT_RULES_KEY, []))
+}
+
+export function saveMerchantRules(rules: MerchantRule[]) {
+  writeJson(MERCHANT_RULES_KEY, rules)
 }
 
 /** The account quick add pre-selects: the last one used. '' means no account. */
@@ -790,6 +810,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(BILLS_KEY)
     window.localStorage.removeItem(EXPENSES_KEY)
     window.localStorage.removeItem(ACCOUNTS_KEY)
+    window.localStorage.removeItem(MERCHANT_RULES_KEY)
     window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)

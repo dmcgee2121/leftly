@@ -72,7 +72,7 @@ export function DataSection({
   }, [])
 
   const formatBytes = (value?: number) => {
-    if (value === undefined || !Number.isFinite(value)) return 'Not reported by this browser'
+    if (value === undefined || !Number.isFinite(value)) return 'Not reported by this device'
     if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`
     return `${(value / (1024 * 1024)).toFixed(1)} MB`
   }
@@ -113,7 +113,7 @@ export function DataSection({
           <DataStatus label="Browser storage writable" value={diagnostics ? (diagnostics.writable ? 'Available' : 'Needs attention') : 'Checking…'} />
           <DataStatus label="Expected Leftly areas" value={diagnostics ? `${diagnostics.expectedKeys.present} of ${diagnostics.expectedKeys.total} present` : 'Checking…'} />
           <DataStatus label="Browser storage usage" value={diagnostics ? `${formatBytes(diagnostics.usage.usage)} of ${formatBytes(diagnostics.usage.quota)} (approximate)` : 'Checking…'} />
-          <DataStatus label="Persistent storage" value={diagnostics?.persistent === 'persistent' ? 'Reported persistent' : diagnostics?.persistent === 'not-persistent' ? 'Not reported persistent' : 'Not reported by this browser'} />
+          <DataStatus label="Persistent storage" value={diagnostics?.persistent === 'persistent' ? 'Reported persistent' : diagnostics?.persistent === 'not-persistent' ? 'Not reported persistent' : 'Not reported by this device'} />
         </div>
       </section>
 

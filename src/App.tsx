@@ -676,6 +676,12 @@ function App() {
   const [billSuccess, setBillSuccess] = useState('')
   const [expenseSuccess, setExpenseSuccess] = useState('')
   const [billStatus, setBillStatus] = useState('')
+  // The little confirmation ("Bill added.") should not stay on screen forever.
+  useEffect(() => {
+    if (!billStatus) return undefined
+    const timer = window.setTimeout(() => setBillStatus(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [billStatus])
   const [categoryStatus, setCategoryStatus] = useState('')
   const [dataMessage, setDataMessage] = useState('')
   const [dataError, setDataError] = useState('')
@@ -4541,7 +4547,7 @@ function App() {
           ) : null}
 
           {activeTab === 'history' ? (
-            <SectionShell title="History" description="Review archived pay periods saved locally in this browser.">
+            <SectionShell title="History" description="Review finished pay periods saved on this device.">
               <MoreBackBar onBack={openMoreMenu} />
               <HistoryInsightsSummaryCard
                 insights={payPeriodInsights}

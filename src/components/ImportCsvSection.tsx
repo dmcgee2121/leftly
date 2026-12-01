@@ -12,13 +12,14 @@ import {
   type ParsedCsv,
 } from '../lib/csvImport'
 import { formatDateLabel } from '../lib/dateLabels'
-import type { Account, BudgetCategory, BudgetPeriod, Expense } from '../types/budget'
+import type { Account, Bill, BudgetCategory, BudgetPeriod, Expense } from '../types/budget'
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024
 
 export function ImportCsvSection({
   payPeriod,
   expenses,
+  bills,
   accounts,
   categories,
   rules,
@@ -27,6 +28,7 @@ export function ImportCsvSection({
 }: {
   payPeriod: BudgetPeriod | null
   expenses: Expense[]
+  bills: Bill[]
   accounts: Account[]
   categories: BudgetCategory[]
   rules: MerchantRule[]
@@ -55,9 +57,10 @@ export function ImportCsvSection({
       periodEnd: payPeriod.endDate,
       rules,
       existingExpenses: expenses,
+      existingBills: bills,
       availableCategories: categories,
     })
-  }, [categories, columns, expenses, parsed, payPeriod, rules, spendingIsNegative])
+  }, [bills, categories, columns, expenses, parsed, payPeriod, rules, spendingIsNegative])
 
   const rows = useMemo(
     () => (preview ? preview.rows.map((row) => ({ ...row, finalCategory: chosenCategory[row.key] ?? row.category, isIncluded: included[row.key] ?? !row.duplicate })) : []),

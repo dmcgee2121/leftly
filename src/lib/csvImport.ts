@@ -2,7 +2,7 @@
 // previewed, and only saved as ordinary expenses when the person taps Import.
 
 import { FALLBACK_CATEGORY } from './categories'
-import type { BudgetCategory, Expense } from '../types/budget'
+import type { Bill, BudgetCategory, Expense } from '../types/budget'
 
 export type MerchantRule = { id: string; keyword: string; category: BudgetCategory }
 
@@ -229,12 +229,34 @@ export function upsertMerchantRule(rules: MerchantRule[], keyword: string, categ
   return [...rules, { id: crypto.randomUUID(), keyword: normalized, category }]
 }
 
-function isDuplicate(row: { date: string; amount: number; name: string }, existing: Expense[]) {
-  const name = normalizeMerchant(row.name)
+const DUPLICATE_WINDOW_DAYS = 3
+
+function daysApart(a: string, b: string) {
+  const first = Date.parse(`${a}T00:00:00Z`)
+  const second = Date.parse(`${b}T00:00:00Z`)
+  if (!Number.isFinite(first) || !Number.isFinite(second)) return Number.POSITIVE_INFINITY
+  return Math.abs(first - second) / 86_400_000
+}
+
+/**
+ * True when the row is probably already in Leftly. A bank names things differently than you do
+ * ("NAVY FED PYMT" vs "Car payment"), so the same amount within a few days counts, for both
+ * spending you typed in and bills you added (a paid bill shows up in the bank file as spending).
+ */
+function isDuplicate(row: { date: string; amount: number; name: string }, existing: Expense[], bills: Bill[]) {
   const cents = Math.round(row.amount * 100)
-  return existing.some(
-    (expense) => expense.date === row.date && Math.round(expense.amount * 100) === cents && normalizeMerchant(expense.name) === name,
-  )
+  const name = normalizeMerchant(row.name)
+  const matchesExpense = existing.some((expense) => {
+    if (Math.round(expense.amount * 100) !== cents) return false
+    if (expense.date === row.date && normalizeMerchant(expense.name) === name) return true
+    return daysApart(expense.date, row.date) <= DUPLICATE_WINDOW_DAYS
+  })
+  if (matchesExpense) return true
+  return bills.some((bill) => {
+    if (Math.round(bill.amount * 100) !== cents) return false
+    const dates = [bill.dueDate, bill.paidDate].filter((date): date is string => Boolean(date))
+    return dates.some((date) => daysApart(date, row.date) <= DUPLICATE_WINDOW_DAYS)
+  })
 }
 
 export function buildImportPreview(params: {
@@ -245,9 +267,11 @@ export function buildImportPreview(params: {
   periodEnd: string
   rules: MerchantRule[]
   existingExpenses: Expense[]
+  /** Bills already in Leftly, so a bill you added is not imported again as spending. */
+  existingBills?: Bill[]
   availableCategories: BudgetCategory[]
 }): ImportPreview {
-  const { parsed, columns, spendingIsNegative, periodStart, periodEnd, rules, existingExpenses, availableCategories } = params
+  const { parsed, columns, spendingIsNegative, periodStart, periodEnd, rules, existingExpenses, existingBills = [], availableCategories } = params
   const rows: ImportRow[] = []
   let skippedIncome = 0
   let skippedOutsidePeriod = 0
@@ -292,7 +316,7 @@ export function buildImportPreview(params: {
       amount: spent,
       category,
       matchedRule: Boolean(rule) && category === rule?.category,
-      duplicate: isDuplicate({ date, amount: spent, name }, existingExpenses),
+      duplicate: isDuplicate({ date, amount: spent, name }, existingExpenses, existingBills),
     })
   })
 

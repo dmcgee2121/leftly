@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import type { MutableRefObject, ReactNode, RefObject } from 'react'
+import { registerOpenOverlay } from '../lib/overlayStack'
 
 type DesktopPresentation = 'drawer' | 'dialog'
 type DesktopSize = 'standard' | 'wide'
@@ -41,6 +42,12 @@ export function AppOverlay({
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  // Let the Android Back button close this panel (newest first) instead of leaving the screen.
+  useEffect(() => {
+    if (!isOpen) return
+    return registerOpenOverlay(() => onCloseRef.current())
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) {

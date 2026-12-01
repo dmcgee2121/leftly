@@ -103,6 +103,7 @@ import { MobileTabBar } from './components/MobileTabBar'
 import { ItemRow, PaidToggle } from './components/ItemRow'
 import { UndoSnackbar, type UndoAction } from './components/UndoSnackbar'
 import { reinsertAt } from './lib/undo'
+import { closeTopOverlay } from './lib/overlayStack'
 import { localToday } from './lib/accounts'
 import { AccountsSection } from './components/AccountsSection'
 import { getDurableStartupResult } from './lib/durableStore'
@@ -678,6 +679,11 @@ function App() {
     let removed = false
     let listener: { remove: () => Promise<void> } | null = null
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      // Any open slide-up panel closes first, including ones a screen opens itself (Accounts, Bill Plan).
+      if (closeTopOverlay()) {
+        return
+      }
+
       if (activeOverlay) {
         setActiveOverlay(null)
         setPendingConfirmation(null)

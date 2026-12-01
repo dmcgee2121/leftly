@@ -58,3 +58,13 @@ describe('streaks beyond the chart window', () => {
     expect(t.onTimeStreak).toBe(8)
   })
 })
+
+describe('planned expenses', () => {
+  it('are left out of weekday and repeat-spot habits', () => {
+    const planned = [1, 2, 3].map(() => exp({ name: 'Groceries', amount: 80, date: '2026-11-03', isPlanned: true }))
+    const t = buildTrends([snap(1)], planned)
+    expect(t.busiestWeekday).toBeNull()
+    expect(t.repeatSpots).toEqual([])
+    expect(t.habitPeriods).toBe(1)
+  })
+})

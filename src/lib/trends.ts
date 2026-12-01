@@ -107,8 +107,9 @@ export function buildTrends(snapshots: PayPeriodSnapshot[], currentExpenses: Exp
     categoryMoves.sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
   }
 
-  // Habits: every real expense from the archived periods plus the current one.
-  const habitExpenses = [...ordered.flatMap((snapshot) => realSpending(snapshot.expenses)), ...realSpending(currentExpenses)]
+  // Habits: purchases that actually happened (planned allocations from Bill Plan are left out),
+  // from the archived periods plus the current one.
+  const habitExpenses = [...ordered.flatMap((snapshot) => realSpending(snapshot.expenses)), ...realSpending(currentExpenses)].filter((expense) => !expense.isPlanned)
   const weekdayTotals = WEEKDAY_LABELS.map((label, weekday) => ({ weekday, label, total: 0, count: 0 }))
   const spots = new Map<string, RepeatSpot>()
   for (const expense of habitExpenses) {
@@ -145,6 +146,6 @@ export function buildTrends(snapshots: PayPeriodSnapshot[], currentExpenses: Exp
     weekdays,
     busiestWeekday,
     repeatSpots,
-    habitPeriods: ordered.length + (realSpending(currentExpenses).length > 0 ? 1 : 0),
+    habitPeriods: ordered.length + (realSpending(currentExpenses).some((expense) => !expense.isPlanned) ? 1 : 0),
   }
 }

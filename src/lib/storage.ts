@@ -26,6 +26,7 @@ const ACTIVE_BUDGET_KEY = 'leftly.activeBudgetPeriod'
 const BILLS_KEY = 'leftly.bills'
 const EXPENSES_KEY = 'leftly.expenses'
 const ACCOUNTS_KEY = 'leftly.accounts'
+const LAST_EXPENSE_ACCOUNT_KEY = 'leftly.lastExpenseAccountId'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
 const SORT_MODE_KEY = 'leftly.sortMode'
@@ -277,6 +278,7 @@ function normalizeBill(bill: Bill | Record<string, unknown>): Bill {
     generatedForPeriodId: typeof bill.generatedForPeriodId === 'string' ? bill.generatedForPeriodId : undefined,
     carriedOverFromPayPeriodId: typeof bill.carriedOverFromPayPeriodId === 'string' ? bill.carriedOverFromPayPeriodId : undefined,
     notes: typeof bill.notes === 'string' ? bill.notes : undefined,
+    accountId: typeof bill.accountId === 'string' && bill.accountId ? bill.accountId : undefined,
     createdAt: typeof bill.createdAt === 'string' ? bill.createdAt : undefined,
   }
 }
@@ -293,6 +295,8 @@ function normalizeExpense(expense: Expense | Record<string, unknown>): Expense {
     templateId: typeof expense.templateId === 'string' ? expense.templateId : undefined,
     generatedForPeriodId: typeof expense.generatedForPeriodId === 'string' ? expense.generatedForPeriodId : undefined,
     setAsideForTemplateId: typeof expense.setAsideForTemplateId === 'string' ? expense.setAsideForTemplateId : undefined,
+    notes: typeof expense.notes === 'string' && expense.notes ? expense.notes : undefined,
+    accountId: typeof expense.accountId === 'string' && expense.accountId ? expense.accountId : undefined,
     createdAt: typeof expense.createdAt === 'string' ? expense.createdAt : undefined,
   }
 }
@@ -582,6 +586,16 @@ export function saveAccounts(accounts: Account[]) {
   writeJson(ACCOUNTS_KEY, accounts)
 }
 
+/** The account quick add pre-selects: the last one used. '' means no account. */
+export function loadLastExpenseAccountId(): string {
+  const value = readJson<unknown>(LAST_EXPENSE_ACCOUNT_KEY, '')
+  return typeof value === 'string' ? value : ''
+}
+
+export function saveLastExpenseAccountId(accountId: string) {
+  writeJson(LAST_EXPENSE_ACCOUNT_KEY, accountId)
+}
+
 export function loadRecurringTemplates(): RecurringItemTemplate[] {
   const value = readJson<unknown>(RECURRING_TEMPLATES_KEY, [])
   if (!Array.isArray(value)) {
@@ -776,6 +790,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(BILLS_KEY)
     window.localStorage.removeItem(EXPENSES_KEY)
     window.localStorage.removeItem(ACCOUNTS_KEY)
+    window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)
     window.localStorage.removeItem(SORT_MODE_KEY)

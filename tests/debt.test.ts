@@ -74,3 +74,16 @@ describe('helpers', () => {
     expect(normalizeDebts('nope')).toEqual([])
   })
 })
+
+describe('minimums-only baseline', () => {
+  const debts = [
+    { id: 'a', name: 'Small', balance: 100, apr: 0, minPayment: 50, createdAt: '' },
+    { id: 'b', name: 'Big', balance: 1000, apr: 24, minPayment: 30, createdAt: '' },
+  ]
+  it('does not roll freed-up minimums into other debts', () => {
+    const baseline = simulatePayoff(debts, 'avalanche', 0, { rollover: false })
+    const rolled = simulatePayoff(debts, 'avalanche', 0)
+    expect(baseline.totalInterest).toBeGreaterThan(rolled.totalInterest)
+    expect(baseline.totalInterest).toBeCloseTo(664.43, 0)
+  })
+})

@@ -44,7 +44,7 @@ export function DebtSection({
   const editing = editingId ? debts.find((debt) => debt.id === editingId) ?? null : null
   const extra = extraText.trim() === '' ? 0 : parseDebtAmount(extraText, { allowZero: true })
   const plan = debts.length > 0 && extra !== null ? simulatePayoff(debts, strategy, extra) : null
-  const minimumOnly = debts.length > 0 ? simulatePayoff(debts, strategy, 0) : null
+  const minimumOnly = debts.length > 0 ? simulatePayoff(debts, strategy, 0, { rollover: false }) : null
   const interestSaved = plan && minimumOnly && plan.feasible && minimumOnly.feasible ? Math.max(0, minimumOnly.totalInterest - plan.totalInterest) : 0
 
   function openNew(preset?: Partial<Draft>) {

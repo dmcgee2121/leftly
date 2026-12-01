@@ -67,7 +67,13 @@ function priority(debts: Debt[], strategy: PayoffStrategy) {
  * Month-by-month simulation. Every month each debt gets its minimum; the extra money, plus the minimums
  * of debts already paid off, goes to the first debt in the strategy's order.
  */
-export function simulatePayoff(debts: Debt[], strategy: PayoffStrategy, extraMonthly: number): PayoffPlan {
+/** With `rollover: false` every debt only ever gets its own minimum (no extra, no freed-up payments), the plain baseline to compare against. */
+export function simulatePayoff(
+  debts: Debt[],
+  strategy: PayoffStrategy,
+  extraMonthly: number,
+  { rollover = true }: { rollover?: boolean } = {},
+): PayoffPlan {
   const active = debts.filter((debt) => debt.balance > 0)
   if (active.length === 0) return { feasible: true, months: 0, totalInterest: 0, totalPaid: 0, order: [] }
   const ordered = priority(active, strategy)
@@ -97,7 +103,7 @@ export function simulatePayoff(debts: Debt[], strategy: PayoffStrategy, extraMon
       totalPaid += pay
     }
     // Everything left goes to the priority debt, then the next one.
-    for (const debt of ordered) {
+    for (const debt of rollover ? ordered : []) {
       const balance = balances.get(debt.id) ?? 0
       if (balance <= 0 || available <= 0) continue
       const pay = Math.min(balance, available)

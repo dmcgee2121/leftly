@@ -18,6 +18,7 @@ export const CORE_DATA_KEYS = [
   'leftly.activeBudgetPeriod',
   'leftly.bills',
   'leftly.expenses',
+  'leftly.accounts',
   'leftly.recurringTemplates',
   'leftly.payPeriodHistory',
 ]

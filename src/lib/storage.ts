@@ -6,7 +6,9 @@ import {
   reconcileCategoryOrder,
 } from './categories'
 import { normalizeRecurringPlanName, normalizeRecurringWeekday } from './recurring'
+import { normalizeAccounts } from './accounts'
 import type {
+  Account,
   Bill,
   BudgetPeriod,
   BudgetCategory,
@@ -23,6 +25,7 @@ import { scheduleDurableSave } from './durableStore'
 const ACTIVE_BUDGET_KEY = 'leftly.activeBudgetPeriod'
 const BILLS_KEY = 'leftly.bills'
 const EXPENSES_KEY = 'leftly.expenses'
+const ACCOUNTS_KEY = 'leftly.accounts'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
 const SORT_MODE_KEY = 'leftly.sortMode'
@@ -37,6 +40,7 @@ const RESTORE_STORAGE_KEYS = [
   ACTIVE_BUDGET_KEY,
   BILLS_KEY,
   EXPENSES_KEY,
+  ACCOUNTS_KEY,
   RECURRING_TEMPLATES_KEY,
   PAY_PERIOD_HISTORY_KEY,
   CATEGORY_TARGETS_KEY,
@@ -64,6 +68,8 @@ export type LeftlyBackupSummary = {
   categoryCount: number
   displaySettingsIncluded: boolean
   preferencesIncluded: boolean
+  /** Missing in backups made before accounts existed. */
+  accountCount?: number
 }
 
 export type LeftlyBackup = {
@@ -84,6 +90,8 @@ export type LeftlyBackup = {
   categoryOrderMode?: CategoryOrderMode
   sortMode?: SortMode
   preferences?: LeftlyPreferences
+  /** Missing in backups made before accounts existed; restoring those leaves current accounts alone. */
+  accounts?: Account[]
 }
 
 export type LeftlyDataSafetyMeta = {
@@ -141,6 +149,7 @@ export function buildLeftlyBackup(params: {
   categoryOrderMode?: CategoryOrderMode
   sortMode?: SortMode
   preferences?: LeftlyPreferences
+  accounts?: Account[]
 }): LeftlyBackup {
   const exportedAt = new Date().toISOString()
   const summary = getLeftlyBackupSummary(params)
@@ -163,6 +172,7 @@ export function buildLeftlyBackup(params: {
     categoryOrderMode: params.categoryOrderMode,
     sortMode: params.sortMode,
     preferences: params.preferences,
+    accounts: params.accounts,
   }
 }
 
@@ -182,6 +192,7 @@ export function getLeftlyBackupSummary(params: {
   categoryOrderMode?: CategoryOrderMode
   sortMode?: SortMode
   preferences?: LeftlyPreferences
+  accounts?: Account[]
 }): LeftlyBackupSummary {
   return {
     hasActivePayPeriod: params.activeBudgetPeriod !== null,
@@ -192,6 +203,7 @@ export function getLeftlyBackupSummary(params: {
     categoryCount: params.categoryOrder?.length ?? 0,
     displaySettingsIncluded: params.categoryOrderMode !== undefined && params.sortMode !== undefined,
     preferencesIncluded: params.preferences !== undefined,
+    ...(params.accounts !== undefined ? { accountCount: params.accounts.length } : {}),
   }
 }
 
@@ -396,7 +408,8 @@ function isLeftlyBackup(value: unknown): value is LeftlyBackup {
     (backup.customCategories === undefined || Array.isArray(backup.customCategories)) &&
     (backup.categoryOrderMode === undefined || backup.categoryOrderMode === 'total-desc' || backup.categoryOrderMode === 'custom') &&
     (backup.sortMode === undefined || backup.sortMode === 'amount-desc' || backup.sortMode === 'amount-asc' || backup.sortMode === 'date' || backup.sortMode === 'name') &&
-    (backup.preferences === undefined || isLeftlyPreferences(backup.preferences))
+    (backup.preferences === undefined || isLeftlyPreferences(backup.preferences)) &&
+    (backup.accounts === undefined || Array.isArray(backup.accounts))
   )
 }
 
@@ -441,6 +454,9 @@ export function saveLeftlyBackup(backup: LeftlyBackup) {
   saveCategoryOrderMode(backup.categoryOrderMode ?? DEFAULT_CATEGORY_ORDER)
   saveSortMode(backup.sortMode ?? DEFAULT_SORT_MODE)
   savePreferences(backup.preferences ?? DEFAULT_PREFERENCES)
+  if (backup.accounts !== undefined) {
+    saveAccounts(normalizeAccounts(backup.accounts))
+  }
 }
 
 export type RestoreResult = { ok: true } | { ok: false; error: string; failedKeys?: string[]; rollbackFailedKeys?: string[] }
@@ -469,6 +485,7 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     [CATEGORY_ORDER_KEY + '.mode', backup.categoryOrderMode ?? DEFAULT_CATEGORY_ORDER],
     [SORT_MODE_KEY, backup.sortMode ?? DEFAULT_SORT_MODE],
     [PREFERENCES_KEY, normalizePreferences(backup.preferences ?? DEFAULT_PREFERENCES)],
+    ...(backup.accounts !== undefined ? [[ACCOUNTS_KEY, normalizeAccounts(backup.accounts)] as [string, unknown]] : []),
   ]
 
   const previousValues = new Map<string, string | null>()
@@ -555,6 +572,14 @@ export function loadExpenses(): Expense[] {
 
 export function saveExpenses(expenses: Expense[]) {
   writeJson(EXPENSES_KEY, expenses)
+}
+
+export function loadAccounts(): Account[] {
+  return normalizeAccounts(readJson<unknown>(ACCOUNTS_KEY, []))
+}
+
+export function saveAccounts(accounts: Account[]) {
+  writeJson(ACCOUNTS_KEY, accounts)
 }
 
 export function loadRecurringTemplates(): RecurringItemTemplate[] {
@@ -750,6 +775,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(ACTIVE_BUDGET_KEY)
     window.localStorage.removeItem(BILLS_KEY)
     window.localStorage.removeItem(EXPENSES_KEY)
+    window.localStorage.removeItem(ACCOUNTS_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)
     window.localStorage.removeItem(SORT_MODE_KEY)

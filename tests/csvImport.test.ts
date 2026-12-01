@@ -124,6 +124,13 @@ describe('buildImportPreview', () => {
     expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
     expect(preview.rows.find((r) => r.name === 'Coffee Shop')?.duplicate).toBe(false)
   })
+  it('lets one saved expense cover only one bank row', () => {
+    const coffees = parseCsv(['Date,Description,Amount', '11/03/2026,Cafe,-5.00', '11/04/2026,Cafe,-5.00', '11/05/2026,Cafe,-5.00'].join('\n'))
+    const typedIn: Expense[] = [{ id: 'e', name: 'Coffee', amount: 5, date: '2026-11-04', category: 'Other / Misc' }]
+    const preview = buildImportPreview({ ...base, parsed: coffees, columns: detectColumns(coffees.headers)!, existingExpenses: typedIn })
+    expect(preview.rows.filter((r) => r.duplicate)).toHaveLength(1)
+    expect(preview.rows.find((r) => r.duplicate)?.date).toBe('2026-11-04')
+  })
   it('supports separate debit and credit columns', () => {
     const split = parseCsv('Date,Payee,Debit,Credit\n11/05/2026,Rent,500.00,\n11/06/2026,Refund,,20.00')
     const preview = buildImportPreview({ ...base, parsed: split, columns: detectColumns(split.headers)! })

@@ -49,3 +49,12 @@ describe('buildTrends', () => {
     expect(t.habitPeriods).toBe(2)
   })
 })
+
+describe('streaks beyond the chart window', () => {
+  it('counts every qualifying period, not just the latest six', () => {
+    const t = buildTrends([1, 2, 3, 4, 5, 6, 7, 8].map((n) => snap(n)))
+    expect(t.leftover).toHaveLength(6)
+    expect(t.leftoverStreak).toBe(8)
+    expect(t.onTimeStreak).toBe(8)
+  })
+})

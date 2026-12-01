@@ -40,8 +40,8 @@ export type TrendsViewModel = {
 
 const WEEKDAY_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-function cents(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : 0
+function cents(value: unknown, allowNegative = false) {
+  return typeof value === 'number' && Number.isFinite(value) && (allowNegative || value >= 0) ? Math.round(value * 100) : 0
 }
 
 function dollars(value: number) {
@@ -77,15 +77,17 @@ function categoryTotals(expenses: Expense[]) {
 }
 
 export function buildTrends(snapshots: PayPeriodSnapshot[], currentExpenses: Expense[] = []): TrendsViewModel {
-  const ordered = [...snapshots].sort((a, b) => String(a.endDate).localeCompare(String(b.endDate))).slice(-TREND_PERIODS)
+  const everything = [...snapshots].sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)))
+  const ordered = everything.slice(-TREND_PERIODS)
 
   const leftover: PeriodLeftover[] = ordered.map((snapshot) => ({
     id: snapshot.id,
     label: snapshot.label,
     leftover: dollars(Math.round((typeof snapshot.totals?.leftover === 'number' && Number.isFinite(snapshot.totals.leftover) ? snapshot.totals.leftover : 0) * 100)),
   }))
-  const leftoverStreak = streak(leftover.map((period) => period.leftover >= 0))
-  const onTimeStreak = streak(ordered.map((snapshot) => billsOnTime(snapshot.bills)))
+  // Streaks look at the whole history; only the chart, categories and habits use the latest six periods.
+  const leftoverStreak = streak(everything.map((snapshot) => cents(snapshot.totals?.leftover, true) >= 0))
+  const onTimeStreak = streak(everything.map((snapshot) => billsOnTime(snapshot.bills)))
 
   // Categories: latest archived period against the average of the ones before it.
   const categoryMoves: CategoryMove[] = []

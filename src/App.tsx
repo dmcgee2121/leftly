@@ -129,6 +129,8 @@ import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
 import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
+import { CashFlowSection } from './components/CashFlowSection'
+import { buildCashFlow, estimateDailySpending, spendableBalance } from './lib/cashflow'
 import { buildTrends } from './lib/trends'
 import { buildUpcoming, UPCOMING_CARD_DAYS, UPCOMING_SCREEN_DAYS } from './lib/upcoming'
 import { summarizeDebts, type Debt } from './lib/debt'
@@ -153,8 +155,8 @@ import { Field, FormMessage, EmptyState, TabButton, SectionShell, SuccessMessage
 import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib/appHelpers'
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
-type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'debt' | 'upcoming' | 'trends' | 'import' | 'subscriptions' | 'data' | 'help'
+type MainTabKey = 'overview' | 'quick-add' | 'activity' | 'plans' | 'more'
+type MoreMenuKey = 'income' | 'cashflow' | 'recurring' | 'history' | 'accounts' | 'bill' | 'expense' | 'categories' | 'goals' | 'debt' | 'upcoming' | 'trends' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -321,7 +323,8 @@ const categoryOrderOptions: Array<{ value: CategoryOrderMode; label: string }> =
 const tabLabels: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'quick-add', label: 'Quick Add' },
-  { key: 'activity', label: 'Activity' },
+  { key: 'activity', label: 'Transactions' },
+  { key: 'plans', label: 'Plans' },
   { key: 'income', label: 'Paycheck' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'bill', label: 'Bills' },
@@ -336,19 +339,19 @@ const tabLabels: Array<{ key: TabKey; label: string }> = [
 // Keep this order explicit so a future preference can reorder More without changing the screen model.
 const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> = [
   {
-    key: 'activity',
-    label: 'Activity',
-    helper: 'Everything you spent this pay period, by day. Search and filter by account.',
-  },
-  {
     key: 'income',
     label: 'Paycheck',
     helper: 'Update paycheck income and pay period details.',
   },
   {
-    key: 'plans',
-    label: 'Plans',
-    helper: 'Plan your next paycheck, see cash flow and get smart insights.',
+    key: 'recurring',
+    label: 'Bill Plan',
+    helper: 'Save recurring bills and planned items, then apply them to a pay period.',
+  },
+  {
+    key: 'history',
+    label: 'History',
+    helper: 'Review finished pay periods, search them and see insights.',
   },
   {
     key: 'trends',
@@ -415,10 +418,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
 const tabScreenLabels: Record<TabKey, string> = {
   overview: 'Overview',
   'quick-add': 'Quick Add',
-  activity: 'Activity',
+  activity: 'Transactions',
   income: 'Paycheck',
   accounts: 'Accounts',
   plans: 'Plans',
+  cashflow: '4-week cash flow',
   import: 'Import transactions',
   subscriptions: 'Subscriptions',
   goals: 'Savings goals',
@@ -1490,39 +1494,20 @@ function App() {
     [payPeriod, bills, expenses, recurringTemplates, payPeriodHistory, categoryTargets, resolvedCategoryOrder, customCategories, preferences, accounts],
   )
 
-  const activeBottomNavTab: MainTabKey = activeOverlay
-    ? activeOverlay === 'history-detail'
-      ? 'history'
-      : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'debt' || activeTab === 'upcoming' || activeTab === 'trends' || activeTab === 'data' || activeTab === 'help'
-          ? 'more'
-          : activeTab
-        : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
-          ? 'more'
-        : activeOverlay === 'insights'
-          ? 'history'
-        : activeOverlay === 'forecast' || activeOverlay === 'quick-bill'
-          ? 'overview'
-        : activeOverlay === 'planning-horizon'
-          ? 'recurring'
-        : activeOverlay
-    : activeTab === 'activity' ||
-        activeTab === 'income' ||
-        activeTab === 'accounts' ||
-        activeTab === 'bill' ||
-        activeTab === 'expense' ||
-        activeTab === 'categories' ||
-        activeTab === 'plans' ||
-        activeTab === 'import' ||
-        activeTab === 'subscriptions' ||
-        activeTab === 'goals' ||
-        activeTab === 'debt' ||
-        activeTab === 'upcoming' ||
-        activeTab === 'trends' ||
-        activeTab === 'data' ||
-        activeTab === 'help'
-      ? 'more'
-      : activeTab
+  const bottomNavForTab = (tab: ContentTabKey): MainTabKey => (tab === 'overview' || tab === 'activity' || tab === 'plans' ? tab : tab === 'cashflow' ? 'plans' : 'more')
+  const activeBottomNavTab: MainTabKey = !activeOverlay
+    ? bottomNavForTab(activeTab)
+    : activeOverlay === 'quick-add' || activeOverlay === 'more'
+      ? activeOverlay
+      : activeOverlay === 'quick-bill'
+        ? 'overview'
+        : activeOverlay === 'forecast' || activeOverlay === 'planning-horizon'
+          ? activeTab === 'plans'
+            ? 'plans'
+            : activeOverlay === 'forecast'
+              ? 'overview'
+              : 'more'
+          : bottomNavForTab(activeTab)
 
   const isBlockingInteraction = Boolean(
     activeOverlay || editingItem || isSetupOpen || isApplyBillPlanOpen || isStartNewPayPeriodOpen || isCorrectingCurrentPeriodDates,
@@ -3670,7 +3655,7 @@ function App() {
                       <OverviewSectionHeader
                         title="Recent activity"
                         description="Latest bills and expenses"
-                        aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all activity">View all ›</button>}
+                        aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
                       />
                       {recentActivity.length > 0 ? (
                         <div className="mt-3 space-y-2">
@@ -3890,8 +3875,7 @@ function App() {
           ) : null}
 
           {activeTab === 'activity' ? (
-            <SectionShell title="Activity" description="Every dollar out this pay period, by day.">
-              <MoreBackBar onBack={openMoreMenu} />
+            <SectionShell title="Transactions" description="Every dollar out this pay period, by day.">
               <ActivitySection
                 bills={bills}
                 expenses={expenses}
@@ -3907,7 +3891,6 @@ function App() {
 
           {activeTab === 'plans' ? (
             <SectionShell title="Plans" description="Look ahead at your paycheck, bills and spending.">
-              <MoreBackBar onBack={openMoreMenu} />
               <PlansSection
                 forecast={forecast}
                 horizon={planningHorizon}
@@ -3918,8 +3901,28 @@ function App() {
                 onInsightAction={handleInsightAction}
                 goalSummary={summarizeGoals(goals)}
                 onOpenGoals={() => setActiveTab('goals')}
+                onOpenCashFlow={() => setActiveTab('cashflow')}
                 debtSummary={summarizeDebts(debts)}
                 onOpenDebt={() => setActiveTab('debt')}
+              />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'cashflow' ? (
+            <SectionShell title="4-week cash flow" description="Your balance week by week, from paychecks, bills and spending.">
+              <MoreBackBar onBack={() => setActiveTab('plans')} label="Back to Plans" />
+              <CashFlowSection
+                cashFlow={buildCashFlow({
+                  today: localToday(),
+                  period: payPeriod,
+                  bills,
+                  templates: recurringTemplates,
+                  subscriptions,
+                  startingBalance: spendableBalance(accounts),
+                  dailySpending: estimateDailySpending({ snapshots: payPeriodHistory, period: payPeriod, expenses, today: localToday() }),
+                })}
+                formatCurrency={formatCurrency}
+                onOpenAccounts={() => setActiveTab('accounts')}
               />
             </SectionShell>
           ) : null}
@@ -4421,6 +4424,7 @@ function App() {
               title="Bill Plan"
               description="Save recurring bills and planned items here. Apply them to a pay period when you need them."
             >
+              <MoreBackBar onBack={openMoreMenu} />
               {payPeriod && hasActiveBillPlanItems ? (
                 <div className="mb-4 flex flex-col gap-3 rounded-[1.3rem] border border-cyan-400/15 bg-cyan-400/5 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
@@ -4500,6 +4504,7 @@ function App() {
 
           {activeTab === 'history' ? (
             <SectionShell title="History" description="Review archived pay periods saved locally in this browser.">
+              <MoreBackBar onBack={openMoreMenu} />
               <HistoryInsightsSummaryCard
                 insights={payPeriodInsights}
                 formatCurrency={formatCurrency}
@@ -4603,9 +4608,7 @@ function App() {
 
         <MobileTabBar
           activeTab={
-            activeBottomNavTab === 'overview' || activeBottomNavTab === 'quick-add' || activeBottomNavTab === 'recurring' || activeBottomNavTab === 'history' || activeBottomNavTab === 'more'
-              ? activeBottomNavTab
-              : null
+            activeBottomNavTab
           }
           hasPayPeriod={Boolean(payPeriod)}
           quickAddOverlayId={quickAddOverlayId}
@@ -4625,8 +4628,8 @@ function App() {
             // Saved data but no active paycheck (e.g. categories changed before setup): use the Paycheck form.
             setActiveTab('income')
           }}
-          onBillPlan={() => setActiveTab('recurring')}
-          onHistory={() => setActiveTab('history')}
+          onActivity={() => setActiveTab('activity')}
+          onPlans={() => setActiveTab('plans')}
           onMore={openMoreMenu}
         />
       </div>

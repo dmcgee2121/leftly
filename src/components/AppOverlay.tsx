@@ -81,7 +81,8 @@ export function AppOverlay({
     }
     const panel: HTMLElement = activePanel
 
-    const focusTarget = initialFocusRef?.current ?? getFocusableElements(panel)[0] ?? panel
+    const preferred = initialFocusRef?.current
+    const focusTarget = preferred && isDisplayed(preferred) ? preferred : (getFocusableElements(panel)[0] ?? panel)
     const focusTimer = window.setTimeout(() => {
       focusTarget.focus()
     }, 0)
@@ -184,6 +185,18 @@ export function AppOverlay({
 
 function getFocusableElements(container: HTMLElement) {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (element) => !element.hasAttribute('hidden') && element.tabIndex !== -1 && !element.getAttribute('aria-hidden'),
+    (element) =>
+      !element.hasAttribute('hidden') &&
+      element.tabIndex !== -1 &&
+      !element.getAttribute('aria-hidden') &&
+      isDisplayed(element),
   )
+}
+
+// Elements hidden with CSS (for example Tailwind's md:hidden) cannot take focus.
+function isDisplayed(element: HTMLElement) {
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    if (window.getComputedStyle(node).display === 'none') return false
+  }
+  return true
 }

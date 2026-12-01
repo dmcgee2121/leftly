@@ -1,5 +1,5 @@
 import { formatDateRangeLabel } from '../lib/dateLabels'
-import type { CashFlowViewModel } from '../lib/cashflow'
+import { BALANCE_STALE_DAYS, type CashFlowViewModel } from '../lib/cashflow'
 import { HeroCard } from './ui'
 
 function shortDate(value: string) {
@@ -11,8 +11,10 @@ export function CashFlowSection({
   cashFlow,
   formatCurrency,
   onOpenAccounts,
+  balanceAge,
 }: {
   cashFlow: CashFlowViewModel
+  balanceAge?: { days: number | null; oldestOn: string | null } | null
   formatCurrency: (value: number) => string
   onOpenAccounts: () => void
 }) {
@@ -50,6 +52,17 @@ export function CashFlowSection({
           caption="Money in minus money out. Add a checking or cash account to see real balances."
         />
       )}
+
+      {cashFlow.hasStartingBalance && balanceAge && (balanceAge.days === null || balanceAge.days >= BALANCE_STALE_DAYS) ? (
+        <div className="leftly-banner-warning flex flex-wrap items-center justify-between gap-3" role="status">
+          <p className="min-w-0 flex-1 text-sm">
+            {balanceAge.days === null || !balanceAge.oldestOn
+              ? 'Your checking or cash balance has no update date, so this forecast may start from an old number.'
+              : `Your balance was last updated ${balanceAge.days} days ago (${shortDate(balanceAge.oldestOn)}), so this forecast may start from an old number.`}
+          </p>
+          <button type="button" onClick={onOpenAccounts} className="button-secondary w-full sm:w-auto">Update balances</button>
+        </div>
+      ) : null}
 
       {cashFlow.goesNegative && negativeWeek ? (
         <p className="leftly-banner-warning" role="status">

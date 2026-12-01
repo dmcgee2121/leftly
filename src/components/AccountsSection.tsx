@@ -13,11 +13,13 @@ import { formatDateLabel } from '../lib/dateLabels'
 import type { Account, AccountKind } from '../types/budget'
 import { AppOverlay } from './AppOverlay'
 import { ItemRow } from './ItemRow'
-import { Field } from './ui'
+import { ComingSoon, Field, HeroCard, IconTile } from './ui'
+import { icons } from './iconSet'
 
 type Draft = { name: string; kind: AccountKind; balance: string }
 const EMPTY_DRAFT: Draft = { name: '', kind: 'checking', balance: '' }
 const KIND_ORDER: AccountKind[] = ['checking', 'savings', 'cash', 'credit']
+const KIND_ICON: Record<AccountKind, keyof typeof icons> = { checking: 'bank', savings: 'piggy', cash: 'cash', credit: 'card' }
 
 function updatedLabel(account: Account) {
   const days = daysSince(account.balanceUpdatedOn)
@@ -32,18 +34,21 @@ export function AccountsSection({
   onAdd,
   onUpdate,
   onDelete,
+  onOpenBillPlan,
   formatCurrency,
 }: {
   accounts: Account[]
   onAdd: (account: Account) => void
   onUpdate: (account: Account) => void
   onDelete: (account: Account) => void
+  onOpenBillPlan: () => void
   formatCurrency: (value: number) => string
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [error, setError] = useState('')
+  const [view, setView] = useState<'accounts' | 'banks'>('accounts')
 
   const summary = summarizeAccounts(accounts)
   const sorted = [...accounts].sort(
@@ -97,65 +102,130 @@ export function AccountsSection({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p className="text-sm leading-6 text-slate-400">
-        Keep a running balance for each account. Type balances in for now; bank linking can update them later.
-      </p>
-
-      {accounts.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="leftly-shell-soft col-span-2 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">Net worth</p>
-            <p className={`mt-1 text-3xl font-semibold tracking-[-0.03em] ${summary.netWorth < 0 ? 'text-rose-300' : 'text-white'}`}>
-              {formatCurrency(summary.netWorth)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-slate-400">What you have minus what you owe on credit cards.</p>
-          </div>
-          <div className="leftly-shell-soft p-3">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">You have</p>
-            <p className="mt-1 text-lg font-semibold text-white">{formatCurrency(summary.assets)}</p>
-          </div>
-          <div className="leftly-shell-soft p-3">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">You owe</p>
-            <p className="mt-1 text-lg font-semibold text-white">{formatCurrency(summary.debts)}</p>
-          </div>
-        </div>
-      ) : null}
-
-      <button type="button" onClick={openNew} className="button-primary w-full sm:w-auto sm:justify-self-start">
-        Add account
-      </button>
-
-      <div className="leftly-shell-soft p-4">
-        <h3 className="text-sm font-semibold text-white">Your accounts</h3>
-        <p className="mt-1 text-sm leading-6 text-slate-400">Tap an account to update its balance, rename it or delete it.</p>
-        {sorted.length === 0 ? (
-          <div className="leftly-empty mt-4">
-            <p className="text-sm font-medium text-white">No accounts yet</p>
-            <p className="mt-1 text-sm leading-6 text-slate-400">
-              Add your checking, savings, credit cards and cash to see your net worth in one place.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-4 grid gap-2.5">
-            {sorted.map((account) => {
-              const days = daysSince(account.balanceUpdatedOn)
-              const stale = days === null || days > STALE_BALANCE_DAYS
-              return (
-                <ItemRow
-                  key={account.id}
-                  title={account.name}
-                  subtitle={`${getAccountKindLabel(account.kind)} · ${updatedLabel(account)}`}
-                  amount={isDebtAccount(account) ? `−${formatCurrency(account.balance)}` : formatCurrency(account.balance)}
-                  status={stale ? 'Needs update' : isDebtAccount(account) ? 'Owed' : undefined}
-                  statusTone={stale ? 'warning' : 'muted'}
-                  onOpen={() => openEdit(account)}
-                  openLabel={`Edit account ${account.name}`}
-                />
-              )
-            })}
-          </div>
-        )}
+      <div role="group" aria-label="Accounts view" className="grid grid-cols-2 gap-1 rounded-full border border-cyan-400/10 bg-slate-950/50 p-1">
+        {([
+          ['accounts', 'Accounts', icons.bank],
+          ['banks', 'Banks', icons.link],
+        ] as const).map(([key, label, icon]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={view === key}
+            onClick={() => setView(key)}
+            className={`flex min-h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition ${
+              view === key ? 'bg-cyan-400/15 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(98,233,184,0.25)]' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <span className="shrink-0 [&>svg]:h-[18px] [&>svg]:w-[18px]" aria-hidden="true">{icon}</span>
+            <span className="truncate">{label}</span>
+          </button>
+        ))}
       </div>
+
+      {view === 'banks' ? (
+        <section className="leftly-glass grid gap-4 p-4" aria-label="Connected banks">
+          <div className="flex items-start gap-3">
+            <IconTile>{icons.link}</IconTile>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-white">Connect your banks</h3>
+                <ComingSoon />
+              </div>
+              <p className="mt-1.5 text-sm leading-6 text-slate-400">
+                Someday you will be able to link a bank so balances and spending fill in on their own. It will always be optional.
+              </p>
+            </div>
+          </div>
+          <p className="rounded-2xl border border-cyan-400/10 bg-slate-950/40 p-3 text-sm leading-6 text-slate-300">
+            For now, type in each balance on the Accounts tab. Your balances stay on this device and Leftly works fully without a bank link.
+          </p>
+          <button type="button" onClick={() => setView('accounts')} className="button-secondary w-full sm:w-auto sm:justify-self-start">
+            Back to accounts
+          </button>
+        </section>
+      ) : (
+        <>
+          {accounts.length > 0 ? (
+            <HeroCard
+              label="Net worth"
+              value={formatCurrency(summary.netWorth)}
+              caption="What you have minus what you owe on credit cards."
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5">
+                  <p className="text-[11px] text-cyan-100/75">You have</p>
+                  <p className="mt-0.5 text-base font-semibold text-white">{formatCurrency(summary.assets)}</p>
+                </div>
+                <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5">
+                  <p className="text-[11px] text-cyan-100/75">You owe</p>
+                  <p className="mt-0.5 text-base font-semibold text-white">{formatCurrency(summary.debts)}</p>
+                </div>
+              </div>
+              <p className="mt-3 flex items-center gap-2 text-xs text-cyan-100/80">
+                Bank sync <ComingSoon />
+              </p>
+            </HeroCard>
+          ) : null}
+
+          <section className="leftly-glass p-4" aria-label="Your accounts">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-white">Your accounts</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-400">Tap an account to update its balance, rename it or delete it.</p>
+              </div>
+              <button type="button" onClick={openNew} className="leftly-pill shrink-0" aria-label="Add account">
+                <span aria-hidden="true">+</span> Add
+              </button>
+            </div>
+            {sorted.length === 0 ? (
+              <div className="leftly-empty mt-4">
+                <p className="text-sm font-medium text-white">No accounts yet</p>
+                <p className="mt-1 text-sm leading-6 text-slate-400">
+                  Add your checking, savings, credit cards and cash to see your net worth in one place.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-2.5">
+                {sorted.map((account) => {
+                  const days = daysSince(account.balanceUpdatedOn)
+                  const stale = days === null || days > STALE_BALANCE_DAYS
+                  return (
+                    <ItemRow
+                      key={account.id}
+                      icon={icons[KIND_ICON[account.kind]]}
+                      title={account.name}
+                      subtitle={`${getAccountKindLabel(account.kind)} · ${updatedLabel(account)}`}
+                      amount={isDebtAccount(account) ? `−${formatCurrency(account.balance)}` : formatCurrency(account.balance)}
+                      status={stale ? 'Needs update' : isDebtAccount(account) ? 'Owed' : undefined}
+                      statusTone={stale ? 'warning' : 'muted'}
+                      onOpen={() => openEdit(account)}
+                      openLabel={`Edit account ${account.name}`}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="leftly-glass p-4" aria-label="Subscriptions and recurring bills">
+            <div className="flex items-start gap-3">
+              <IconTile>{icons.calendar}</IconTile>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-semibold text-white">Subscriptions &amp; recurring bills</h3>
+                  <ComingSoon>Tracker coming soon</ComingSoon>
+                </div>
+                <p className="mt-1.5 text-sm leading-6 text-slate-400">
+                  Your recurring charges live in Bill Plan today. A dedicated subscriptions tracker is on the way.
+                </p>
+              </div>
+            </div>
+            <button type="button" onClick={onOpenBillPlan} className="button-secondary mt-3 w-full sm:w-auto">
+              Open Bill Plan
+            </button>
+          </section>
+        </>
+      )}
 
       <AppOverlay
         id="leftly-account-overlay"

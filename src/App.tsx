@@ -19,6 +19,7 @@ import {
   loadAccounts,
   loadMerchantRules,
   loadSubscriptions,
+  loadGoals,
   loadPreferences,
   loadDataSafetyMeta,
   loadPayPeriodHistory,
@@ -37,6 +38,7 @@ import {
   saveAccounts,
   saveMerchantRules,
   saveSubscriptions,
+  saveGoals,
   savePayPeriodHistory,
   restoreLeftlyBackup,
   recordJsonExportInitiated,
@@ -121,6 +123,8 @@ import { buildForecast, parseForecastIncome } from './lib/forecast'
 import { PlansSection } from './components/PlansSection'
 import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
+import { GoalsSection } from './components/GoalsSection'
+import { summarizeGoals, type SavingsGoal } from './lib/goals'
 import { detectSubscriptionCandidates, type Subscription } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
 import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
@@ -142,7 +146,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'import' | 'subscriptions' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -339,6 +343,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Plan your next paycheck, see cash flow and get smart insights.',
   },
   {
+    key: 'goals',
+    label: 'Savings goals',
+    helper: 'Set a target, record what you put aside and see your progress.',
+  },
+  {
     key: 'subscriptions',
     label: 'Subscriptions',
     helper: 'See what your subscriptions cost each month and year, and when they renew.',
@@ -389,6 +398,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   plans: 'Plans',
   import: 'Import transactions',
   subscriptions: 'Subscriptions',
+  goals: 'Savings goals',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -405,6 +415,7 @@ const initialExpenses = loadExpenses()
 const initialAccounts = loadAccounts()
 const initialMerchantRules = loadMerchantRules()
 const initialSubscriptions = loadSubscriptions()
+const initialGoals = loadGoals()
 const initialRecurringTemplates = loadRecurringTemplates()
 const initialPayPeriodHistory = loadPayPeriodHistory()
 const initialSortMode = loadSortMode()
@@ -599,6 +610,7 @@ function App() {
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>(initialMerchantRules)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialSubscriptions)
+  const [goals, setGoals] = useState<SavingsGoal[]>(initialGoals)
   // Quick add remembers the last account used, so a daily purchase is two fields and a tap.
   const [quickAddAccountId, setQuickAddAccountId] = useState(() => loadLastExpenseAccountId())
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
@@ -850,6 +862,10 @@ function App() {
   useEffect(() => {
     saveSubscriptions(subscriptions)
   }, [subscriptions])
+
+  useEffect(() => {
+    saveGoals(goals)
+  }, [goals])
 
   useEffect(() => {
     saveLastExpenseAccountId(quickAddAccountId)
@@ -1446,7 +1462,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
@@ -1467,6 +1483,7 @@ function App() {
         activeTab === 'plans' ||
         activeTab === 'import' ||
         activeTab === 'subscriptions' ||
+        activeTab === 'goals' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -1651,6 +1668,7 @@ function App() {
       accounts,
       merchantRules,
       subscriptions,
+      goals,
     })
 
     const filename = getBackupFilename()
@@ -2211,6 +2229,7 @@ function App() {
     const nextAccounts = loadAccounts()
     const nextMerchantRules = loadMerchantRules()
     const nextSubscriptions = loadSubscriptions()
+    const nextGoals = loadGoals()
     const nextRecurringTemplates = loadRecurringTemplates()
     const nextHistory = loadPayPeriodHistory()
     const nextCustomCategories = loadCustomCategories()
@@ -2228,6 +2247,7 @@ function App() {
     setRecurringTemplates(nextRecurringTemplates)
     setMerchantRules(nextMerchantRules)
     setSubscriptions(nextSubscriptions)
+    setGoals(nextGoals)
     setPayPeriodHistory(nextHistory)
     setPreferences(nextPreferences)
     setCustomCategories(nextCustomCategories)
@@ -2869,6 +2889,15 @@ function App() {
     [expenses, payPeriodHistory, subscriptions],
   )
 
+  function deleteGoal(goal: SavingsGoal) {
+    const index = goals.findIndex((item) => item.id === goal.id)
+    if (index === -1) return
+    setGoals((current) => current.filter((item) => item.id !== goal.id))
+    offerUndo(`Deleted goal “${goal.name}”.`, () => {
+      setGoals((current) => reinsertAt(current, goal, index))
+    })
+  }
+
   function deleteSubscription(subscription: Subscription) {
     const index = subscriptions.findIndex((item) => item.id === subscription.id)
     if (index === -1) return
@@ -2972,6 +3001,7 @@ function App() {
     setAccounts([])
     setMerchantRules([])
     setSubscriptions([])
+    setGoals([])
     setQuickAddAccountId('')
     setRecurringTemplates([])
     setPayPeriodHistory([])
@@ -3826,6 +3856,22 @@ function App() {
                 onOpenForecast={openForecast}
                 onOpenHorizon={openPlanningHorizon}
                 onInsightAction={handleInsightAction}
+                goalSummary={summarizeGoals(goals)}
+                onOpenGoals={() => setActiveTab('goals')}
+              />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'goals' ? (
+            <SectionShell title="Savings goals" description="What you are saving for and how far along you are.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <GoalsSection
+                goals={goals}
+                cadence={payPeriod?.cadence ?? null}
+                formatCurrency={formatCurrency}
+                onAdd={(goal) => setGoals((current) => [...current, goal])}
+                onUpdate={(goal) => setGoals((current) => current.map((item) => (item.id === goal.id ? goal : item)))}
+                onDelete={deleteGoal}
               />
             </SectionShell>
           ) : null}

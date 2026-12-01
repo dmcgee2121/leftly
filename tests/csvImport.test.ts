@@ -4,7 +4,7 @@ import {
   normalizeMerchantRules, renameRuleCategory, parseCsv, parseCsvAmount, parseCsvDate, suggestKeyword, upsertMerchantRule,
   type MerchantRule,
 } from '../src/lib/csvImport'
-import type { Expense } from '../src/types/budget'
+import type { Bill, Expense } from '../src/types/budget'
 
 describe('parseCsv', () => {
   it('handles quotes, commas inside quotes, doubled quotes, CRLF and BOM', () => {
@@ -108,6 +108,19 @@ describe('buildImportPreview', () => {
   it('flags rows already saved as duplicates', () => {
     const existing: Expense[] = [{ id: 'e', name: 'shell 5521', amount: 40, date: '2026-11-05', category: 'Transportation' }]
     const preview = buildImportPreview({ ...base, existingExpenses: existing })
+    expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
+    expect(preview.rows.find((r) => r.name === 'Coffee Shop')?.duplicate).toBe(false)
+  })
+  it('treats the same amount within a few days as already added, even with a different name', () => {
+    const typedIn: Expense[] = [{ id: 'e', name: 'Gas', amount: 40, date: '2026-11-07', category: 'Transportation' }]
+    const preview = buildImportPreview({ ...base, existingExpenses: typedIn })
+    expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
+    const farAway: Expense[] = [{ id: 'e', name: 'Gas', amount: 40, date: '2026-11-12', category: 'Transportation' }]
+    expect(buildImportPreview({ ...base, existingExpenses: farAway }).rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(false)
+  })
+  it('treats a bill you already added as already there, paid or not', () => {
+    const bills: Bill[] = [{ id: 'b', name: 'Fuel card', amount: 40, dueDate: '2026-11-04', isPaid: true, paidDate: '2026-11-05', category: 'Transportation' } as Bill]
+    const preview = buildImportPreview({ ...base, existingBills: bills })
     expect(preview.rows.find((r) => r.name.startsWith('SHELL'))?.duplicate).toBe(true)
     expect(preview.rows.find((r) => r.name === 'Coffee Shop')?.duplicate).toBe(false)
   })

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { MutableRefObject, ReactNode, RefObject } from 'react'
 import { registerOpenOverlay } from '../lib/overlayStack'
 
@@ -133,7 +134,8 @@ export function AppOverlay({
     return null
   }
 
-  return (
+  // Drawn on the page itself (not inside the screen that opened it) so a screen's animation or clipping can never cut the form off.
+  return createPortal(
     <div className="fixed inset-0 z-[70]" aria-hidden={false}>
       <div className="leftly-overlay-backdrop" aria-hidden="true" />
       <div
@@ -175,7 +177,8 @@ export function AppOverlay({
           <div className="leftly-overlay-body">{children}</div>
         </section>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

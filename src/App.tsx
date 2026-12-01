@@ -3995,6 +3995,7 @@ function App() {
               <ImportCsvSection
                 payPeriod={payPeriod}
                 expenses={expenses}
+                bills={bills}
                 accounts={accounts}
                 categories={allCategories}
                 rules={merchantRules}

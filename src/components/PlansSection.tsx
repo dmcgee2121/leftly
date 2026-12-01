@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ComingSoon, HeroCard, IconTile } from './ui'
+import { HeroCard, IconTile } from './ui'
 import { icons } from './iconSet'
 import { forecastStatusClass, forecastStatusLabel } from '../lib/appHelpers'
 import type { ForecastViewModel } from '../lib/forecast'
@@ -32,6 +32,8 @@ export function PlansSection({
   onInsightAction,
   goalSummary,
   onOpenGoals,
+  debtSummary,
+  onOpenDebt,
 }: {
   forecast: ForecastViewModel
   horizon: PlanningHorizon
@@ -42,6 +44,8 @@ export function PlansSection({
   onInsightAction: (action: InsightAction) => void
   goalSummary: { count: number; reachedCount: number; saved: number; target: number; percent: number }
   onOpenGoals: () => void
+  debtSummary: { count: number; balance: number; minPayments: number }
+  onOpenDebt: () => void
 }) {
   return (
     <div className="grid gap-3">
@@ -88,8 +92,14 @@ export function PlansSection({
             {goalSummary.count > 0 ? 'View goals' : 'Add a goal'}
           </button>
         </PlanCard>
-        <PlanCard icon={icons.card} title="Debt payoff" caption="Plan how to pay balances down.">
-          <div className="justify-self-start"><ComingSoon /></div>
+        <PlanCard
+          icon={icons.card}
+          title="Debt payoff"
+          caption={debtSummary.count > 0 ? `${formatCurrency(debtSummary.balance)} owed across ${debtSummary.count} ${debtSummary.count === 1 ? 'debt' : 'debts'}.` : 'Plan how to pay balances down.'}
+        >
+          <button type="button" onClick={onOpenDebt} className="button-secondary w-full" aria-label="Open debt payoff">
+            {debtSummary.count > 0 ? 'View payoff plan' : 'Add a debt'}
+          </button>
         </PlanCard>
       </div>
 

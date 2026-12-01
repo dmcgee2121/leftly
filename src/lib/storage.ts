@@ -10,6 +10,7 @@ import { normalizeAccounts } from './accounts'
 import { normalizeMerchantRules, type MerchantRule } from './csvImport'
 import { normalizeSubscriptions, type Subscription } from './subscriptions'
 import { normalizeGoals, type SavingsGoal } from './goals'
+import { normalizeDebts, type Debt } from './debt'
 import type {
   Account,
   Bill,
@@ -32,6 +33,7 @@ const ACCOUNTS_KEY = 'leftly.accounts'
 const MERCHANT_RULES_KEY = 'leftly.merchantRules'
 const SUBSCRIPTIONS_KEY = 'leftly.subscriptions'
 const GOALS_KEY = 'leftly.goals'
+const DEBTS_KEY = 'leftly.debts'
 const LAST_EXPENSE_ACCOUNT_KEY = 'leftly.lastExpenseAccountId'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
@@ -51,6 +53,7 @@ const RESTORE_STORAGE_KEYS = [
   MERCHANT_RULES_KEY,
   SUBSCRIPTIONS_KEY,
   GOALS_KEY,
+  DEBTS_KEY,
   RECURRING_TEMPLATES_KEY,
   PAY_PERIOD_HISTORY_KEY,
   CATEGORY_TARGETS_KEY,
@@ -108,6 +111,8 @@ export type LeftlyBackup = {
   subscriptions?: Subscription[]
   /** Missing in backups made before savings goals existed; restoring those leaves current goals alone. */
   goals?: SavingsGoal[]
+  /** Missing in backups made before the debt payoff planner existed; restoring those leaves current debts alone. */
+  debts?: Debt[]
 }
 
 export type LeftlyDataSafetyMeta = {
@@ -169,6 +174,7 @@ export function buildLeftlyBackup(params: {
   merchantRules?: MerchantRule[]
   subscriptions?: Subscription[]
   goals?: SavingsGoal[]
+  debts?: Debt[]
 }): LeftlyBackup {
   const exportedAt = new Date().toISOString()
   const summary = getLeftlyBackupSummary(params)
@@ -195,6 +201,7 @@ export function buildLeftlyBackup(params: {
     ...(params.merchantRules !== undefined ? { merchantRules: params.merchantRules } : {}),
     ...(params.subscriptions !== undefined ? { subscriptions: params.subscriptions } : {}),
     ...(params.goals !== undefined ? { goals: params.goals } : {}),
+    ...(params.debts !== undefined ? { debts: params.debts } : {}),
   }
 }
 
@@ -437,7 +444,8 @@ function isLeftlyBackup(value: unknown): value is LeftlyBackup {
     (backup.accounts === undefined || Array.isArray(backup.accounts)) &&
     (backup.merchantRules === undefined || Array.isArray(backup.merchantRules)) &&
     (backup.subscriptions === undefined || Array.isArray(backup.subscriptions)) &&
-    (backup.goals === undefined || Array.isArray(backup.goals))
+    (backup.goals === undefined || Array.isArray(backup.goals)) &&
+    (backup.debts === undefined || Array.isArray(backup.debts))
   )
 }
 
@@ -494,6 +502,9 @@ export function saveLeftlyBackup(backup: LeftlyBackup) {
   if (backup.goals !== undefined) {
     saveGoals(normalizeGoals(backup.goals))
   }
+  if (backup.debts !== undefined) {
+    saveDebts(normalizeDebts(backup.debts))
+  }
 }
 
 export type RestoreResult = { ok: true } | { ok: false; error: string; failedKeys?: string[]; rollbackFailedKeys?: string[] }
@@ -526,6 +537,7 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     ...(backup.merchantRules !== undefined ? [[MERCHANT_RULES_KEY, normalizeMerchantRules(backup.merchantRules)] as [string, unknown]] : []),
     ...(backup.subscriptions !== undefined ? [[SUBSCRIPTIONS_KEY, normalizeSubscriptions(backup.subscriptions)] as [string, unknown]] : []),
     ...(backup.goals !== undefined ? [[GOALS_KEY, normalizeGoals(backup.goals)] as [string, unknown]] : []),
+    ...(backup.debts !== undefined ? [[DEBTS_KEY, normalizeDebts(backup.debts)] as [string, unknown]] : []),
   ]
 
   const previousValues = new Map<string, string | null>()
@@ -644,6 +656,14 @@ export function loadGoals(): SavingsGoal[] {
 
 export function saveGoals(goals: SavingsGoal[]) {
   writeJson(GOALS_KEY, goals)
+}
+
+export function loadDebts(): Debt[] {
+  return normalizeDebts(readJson<unknown>(DEBTS_KEY, []))
+}
+
+export function saveDebts(debts: Debt[]) {
+  writeJson(DEBTS_KEY, debts)
 }
 
 /** The account quick add pre-selects: the last one used. '' means no account. */
@@ -853,6 +873,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(MERCHANT_RULES_KEY)
     window.localStorage.removeItem(SUBSCRIPTIONS_KEY)
     window.localStorage.removeItem(GOALS_KEY)
+    window.localStorage.removeItem(DEBTS_KEY)
     window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)

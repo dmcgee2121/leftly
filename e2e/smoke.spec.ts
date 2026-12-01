@@ -42,6 +42,21 @@ async function expectNoSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
+/** No element may stick out past the right edge. The page hides sideways scroll, so this is how clipping shows up. */
+async function expectNothingWiderThanScreen(page: Page) {
+  const tooWide = await page.evaluate(() => {
+    const limit = window.innerWidth + 2
+    return Array.from(document.querySelectorAll('body *'))
+      .filter((element) => {
+        const box = element.getBoundingClientRect()
+        return box.width > 0 && box.right > limit
+      })
+      .slice(0, 3)
+      .map((element) => `${element.tagName}.${String(element.className).slice(0, 40)}`)
+  })
+  expect(tooWide).toEqual([])
+}
+
 /**
  * The whole pop-up must sit inside the visible screen. When a screen clips or shifts it (the bug that
  * hid Save and Cancel on the savings goal form) its edges end up outside the window.
@@ -122,6 +137,24 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Open 4-week cash flow' }).click()
     await expect(page.getByText(/Balance in 4 weeks|Change over 4 weeks/)).toBeVisible()
     await expectNoSideScroll(page)
+  })
+
+  test('a very long imported description does not make screens wider than the phone', async ({ page }) => {
+    await loadDemo(page)
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    const longName = `POS DEBIT ${'X'.repeat(120)}`
+    const csv = `Date,Description,Amount\n${iso},${longName},-9.99\n`
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await expect(page.getByText('1 spending transaction found')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: /^Import 1/ }).click()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Go to Transactions' }).click()
+    await expectNothingWiderThanScreen(page)
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

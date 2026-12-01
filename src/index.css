@@ -55,8 +55,16 @@
     @apply text-xl font-semibold tracking-[-0.02em] text-white;
   }
 
+  /* Single-column grids default to an automatic column that grows to fit the widest unbroken text.
+     Pin them to the screen width so one long bank description cannot make a whole screen wider than the phone. */
+  .leftly-page .grid:not([class*='grid-cols']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .leftly-page {
     @apply relative min-h-screen overflow-x-hidden bg-[#061317] text-slate-100;
+    /* A long unbroken bank description must wrap instead of stretching every screen wider than the phone. */
+    overflow-wrap: anywhere;
     padding-top: env(safe-area-inset-top);
   }
 
@@ -355,7 +363,7 @@
   }
 
   .leftly-overview-dashboard {
-    @apply grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(20rem,0.92fr)];
+    @apply grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(20rem,0.92fr)];
   }
 
   .leftly-overview-section {

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { IntroSplash } from './components/IntroSplash'
 import { prepareDurableStorage, startDurableStorageSync } from './lib/durableStore'
 
 // In the Android app, restore the budget from durable app storage if the WebView's storage was
@@ -12,6 +13,7 @@ async function start() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
+      <IntroSplash />
     </StrictMode>,
   )
 }

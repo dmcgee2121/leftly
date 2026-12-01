@@ -843,3 +843,167 @@
     animation: none;
   }
 }
+
+/* ---- LFT-037 intro screen ---- */
+.leftly-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  overflow: hidden;
+  background: linear-gradient(165deg, #061317 0%, #082a2b 55%, #0d4a44 100%);
+  touch-action: manipulation;
+  transition: opacity 400ms ease-out;
+}
+
+.leftly-intro-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 250ms;
+}
+
+.leftly-intro-glow {
+  position: absolute;
+  inset: auto -20% -30% -20%;
+  height: 60%;
+  background: radial-gradient(closest-side, rgba(47, 216, 156, 0.28), transparent);
+  pointer-events: none;
+}
+
+.leftly-intro-brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.leftly-intro-leaf {
+  width: 3.6rem;
+  height: 3.6rem;
+  overflow: visible;
+}
+
+.leftly-intro-leaf-outline,
+.leftly-intro-leaf-vein {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: leftly-intro-draw 700ms ease-out 100ms forwards;
+}
+
+.leftly-intro-leaf-vein {
+  animation-delay: 500ms;
+  animation-duration: 450ms;
+}
+
+.leftly-intro-leaf-fill {
+  opacity: 0;
+  animation: leftly-intro-fade 450ms ease-out 550ms forwards;
+}
+
+.leftly-intro-wordmark {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  font-size: 3.4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.leftly-intro-letter {
+  display: inline-block;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #fff;
+  opacity: 0;
+  animation: leftly-intro-letter 650ms ease-out var(--letter-delay, 400ms) forwards;
+}
+
+.leftly-intro-dot {
+  display: inline-block;
+  width: 0.34em;
+  height: 0.34em;
+  margin-left: 0.08em;
+  border-radius: 9999px;
+  background: #2fd89c;
+  transform: scale(0);
+  animation: leftly-intro-pop 350ms cubic-bezier(0.2, 1.4, 0.4, 1) 1350ms forwards;
+}
+
+.leftly-intro-tagline {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(205, 251, 232, 0.9);
+  opacity: 0;
+  animation: leftly-intro-fade 500ms ease-out 1500ms forwards;
+}
+
+@keyframes leftly-intro-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes leftly-intro-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes leftly-intro-letter {
+  0% {
+    opacity: 0;
+    transform: translateY(0.25em);
+  }
+
+  40% {
+    opacity: 1;
+    color: transparent;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 1;
+    color: #fff;
+    transform: translateY(0);
+  }
+}
+
+@keyframes leftly-intro-pop {
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leftly-intro-leaf-outline,
+  .leftly-intro-leaf-vein,
+  .leftly-intro-leaf-fill,
+  .leftly-intro-letter,
+  .leftly-intro-dot,
+  .leftly-intro-tagline {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transform: none;
+    color: #fff;
+  }
+
+  .leftly-intro-letter {
+    -webkit-text-stroke: 0;
+  }
+
+  .leftly-intro-tagline {
+    color: rgba(205, 251, 232, 0.9);
+  }
+
+  .leftly-intro {
+    transition-duration: 200ms;
+  }
+}

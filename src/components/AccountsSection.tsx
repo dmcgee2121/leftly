@@ -34,14 +34,16 @@ export function AccountsSection({
   onAdd,
   onUpdate,
   onDelete,
-  onOpenBillPlan,
+  subscriptionCount,
+  onOpenSubscriptions,
   formatCurrency,
 }: {
   accounts: Account[]
   onAdd: (account: Account) => void
   onUpdate: (account: Account) => void
   onDelete: (account: Account) => void
-  onOpenBillPlan: () => void
+  subscriptionCount: number
+  onOpenSubscriptions: () => void
   formatCurrency: (value: number) => string
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -207,21 +209,20 @@ export function AccountsSection({
             )}
           </section>
 
-          <section className="leftly-glass p-4" aria-label="Subscriptions and recurring bills">
+          <section className="leftly-glass p-4" aria-label="Subscriptions">
             <div className="flex items-start gap-3">
               <IconTile>{icons.calendar}</IconTile>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-semibold text-white">Subscriptions &amp; recurring bills</h3>
-                  <ComingSoon>Tracker coming soon</ComingSoon>
-                </div>
+                <h3 className="text-base font-semibold text-white">Subscriptions</h3>
                 <p className="mt-1.5 text-sm leading-6 text-slate-400">
-                  Your recurring charges live in Bill Plan today. A dedicated subscriptions tracker is on the way.
+                  {subscriptionCount > 0
+                    ? `Tracking ${subscriptionCount} active ${subscriptionCount === 1 ? 'subscription' : 'subscriptions'}.`
+                    : 'Keep track of Netflix, Spotify, your gym and what they cost each month.'}
                 </p>
               </div>
             </div>
-            <button type="button" onClick={onOpenBillPlan} className="button-secondary mt-3 w-full sm:w-auto">
-              Open Bill Plan
+            <button type="button" onClick={onOpenSubscriptions} className="button-secondary mt-3 w-full sm:w-auto">
+              Open Subscriptions
             </button>
           </section>
         </>

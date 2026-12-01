@@ -126,10 +126,12 @@ describe('buildImportPreview', () => {
 })
 
 describe('backup', () => {
-  it('only adds merchantRules to a backup when there are some', async () => {
+  it('adds merchantRules to a backup whenever they are supplied, even when empty', async () => {
     const { buildLeftlyBackup } = await import('../src/lib/storage')
     const params = { activeBudgetPeriod: null, bills: [], expenses: [], recurringTemplates: [], payPeriodHistory: [] }
     expect(buildLeftlyBackup(params)).not.toHaveProperty('merchantRules')
+    expect(buildLeftlyBackup({ ...params, merchantRules: [] })).toHaveProperty('merchantRules', [])
+    expect(buildLeftlyBackup({ ...params, subscriptions: [] })).toHaveProperty('subscriptions', [])
     expect(buildLeftlyBackup({ ...params, merchantRules: [{ id: '1', keyword: 'shell', category: 'Transportation' }] }).merchantRules).toHaveLength(1)
   })
 })

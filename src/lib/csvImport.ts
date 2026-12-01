@@ -193,7 +193,7 @@ export function suggestKeyword(name: string) {
 }
 
 /** Match text ignores pure-number words (store numbers, references) so keywords stay simple. */
-function matchText(name: string) {
+export function matchText(name: string) {
   return normalizeMerchant(name).split(' ').filter((word) => !/^\d+$/.test(word)).join(' ')
 }
 

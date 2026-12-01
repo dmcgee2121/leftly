@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildImportPreview, detectColumns, findMerchantRule, guessSpendingIsNegative, importRowsToExpenses,
-  normalizeMerchantRules, parseCsv, parseCsvAmount, parseCsvDate, suggestKeyword, upsertMerchantRule,
+  normalizeMerchantRules, renameRuleCategory, parseCsv, parseCsvAmount, parseCsvDate, suggestKeyword, upsertMerchantRule,
   type MerchantRule,
 } from '../src/lib/csvImport'
 import type { Expense } from '../src/types/budget'
@@ -131,5 +131,17 @@ describe('backup', () => {
     const params = { activeBudgetPeriod: null, bills: [], expenses: [], recurringTemplates: [], payPeriodHistory: [] }
     expect(buildLeftlyBackup(params)).not.toHaveProperty('merchantRules')
     expect(buildLeftlyBackup({ ...params, merchantRules: [{ id: '1', keyword: 'shell', category: 'Transportation' }] }).merchantRules).toHaveLength(1)
+  })
+})
+
+describe('renameRuleCategory and big files', () => {
+  it('moves rules to the new category name', () => {
+    const rules: MerchantRule[] = [{ id: '1', keyword: 'shell', category: 'Gas' }, { id: '2', keyword: 'cafe', category: 'Food' }]
+    expect(renameRuleCategory(rules, 'Gas', 'Fuel').map((r) => r.category)).toEqual(['Fuel', 'Food'])
+    expect(renameRuleCategory(rules, 'Nope', 'X')).toBe(rules)
+  })
+  it('does not drop rows from long files', () => {
+    const lines = ['Date,Description,Amount', ...Array.from({ length: 2500 }, (_, i) => `11/05/2026,Shop ${i},-1.00`)]
+    expect(parseCsv(lines.join('\n')).rows).toHaveLength(2500)
   })
 })

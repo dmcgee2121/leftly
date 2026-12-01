@@ -28,8 +28,6 @@ export type ImportPreview = {
   skippedUnreadable: number
 }
 
-const MAX_ROWS = 2000
-
 function sniffDelimiter(firstLine: string) {
   const counts = [',', ';', '\t'].map((delimiter) => ({ delimiter, count: firstLine.split(delimiter).length - 1 }))
   counts.sort((a, b) => b.count - a.count)
@@ -77,7 +75,7 @@ export function parseCsv(input: string): ParsedCsv {
   if (row.some((cell) => cell.trim() !== '')) table.push(row)
 
   const [headers = [], ...rows] = table
-  return { headers: headers.map((header) => header.trim()), rows: rows.slice(0, MAX_ROWS) }
+  return { headers: headers.map((header) => header.trim()), rows }
 }
 
 const DATE_NAMES = ['transaction date', 'trans date', 'posting date', 'post date', 'posted date', 'date posted', 'date']
@@ -314,4 +312,9 @@ export function importRowsToExpenses(rows: ImportRow[], accountId: string | unde
     createdAt,
     ...(accountId ? { accountId } : {}),
   }))
+}
+
+/** Keep saved rules pointing at a category after it is renamed or replaced. */
+export function renameRuleCategory(rules: MerchantRule[], from: BudgetCategory, to: BudgetCategory): MerchantRule[] {
+  return rules.some((rule) => rule.category === from) ? rules.map((rule) => (rule.category === from ? { ...rule, category: to } : rule)) : rules
 }

@@ -118,7 +118,7 @@ import { getLeftlyCloudConfig } from './lib/cloudConfig'
 import { buildForecast, parseForecastIncome } from './lib/forecast'
 import { PlansSection } from './components/PlansSection'
 import { ImportCsvSection } from './components/ImportCsvSection'
-import type { MerchantRule } from './lib/csvImport'
+import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
 import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
@@ -2040,6 +2040,7 @@ function App() {
     setCustomCategories(nextCustomCategories)
     setCategoryOrder(nextCategoryOrder)
     setCategoryTargets(nextCategoryTargets)
+    setMerchantRules((current) => renameRuleCategory(current, category, validation.value))
     if (result.setupDraft !== null) {
       saveSetupDraft(result.setupDraft)
     }
@@ -2133,6 +2134,7 @@ function App() {
       const nextPayPeriodHistory = removeTargetKeyAcrossHistorySnapshots(result.payPeriodHistory, deletingCategory)
       const nextCategoryTargets = removeCategoryTargetKey(categoryTargets, deletingCategory)
 
+      setMerchantRules((current) => renameRuleCategory(current, deletingCategory, deleteReplacementCategory))
       setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(result.bills)
       setExpenses(result.expenses)
@@ -2934,6 +2936,7 @@ function App() {
     setBills([])
     setExpenses([])
     setAccounts([])
+    setMerchantRules([])
     setQuickAddAccountId('')
     setRecurringTemplates([])
     setPayPeriodHistory([])

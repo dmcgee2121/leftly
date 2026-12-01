@@ -1313,7 +1313,7 @@ function App() {
 
   function handleInsightAction(action: InsightAction) {
     if (action === 'forecast') openForecast()
-    else if (action === 'bills') setActiveTab('recurring')
+    else if (action === 'bills') setActiveTab(dueSoonBills.some((item) => item.bill.source !== 'recurring') ? 'bill' : 'recurring')
     else setActiveTab('categories')
   }
 

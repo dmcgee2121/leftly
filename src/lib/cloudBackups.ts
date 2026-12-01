@@ -11,6 +11,7 @@ import {
   loadExpenses,
   loadPreferences,
   loadAccounts,
+  loadMerchantRules,
   loadPayPeriodHistory,
   loadRecurringTemplates,
   loadSortMode,
@@ -116,6 +117,7 @@ export function buildLocalBackupSnapshot() {
     sortMode: loadSortMode(),
     preferences: loadPreferences(),
     accounts: loadAccounts(),
+    merchantRules: loadMerchantRules(),
   })
 }
 

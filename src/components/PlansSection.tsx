@@ -30,6 +30,8 @@ export function PlansSection({
   onOpenForecast,
   onOpenHorizon,
   onInsightAction,
+  goalSummary,
+  onOpenGoals,
 }: {
   forecast: ForecastViewModel
   horizon: PlanningHorizon
@@ -38,6 +40,8 @@ export function PlansSection({
   onOpenForecast: () => void
   onOpenHorizon: () => void
   onInsightAction: (action: InsightAction) => void
+  goalSummary: { count: number; reachedCount: number; saved: number; target: number; percent: number }
+  onOpenGoals: () => void
 }) {
   return (
     <div className="grid gap-3">
@@ -75,8 +79,14 @@ export function PlansSection({
       </PlanCard>
 
       <div className="grid gap-3">
-        <PlanCard icon={icons.piggy} title="Savings goal" caption="Set a target and watch it grow.">
-          <div className="justify-self-start"><ComingSoon /></div>
+        <PlanCard
+          icon={icons.piggy}
+          title="Savings goals"
+          caption={goalSummary.count > 0 ? `${formatCurrency(goalSummary.saved)} saved of ${formatCurrency(goalSummary.target)} across ${goalSummary.count} ${goalSummary.count === 1 ? 'goal' : 'goals'}.` : 'Set a target and watch it grow.'}
+        >
+          <button type="button" onClick={onOpenGoals} className="button-secondary w-full" aria-label="Open savings goals">
+            {goalSummary.count > 0 ? 'View goals' : 'Add a goal'}
+          </button>
         </PlanCard>
         <PlanCard icon={icons.card} title="Debt payoff" caption="Plan how to pay balances down.">
           <div className="justify-self-start"><ComingSoon /></div>

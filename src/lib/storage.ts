@@ -9,6 +9,7 @@ import { normalizeRecurringPlanName, normalizeRecurringWeekday } from './recurri
 import { normalizeAccounts } from './accounts'
 import { normalizeMerchantRules, type MerchantRule } from './csvImport'
 import { normalizeSubscriptions, type Subscription } from './subscriptions'
+import { normalizeGoals, type SavingsGoal } from './goals'
 import type {
   Account,
   Bill,
@@ -30,6 +31,7 @@ const EXPENSES_KEY = 'leftly.expenses'
 const ACCOUNTS_KEY = 'leftly.accounts'
 const MERCHANT_RULES_KEY = 'leftly.merchantRules'
 const SUBSCRIPTIONS_KEY = 'leftly.subscriptions'
+const GOALS_KEY = 'leftly.goals'
 const LAST_EXPENSE_ACCOUNT_KEY = 'leftly.lastExpenseAccountId'
 const RECURRING_TEMPLATES_KEY = 'leftly.recurringTemplates'
 const PAY_PERIOD_HISTORY_KEY = 'leftly.payPeriodHistory'
@@ -48,6 +50,7 @@ const RESTORE_STORAGE_KEYS = [
   ACCOUNTS_KEY,
   MERCHANT_RULES_KEY,
   SUBSCRIPTIONS_KEY,
+  GOALS_KEY,
   RECURRING_TEMPLATES_KEY,
   PAY_PERIOD_HISTORY_KEY,
   CATEGORY_TARGETS_KEY,
@@ -103,6 +106,8 @@ export type LeftlyBackup = {
   merchantRules?: MerchantRule[]
   /** Missing in backups made before the subscriptions tracker existed; restoring those leaves current subscriptions alone. */
   subscriptions?: Subscription[]
+  /** Missing in backups made before savings goals existed; restoring those leaves current goals alone. */
+  goals?: SavingsGoal[]
 }
 
 export type LeftlyDataSafetyMeta = {
@@ -163,6 +168,7 @@ export function buildLeftlyBackup(params: {
   accounts?: Account[]
   merchantRules?: MerchantRule[]
   subscriptions?: Subscription[]
+  goals?: SavingsGoal[]
 }): LeftlyBackup {
   const exportedAt = new Date().toISOString()
   const summary = getLeftlyBackupSummary(params)
@@ -188,6 +194,7 @@ export function buildLeftlyBackup(params: {
     accounts: params.accounts,
     ...(params.merchantRules !== undefined ? { merchantRules: params.merchantRules } : {}),
     ...(params.subscriptions !== undefined ? { subscriptions: params.subscriptions } : {}),
+    ...(params.goals !== undefined ? { goals: params.goals } : {}),
   }
 }
 
@@ -429,7 +436,8 @@ function isLeftlyBackup(value: unknown): value is LeftlyBackup {
     (backup.preferences === undefined || isLeftlyPreferences(backup.preferences)) &&
     (backup.accounts === undefined || Array.isArray(backup.accounts)) &&
     (backup.merchantRules === undefined || Array.isArray(backup.merchantRules)) &&
-    (backup.subscriptions === undefined || Array.isArray(backup.subscriptions))
+    (backup.subscriptions === undefined || Array.isArray(backup.subscriptions)) &&
+    (backup.goals === undefined || Array.isArray(backup.goals))
   )
 }
 
@@ -483,6 +491,9 @@ export function saveLeftlyBackup(backup: LeftlyBackup) {
   if (backup.subscriptions !== undefined) {
     saveSubscriptions(normalizeSubscriptions(backup.subscriptions))
   }
+  if (backup.goals !== undefined) {
+    saveGoals(normalizeGoals(backup.goals))
+  }
 }
 
 export type RestoreResult = { ok: true } | { ok: false; error: string; failedKeys?: string[]; rollbackFailedKeys?: string[] }
@@ -514,6 +525,7 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     ...(backup.accounts !== undefined ? [[ACCOUNTS_KEY, normalizeAccounts(backup.accounts)] as [string, unknown]] : []),
     ...(backup.merchantRules !== undefined ? [[MERCHANT_RULES_KEY, normalizeMerchantRules(backup.merchantRules)] as [string, unknown]] : []),
     ...(backup.subscriptions !== undefined ? [[SUBSCRIPTIONS_KEY, normalizeSubscriptions(backup.subscriptions)] as [string, unknown]] : []),
+    ...(backup.goals !== undefined ? [[GOALS_KEY, normalizeGoals(backup.goals)] as [string, unknown]] : []),
   ]
 
   const previousValues = new Map<string, string | null>()
@@ -624,6 +636,14 @@ export function loadSubscriptions(): Subscription[] {
 
 export function saveSubscriptions(subscriptions: Subscription[]) {
   writeJson(SUBSCRIPTIONS_KEY, subscriptions)
+}
+
+export function loadGoals(): SavingsGoal[] {
+  return normalizeGoals(readJson<unknown>(GOALS_KEY, []))
+}
+
+export function saveGoals(goals: SavingsGoal[]) {
+  writeJson(GOALS_KEY, goals)
 }
 
 /** The account quick add pre-selects: the last one used. '' means no account. */
@@ -832,6 +852,7 @@ export function clearAllAppData() {
     window.localStorage.removeItem(ACCOUNTS_KEY)
     window.localStorage.removeItem(MERCHANT_RULES_KEY)
     window.localStorage.removeItem(SUBSCRIPTIONS_KEY)
+    window.localStorage.removeItem(GOALS_KEY)
     window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
     window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
     window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)

@@ -47,3 +47,35 @@ jobs:
 
       - name: Check for whitespace errors
         run: git diff --check
+
+  phone-checks:
+    # Click-through checks at phone size (LFT-048): forms must fit the screen and be usable.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Phone-size checks
+        run: npm run test:e2e
+
+      - name: Keep the report if a check failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

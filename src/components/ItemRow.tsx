@@ -15,6 +15,7 @@ export function ItemRow({
   onOpen,
   openLabel,
   quickAction,
+  icon,
 }: {
   title: string
   subtitle?: ReactNode
@@ -25,6 +26,7 @@ export function ItemRow({
   onOpen: () => void
   openLabel: string
   quickAction?: ReactNode
+  icon?: ReactNode
 }) {
   // The button's name is the action ("Edit bill Phone"); the visible details are read as its description,
   // so screen-reader users hear the amount, date/category and status without opening the item.
@@ -35,9 +37,10 @@ export function ItemRow({
         <span id={detailsId} className="sr-only">
           {[amount, typeof subtitle === 'string' ? subtitle : null, status].filter(Boolean).join(', ')}
         </span>
+        {icon ? <span className="leftly-icon-tile" aria-hidden="true">{icon}</span> : null}
         <span className="min-w-0 flex-1 text-left">
-          <span className="block truncate text-sm font-semibold text-white">{title}</span>
-          {subtitle ? <span className="mt-0.5 block truncate text-xs leading-5 text-slate-400">{subtitle}</span> : null}
+          <span className={`block text-sm font-semibold text-white ${icon ? 'break-words' : 'truncate'}`}>{title}</span>
+          {subtitle ? <span className={`mt-0.5 block text-xs leading-5 text-slate-400 ${icon ? 'break-words' : 'truncate'}`}>{subtitle}</span> : null}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           <span className="text-sm font-semibold text-white">{amount}</span>

@@ -3726,6 +3726,7 @@ function App() {
                 onAdd={(account) => setAccounts((current) => [...current, account])}
                 onUpdate={(account) => setAccounts((current) => current.map((item) => (item.id === account.id ? account : item)))}
                 onDelete={deleteAccount}
+                onOpenBillPlan={() => setActiveTab('recurring')}
                 formatCurrency={formatCurrency}
               />
             </SectionShell>

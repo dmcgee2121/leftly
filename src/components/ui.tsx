@@ -5,13 +5,19 @@ export function SectionShell({
   title,
   description,
   compact = false,
+  bare = false,
   children,
 }: {
   title: string
   description: string
   compact?: boolean
+  bare?: boolean
   children: ReactNode
 }) {
+  if (bare) {
+    return <div>{children}</div>
+  }
+
   if (compact) {
     return <div className="leftly-shell overflow-hidden p-3 sm:p-4">{children}</div>
   }

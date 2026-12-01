@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildImportPreview, detectColumns, findMerchantRule, guessSpendingIsNegative, importRowsToExpenses,
+  buildImportPreview, detectColumns, findLastImportBatch, findMerchantRule, guessSpendingIsNegative, importRowsToExpenses,
   normalizeMerchantRules, renameRuleCategory, parseCsv, parseCsvAmount, parseCsvDate, suggestKeyword, upsertMerchantRule,
   type MerchantRule,
 } from '../src/lib/csvImport'
@@ -165,5 +165,22 @@ describe('renameRuleCategory and big files', () => {
   it('does not drop rows from long files', () => {
     const lines = ['Date,Description,Amount', ...Array.from({ length: 2500 }, (_, i) => `11/05/2026,Shop ${i},-1.00`)]
     expect(parseCsv(lines.join('\n')).rows).toHaveLength(2500)
+  })
+})
+
+describe('import batches', () => {
+  it('tags a whole import with one batch id', () => {
+    const rows = [
+      { key: '0', date: '2026-11-05', name: 'A', amount: 10, category: 'Other / Misc', matchedRule: false, duplicate: false },
+      { key: '1', date: '2026-11-06', name: 'B', amount: 5.5, category: 'Other / Misc', matchedRule: false, duplicate: false },
+    ]
+    const expenses = importRowsToExpenses(rows, undefined, '2026-12-01T10:00:00.000Z', 'batch-1')
+    expect(expenses.every((e) => e.importBatchId === 'batch-1')).toBe(true)
+  })
+  it('finds the most recent import to undo and ignores hand-entered spending', () => {
+    const e = (id: string, amount: number, date: string, batch?: string, createdAt = '2026-12-01T10:00:00.000Z'): Expense => ({ id, name: id, amount, date, category: 'Other / Misc', createdAt, ...(batch ? { importBatchId: batch } : {}) })
+    const all = [e('a', 10, '2026-11-05', 'old', '2026-11-20T10:00:00.000Z'), e('b', 20, '2026-11-06', 'new'), e('c', 5.25, '2026-11-09', 'new'), e('d', 99, '2026-11-07')]
+    expect(findLastImportBatch(all)).toMatchObject({ batchId: 'new', count: 2, total: 25.25, firstDate: '2026-11-06', lastDate: '2026-11-09' })
+    expect(findLastImportBatch([e('d', 99, '2026-11-07')])).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCashFlow, estimateDailySpending, spendableBalance } from '../src/lib/cashflow'
+import { buildCashFlow, estimateDailySpending, spendableBalance, spendableBalanceAge } from '../src/lib/cashflow'
 import type { Account, Bill, BudgetPeriod, Expense, RecurringItemTemplate } from '../src/types/budget'
 import type { Subscription } from '../src/lib/subscriptions'
 
@@ -94,6 +94,16 @@ describe('helpers', () => {
     ] as Account[]
     expect(spendableBalance(accounts)).toBe(520)
     expect(spendableBalance([accounts[2]])).toBeNull()
+  })
+  it('spendableBalanceAge reports the oldest checking or cash update', () => {
+    const accounts = [
+      { id: 'a', name: 'Checking', kind: 'checking', balance: 500, balanceUpdatedOn: '2026-11-25' },
+      { id: 'b', name: 'Cash', kind: 'cash', balance: 20, balanceUpdatedOn: '2026-11-30' },
+      { id: 'c', name: 'Visa', kind: 'credit', balance: 900, balanceUpdatedOn: '2026-01-01' },
+    ] as Account[]
+    expect(spendableBalanceAge(accounts, today)).toEqual({ days: 6, oldestOn: '2026-11-25' })
+    expect(spendableBalanceAge([accounts[2]], today)).toBeNull()
+    expect(spendableBalanceAge([{ ...accounts[0], balanceUpdatedOn: '' }], today)).toEqual({ days: null, oldestOn: null })
   })
   it('estimateDailySpending averages recent finished periods and ignores planned entries', () => {
     const exp = (amount: number, over: Partial<Expense> = {}): Expense => ({ id: String(Math.random()), name: 'x', amount, date: '2026-11-03', category: 'Food', ...over })

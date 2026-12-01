@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
+import { ConfirmActionOverlay } from './ConfirmActionOverlay'
 import { Field, FormMessage } from './ui'
 import {
   buildImportPreview,
   detectColumns,
   guessSpendingIsNegative,
+  findLastImportBatch,
   importRowsToExpenses,
   parseCsv,
   suggestKeyword,
@@ -25,6 +27,7 @@ export function ImportCsvSection({
   rules,
   formatCurrency,
   onImport,
+  onUndoImport,
 }: {
   payPeriod: BudgetPeriod | null
   expenses: Expense[]
@@ -34,6 +37,7 @@ export function ImportCsvSection({
   rules: MerchantRule[]
   formatCurrency: (value: number) => string
   onImport: (newExpenses: Expense[], nextRules: MerchantRule[]) => void
+  onUndoImport: (batchId: string) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [parsed, setParsed] = useState<ParsedCsv | null>(null)
@@ -44,6 +48,9 @@ export function ImportCsvSection({
   const [remember, setRemember] = useState(true)
   const [included, setIncluded] = useState<Record<string, boolean>>({})
   const [chosenCategory, setChosenCategory] = useState<Record<string, BudgetCategory>>({})
+
+  const lastImport = useMemo(() => findLastImportBatch(expenses), [expenses])
+  const [confirmUndo, setConfirmUndo] = useState(false)
 
   const columns = useMemo(() => (parsed ? detectColumns(parsed.headers) : null), [parsed])
 
@@ -133,6 +140,30 @@ export function ImportCsvSection({
 
   return (
     <div className="grid gap-3">
+      {lastImport ? (
+        <section className="leftly-glass grid gap-3 p-4" aria-label="Last import">
+          <div>
+            <p className="text-sm font-semibold text-white">Last import</p>
+            <p className="mt-1 text-sm leading-6 text-slate-400">
+              {lastImport.count} {lastImport.count === 1 ? 'expense' : 'expenses'}, {formatCurrency(lastImport.total)} total, dated {formatDateLabel(lastImport.firstDate)}
+              {lastImport.lastDate !== lastImport.firstDate ? ` to ${formatDateLabel(lastImport.lastDate)}` : ''}. Imported something by mistake? You can remove that whole import in one step.
+            </p>
+          </div>
+          <button type="button" className="button-secondary w-full sm:w-auto" onClick={() => setConfirmUndo(true)}>Undo last import</button>
+        </section>
+      ) : null}
+      <ConfirmActionOverlay
+        isOpen={confirmUndo && lastImport !== null}
+        title="Undo last import?"
+        description="This removes every expense from that import. Anything you added by hand stays."
+        details={lastImport ? [{ label: 'Expenses', value: String(lastImport.count) }, { label: 'Total', value: formatCurrency(lastImport.total) }] : []}
+        confirmLabel="Remove import"
+        onCancel={() => setConfirmUndo(false)}
+        onConfirm={() => {
+          if (lastImport) onUndoImport(lastImport.batchId)
+          setConfirmUndo(false)
+        }}
+      />
       <section className="leftly-glass grid gap-3 p-4" aria-label="Choose a file">
         <p className="text-sm leading-6 text-slate-400">
           Download a CSV from your bank’s website, then pick it here. The file is read on this device only and nothing is saved until you tap Import. Only spending inside your current pay period ({formatDateLabel(payPeriod.startDate)} to {formatDateLabel(payPeriod.endDate)}) is brought in.
@@ -157,7 +188,7 @@ export function ImportCsvSection({
             <p className="text-sm font-semibold text-white">{fileName}</p>
             <p className="text-sm leading-6 text-slate-400">
               {preview.rows.length} spending {preview.rows.length === 1 ? 'transaction' : 'transactions'} found
-              {preview.skippedIncome > 0 ? `, ${preview.skippedIncome} {preview.skippedIncome === 1 ? 'deposit or refund' : 'deposits or refunds'} skipped` : ''}
+              {preview.skippedIncome > 0 ? `, ${preview.skippedIncome} ${preview.skippedIncome === 1 ? 'deposit or refund' : 'deposits or refunds'} skipped` : ''}
               {preview.skippedOutsidePeriod > 0 ? `, ${preview.skippedOutsidePeriod} outside this pay period skipped` : ''}
               {preview.skippedUnreadable > 0 ? `, ${preview.skippedUnreadable} unreadable {preview.skippedUnreadable === 1 ? 'row' : 'rows'} skipped` : ''}.
             </p>

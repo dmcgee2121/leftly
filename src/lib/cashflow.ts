@@ -58,6 +58,19 @@ export function spendableBalance(accounts: Account[]): number | null {
   return dollars(spendable.reduce((sum, account) => sum + cents(account.balance), 0))
 }
 
+export const BALANCE_STALE_DAYS = 3
+
+/** How old the checking and cash balances are. `days` is null when a balance has no date. */
+export function spendableBalanceAge(accounts: Account[], today: string): { days: number | null; oldestOn: string | null } | null {
+  const spendable = accounts.filter((account) => account.kind === 'checking' || account.kind === 'cash')
+  if (spendable.length === 0) return null
+  const dates = spendable.map((account) => account.balanceUpdatedOn).filter((value) => parseDateOnly(value))
+  if (dates.length < spendable.length) return { days: null, oldestOn: null }
+  const oldestOn = [...dates].sort()[0]
+  const days = daysUntil(today, oldestOn)
+  return { days: days === null ? null : Math.max(0, days), oldestOn }
+}
+
 /** Average daily everyday spending (not set-asides or planned entries) from the last few finished periods, or this one. */
 export function estimateDailySpending(params: {
   snapshots: PayPeriodSnapshot[]

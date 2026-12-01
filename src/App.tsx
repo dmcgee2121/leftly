@@ -114,6 +114,8 @@ import { BackupReminderCard } from './components/BackupReminderCard'
 import { usePwaLifecycle } from './components/usePwaLifecycle'
 import { getLeftlyCloudConfig } from './lib/cloudConfig'
 import { buildForecast, parseForecastIncome } from './lib/forecast'
+import { PlansSection } from './components/PlansSection'
+import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
@@ -132,7 +134,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -324,6 +326,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Update paycheck income and pay period details.',
   },
   {
+    key: 'plans',
+    label: 'Plans',
+    helper: 'Plan your next paycheck, see cash flow and get smart insights.',
+  },
+  {
     key: 'accounts',
     label: 'Accounts',
     helper: 'Checking, savings, credit cards and cash, with your net worth.',
@@ -361,6 +368,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   activity: 'Activity',
   income: 'Paycheck',
   accounts: 'Accounts',
+  plans: 'Plans',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -1293,6 +1301,22 @@ function App() {
 
   const defaultForecastIncome = payPeriod?.income ?? 0
 
+  const smartInsights = buildSmartInsights({
+        dueSoon: dueSoonBills.map((item) => ({ status: item.status, amount: item.bill.amount })),
+        spendingSlices: spendingBreakdown.slices.map((slice) => ({ label: slice.label, value: slice.value })),
+        spendingTotal: spendingBreakdown.total,
+        targetsOver: categoryTargetProgress.filter((item) => item.status === 'Over target').map((item) => item.category),
+        targetsClose: categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').map((item) => item.category),
+        forecast: forecast.available ? { available: true, projectedLeft: forecast.projectedLeft } : null,
+        formatCurrency,
+    })
+
+  function handleInsightAction(action: InsightAction) {
+    if (action === 'forecast') openForecast()
+    else if (action === 'bills') setActiveTab('recurring')
+    else setActiveTab('categories')
+  }
+
   function openForecast() {
     if (activeOverlay) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -1378,9 +1402,11 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
+        : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
+          ? 'more'
         : activeOverlay === 'insights'
           ? 'history'
         : activeOverlay === 'forecast' || activeOverlay === 'quick-bill'
@@ -1394,6 +1420,7 @@ function App() {
         activeTab === 'bill' ||
         activeTab === 'expense' ||
         activeTab === 'categories' ||
+        activeTab === 'plans' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -3714,6 +3741,21 @@ function App() {
                 onEditBill={startEditBill}
                 onEditExpense={startEditExpense}
                 onAddExpense={openQuickAddExpense}
+              />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'plans' ? (
+            <SectionShell title="Plans" description="Look ahead at your paycheck, bills and spending.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <PlansSection
+                forecast={forecast}
+                horizon={planningHorizon}
+                insights={smartInsights}
+                formatCurrency={formatCurrency}
+                onOpenForecast={openForecast}
+                onOpenHorizon={openPlanningHorizon}
+                onInsightAction={handleInsightAction}
               />
             </SectionShell>
           ) : null}

@@ -85,7 +85,7 @@ export function buildForecast(params: {
     available: true,
     forecastStart: range.forecastStart,
     forecastEnd: range.forecastEnd,
-    expectedIncome: dollars(cents(expectedIncome)),
+    expectedIncome: dollars(expectedIncome),
     projectedBills,
     scheduledBillTotal,
     potentialCarryoverItems,

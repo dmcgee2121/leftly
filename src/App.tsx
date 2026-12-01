@@ -128,6 +128,8 @@ import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
 import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
+import { TrendsSection } from './components/TrendsSection'
+import { buildTrends } from './lib/trends'
 import { buildUpcoming, UPCOMING_CARD_DAYS, UPCOMING_SCREEN_DAYS } from './lib/upcoming'
 import { summarizeDebts, type Debt } from './lib/debt'
 import { summarizeGoals, type SavingsGoal } from './lib/goals'
@@ -152,7 +154,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'debt' | 'upcoming' | 'import' | 'subscriptions' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'debt' | 'upcoming' | 'trends' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -349,6 +351,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Plan your next paycheck, see cash flow and get smart insights.',
   },
   {
+    key: 'trends',
+    label: 'Trends & habits',
+    helper: 'Streaks, moving categories and your spending days.',
+  },
+  {
     key: 'upcoming',
     label: 'Upcoming',
     helper: 'Bills, payday, renewals and goal dates in one list.',
@@ -417,6 +424,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   goals: 'Savings goals',
   debt: 'Debt payoff',
   upcoming: 'Upcoming',
+  trends: 'Trends & habits',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -1486,7 +1494,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'debt' || activeTab === 'upcoming' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'debt' || activeTab === 'upcoming' || activeTab === 'trends' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
@@ -1510,6 +1518,7 @@ function App() {
         activeTab === 'goals' ||
         activeTab === 'debt' ||
         activeTab === 'upcoming' ||
+        activeTab === 'trends' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -3912,6 +3921,13 @@ function App() {
                 debtSummary={summarizeDebts(debts)}
                 onOpenDebt={() => setActiveTab('debt')}
               />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'trends' ? (
+            <SectionShell title="Trends & habits" description="Patterns across your finished pay periods.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <TrendsSection trends={buildTrends(payPeriodHistory, expenses)} formatCurrency={formatCurrency} />
             </SectionShell>
           ) : null}
 

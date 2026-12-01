@@ -186,8 +186,8 @@ export function buildLeftlyBackup(params: {
     sortMode: params.sortMode,
     preferences: params.preferences,
     accounts: params.accounts,
-    ...(params.merchantRules && params.merchantRules.length > 0 ? { merchantRules: params.merchantRules } : {}),
-    ...(params.subscriptions && params.subscriptions.length > 0 ? { subscriptions: params.subscriptions } : {}),
+    ...(params.merchantRules !== undefined ? { merchantRules: params.merchantRules } : {}),
+    ...(params.subscriptions !== undefined ? { subscriptions: params.subscriptions } : {}),
   }
 }
 

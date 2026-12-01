@@ -54,6 +54,9 @@ export function SubscriptionsSection({
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [error, setError] = useState('')
+  // The renewal date shown when editing. If the person leaves it alone, the saved anchor date is kept
+  // so a month-end renewal (31st) is not shifted by a pause or a price change.
+  const [shownRenewal, setShownRenewal] = useState('')
 
   const summary = summarizeSubscriptions(subscriptions, today)
   const sorted = [...subscriptions].sort((a, b) => {
@@ -65,17 +68,20 @@ export function SubscriptionsSection({
   function openNew(preset?: Partial<Draft>) {
     setEditingId(null)
     setDraft({ ...emptyDraft, ...preset })
+    setShownRenewal('')
     setError('')
     setIsFormOpen(true)
   }
 
   function openEdit(subscription: Subscription) {
+    const shown = nextRenewal(subscription, today) ?? subscription.renewsOn
     setEditingId(subscription.id)
+    setShownRenewal(shown)
     setDraft({
       name: subscription.name,
       amount: subscription.amount.toFixed(2),
       cycle: subscription.cycle,
-      renewsOn: nextRenewal(subscription, today) ?? subscription.renewsOn,
+      renewsOn: shown,
       active: subscription.active,
     })
     setError('')
@@ -105,7 +111,8 @@ export function SubscriptionsSection({
       return
     }
     if (editing) {
-      onUpdate({ ...editing, name, amount, cycle: draft.cycle, renewsOn: draft.renewsOn, active: draft.active })
+      const renewalUnchanged = draft.renewsOn === shownRenewal && draft.cycle === editing.cycle
+      onUpdate({ ...editing, name, amount, cycle: draft.cycle, renewsOn: renewalUnchanged ? editing.renewsOn : draft.renewsOn, active: draft.active })
     } else {
       onAdd({ id: crypto.randomUUID(), name, amount, cycle: draft.cycle, renewsOn: draft.renewsOn, active: true, createdAt: new Date().toISOString() })
     }

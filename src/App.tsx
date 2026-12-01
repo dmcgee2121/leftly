@@ -3373,23 +3373,49 @@ function App() {
     </form>
   )
 
+  // The More menu is grouped so fifteen screens are easy to scan. On a computer the top bar already
+  // holds some of them, so those are hidden from the menu there (they still show on a phone).
+  const desktopBarKeys = new Set<string>(tabLabels.map((tab) => tab.key))
+  const moreMenuGroups: Array<{ title: string; keys: MoreMenuKey[] }> = [
+    { title: 'This pay period', keys: ['income', 'bill', 'expense', 'categories', 'recurring', 'import'] },
+    { title: 'Your money', keys: ['accounts', 'goals', 'debt', 'subscriptions'] },
+    { title: 'Look ahead and back', keys: ['upcoming', 'trends', 'history'] },
+    { title: 'App', keys: ['data', 'help'] },
+  ]
+  let moreFirstAssigned = false
   const moreOverlayContent = (
-    <div className="grid gap-3">
-      {moreMenuItems.map((item, index) => (
-        <button
-          key={item.key}
-          ref={index === 0 ? moreFirstItemRef : undefined}
-          type="button"
-          onClick={() => openMoreScreen(item.key)}
-          className="leftly-more-menu-card"
-        >
-          <div className="min-w-0">
-            <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
-            <p className="mt-1 text-sm leading-6 text-slate-400">{item.helper}</p>
-          </div>
-          <span className="mt-0.5 shrink-0 text-slate-500">›</span>
-        </button>
-      ))}
+    <div className="grid gap-5">
+      {moreMenuGroups.map((group) => {
+        const items = group.keys.map((key) => moreMenuItems.find((item) => item.key === key)).filter((item): item is (typeof moreMenuItems)[number] => Boolean(item))
+        if (items.length === 0) return null
+        const allOnDesktopBar = items.every((item) => desktopBarKeys.has(item.key))
+        return (
+          <section key={group.title} aria-label={group.title} className={allOnDesktopBar ? 'md:hidden' : undefined}>
+            <h3 className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">{group.title}</h3>
+            <div className="grid gap-3">
+              {items.map((item) => {
+                const isFirst = !moreFirstAssigned
+                moreFirstAssigned = true
+                return (
+                  <button
+                    key={item.key}
+                    ref={isFirst ? moreFirstItemRef : undefined}
+                    type="button"
+                    onClick={() => openMoreScreen(item.key)}
+                    className={`leftly-more-menu-card ${desktopBarKeys.has(item.key) ? 'md:hidden' : ''}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
+                      <p className="mt-1 text-sm leading-6 text-slate-400">{item.helper}</p>
+                    </div>
+                    <span className="mt-0.5 shrink-0 text-slate-500">›</span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        )
+      })}
     </div>
   )
 

@@ -43,6 +43,12 @@ android {
         }
     }
     signingConfigs {
+        leftlyDebug {
+            storeFile file('leftly-debug.keystore')
+            storePassword 'android'
+            keyAlias 'leftlydebug'
+            keyPassword 'android'
+        }
         release {
             if (releaseSigning.values().every { it }) {
                 storeFile file(releaseSigning.storeFile)
@@ -53,6 +59,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // A fixed, non-secret debug key so every test build is signed the same way and can be installed over the last one.
+            signingConfig signingConfigs.leftlyDebug
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled false

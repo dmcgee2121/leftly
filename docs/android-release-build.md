@@ -61,3 +61,13 @@ A successful result must report that the JAR is verified. Do not print passwords
 ## Device testing caution
 
 A release APK uses the owner upload key. It normally cannot replace an installed debug build with the same package ID because the signatures differ. Never uninstall the existing Samsung app without owner approval because uninstalling clears its local data. Prefer Google Play internal testing for release-mode device validation when signatures differ.
+
+## Phone test builds from GitHub (debug APK)
+
+For quick installs on a phone without Android Studio:
+
+1. On GitHub open the repo's **Actions** tab, choose **Build Android APK**, press **Run workflow** and pick the branch (usually `main`).
+2. When it finishes (about 5-10 minutes) open the repo's **Releases** page. The newest pre-release named "Leftly Android test build" has the `.apk` attached. It is also kept for 30 days under the workflow run's Artifacts.
+3. On the phone, download the `.apk` from that page, open it and allow "install unknown apps" for your browser when asked.
+
+Every test build is signed with the same fixed debug key (`android/app/leftly-debug.keystore`, intentionally not secret), so a new build installs over the previous one and keeps your data. If you previously installed a build made another way (for example from Android Studio on another computer), uninstall it once first. These builds are for testing only and are not the Play Store release build.

@@ -33,11 +33,11 @@ export function SectionShell({
   )
 }
 
-export function MoreBackBar({ onBack }: { onBack: () => void }) {
+export function MoreBackBar({ onBack, label = 'Back to More' }: { onBack: () => void; label?: string }) {
   return (
     <div className="mb-4 flex">
       <button type="button" onClick={onBack} className="button-secondary w-full sm:w-auto">
-        Back to More
+        {label}
       </button>
     </div>
   )

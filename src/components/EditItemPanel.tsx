@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import type { Bill, BudgetCategory, Expense } from '../types/budget'
+import type { Account, Bill, BudgetCategory, Expense } from '../types/budget'
+import { getAccountKindLabel, localToday } from '../lib/accounts'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -24,11 +25,14 @@ type EditDraft = {
   dueDate: string
   date: string
   isPaid: boolean
+  accountId: string
+  notes: string
 }
 
 export function EditItemPanel({
   target,
   categories,
+  accounts = [],
   isOpen,
   onClose,
   onSaveBill,
@@ -37,6 +41,7 @@ export function EditItemPanel({
 }: {
   target: EditTarget | null
   categories: BudgetCategory[]
+  accounts?: Account[]
   isOpen: boolean
   onClose: () => void
   onSaveBill: (bill: Bill) => void
@@ -52,6 +57,8 @@ export function EditItemPanel({
           dueDate: target.item.dueDate,
           date: '',
           isPaid: target.item.isPaid,
+          accountId: target.item.accountId ?? '',
+          notes: target.item.notes ?? '',
         }
       : {
           name: target.item.name,
@@ -60,6 +67,8 @@ export function EditItemPanel({
           dueDate: '',
           date: target.item.date,
           isPaid: false,
+          accountId: target.item.accountId ?? '',
+          notes: target.item.notes ?? '',
         }
     : {
         name: '',
@@ -68,6 +77,8 @@ export function EditItemPanel({
         dueDate: '',
         date: '',
         isPaid: false,
+        accountId: '',
+        notes: '',
       }
 
   const [draft, setDraft] = useState<EditDraft>(initialDraft)
@@ -116,7 +127,10 @@ export function EditItemPanel({
         dueDate: draft.dueDate,
         category: draft.category,
         isPaid: draft.isPaid,
-        paidDate: draft.isPaid ? target.item.paidDate ?? new Date().toISOString().slice(0, 10) : null,
+        // Local calendar day, not UTC (same rule as the paid tick).
+        paidDate: draft.isPaid ? target.item.paidDate ?? localToday() : null,
+        accountId: draft.accountId || undefined,
+        notes: draft.notes.trim() || undefined,
       })
     } else {
       onSaveExpense({
@@ -125,6 +139,8 @@ export function EditItemPanel({
         amount,
         date: draft.date,
         category: draft.category,
+        accountId: draft.accountId || undefined,
+        notes: draft.notes.trim() || undefined,
       })
     }
 
@@ -202,6 +218,31 @@ export function EditItemPanel({
               </select>
             </Field>
           </div>
+
+          {accounts.length > 0 || draft.accountId ? (
+            <Field label={target.kind === 'bill' ? 'Paid from' : 'Account'}>
+              <select value={draft.accountId} onChange={(event) => setDraft({ ...draft, accountId: event.target.value })}>
+                <option value="">No account</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name} ({getAccountKindLabel(account.kind)})
+                  </option>
+                ))}
+                {draft.accountId && !accounts.some((account) => account.id === draft.accountId) ? (
+                  <option value={draft.accountId}>Deleted account</option>
+                ) : null}
+              </select>
+            </Field>
+          ) : null}
+
+          <Field label="Notes">
+            <input
+              value={draft.notes}
+              onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+              placeholder="Optional"
+              maxLength={200}
+            />
+          </Field>
 
           {target.kind === 'bill' ? (
             <label className="leftly-selection-card">

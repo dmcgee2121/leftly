@@ -76,6 +76,8 @@ export type Bill = {
   generatedForPeriodId?: string
   carriedOverFromPayPeriodId?: string
   notes?: string
+  /** The account the bill was paid from (see Accounts). */
+  accountId?: string
   createdAt?: string
 }
 
@@ -90,6 +92,9 @@ export type Expense = {
   templateId?: string
   generatedForPeriodId?: string
   setAsideForTemplateId?: string
+  notes?: string
+  /** The account the money came out of (see Accounts). */
+  accountId?: string
   createdAt?: string
 }
 

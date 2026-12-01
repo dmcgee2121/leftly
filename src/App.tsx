@@ -106,6 +106,8 @@ import { reinsertAt } from './lib/undo'
 import { closeTopOverlay } from './lib/overlayStack'
 import { localToday } from './lib/accounts'
 import { AccountsSection } from './components/AccountsSection'
+import { ActivitySection } from './components/ActivitySection'
+import { loadLastExpenseAccountId, saveLastExpenseAccountId } from './lib/storage'
 import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
 import { BackupReminderCard } from './components/BackupReminderCard'
@@ -127,7 +129,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -299,6 +301,7 @@ const categoryOrderOptions: Array<{ value: CategoryOrderMode; label: string }> =
 const tabLabels: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'quick-add', label: 'Quick Add' },
+  { key: 'activity', label: 'Activity' },
   { key: 'income', label: 'Paycheck' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'bill', label: 'Bills' },
@@ -312,6 +315,11 @@ const tabLabels: Array<{ key: TabKey; label: string }> = [
 
 // Keep this order explicit so a future preference can reorder More without changing the screen model.
 const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> = [
+  {
+    key: 'activity',
+    label: 'Activity',
+    helper: 'Everything you spent this pay period, by day. Search and filter by account.',
+  },
   {
     key: 'income',
     label: 'Paycheck',
@@ -352,6 +360,7 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
 const tabScreenLabels: Record<TabKey, string> = {
   overview: 'Overview',
   'quick-add': 'Quick Add',
+  activity: 'Activity',
   income: 'Paycheck',
   accounts: 'Accounts',
   bill: 'Bills',
@@ -560,6 +569,8 @@ function App() {
   const [bills, setBills] = useState<Bill[]>(initialBills)
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
+  // Quick add remembers the last account used, so a daily purchase is two fields and a tap.
+  const [quickAddAccountId, setQuickAddAccountId] = useState(() => loadLastExpenseAccountId())
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
   const [payPeriodHistory, setPayPeriodHistory] = useState<PayPeriodSnapshot[]>(initialPayPeriodHistory)
   const [historyStartSnapshot, setHistoryStartSnapshot] = useState<PayPeriodSnapshot | null>(null)
@@ -801,6 +812,10 @@ function App() {
   useEffect(() => {
     saveAccounts(accounts)
   }, [accounts])
+
+  useEffect(() => {
+    saveLastExpenseAccountId(quickAddAccountId)
+  }, [quickAddAccountId])
 
   useEffect(() => {
     saveRecurringTemplates(recurringTemplates)
@@ -1379,7 +1394,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeOverlay === 'insights'
@@ -1389,7 +1404,8 @@ function App() {
         : activeOverlay === 'planning-horizon'
           ? 'recurring'
         : activeOverlay
-    : activeTab === 'income' ||
+    : activeTab === 'activity' ||
+        activeTab === 'income' ||
         activeTab === 'accounts' ||
         activeTab === 'bill' ||
         activeTab === 'expense' ||
@@ -1776,7 +1792,8 @@ function App() {
       return false
     }
 
-    setExpenses((current) => [result.item, ...current])
+    const accountId = accounts.some((account) => account.id === quickAddAccountId) ? quickAddAccountId : undefined
+    setExpenses((current) => [accountId ? { ...result.item, accountId } : result.item, ...current])
 
     return true
   }
@@ -2742,12 +2759,16 @@ function App() {
     setPayPeriodDraft(getDraftFromPeriod(nextPayPeriod))
     setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
-    setExpenses(nextExpenses)
+    // Demo accounts, with demo spending split between checking and the card so Activity filters have something to show.
+    const demoCheckingId = crypto.randomUUID()
+    const demoCardId = crypto.randomUUID()
+    setExpenses(nextExpenses.map((expense, index) => (expense.source === 'manual' ? { ...expense, accountId: index % 2 === 0 ? demoCheckingId : demoCardId } : expense)))
     setAccounts([
-      { id: crypto.randomUUID(), name: 'Everyday checking', kind: 'checking', balance: 1842.37, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
+      { id: demoCheckingId, name: 'Everyday checking', kind: 'checking', balance: 1842.37, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
       { id: crypto.randomUUID(), name: 'Emergency savings', kind: 'savings', balance: 2500, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
-      { id: crypto.randomUUID(), name: 'Visa card', kind: 'credit', balance: 418.6, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
+      { id: demoCardId, name: 'Visa card', kind: 'credit', balance: 418.6, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
     ])
+    setQuickAddAccountId(demoCheckingId)
     setRecurringTemplates(nextRecurringTemplates)
     setPayPeriodHistory(nextHistory)
     setCategoryTargets({})
@@ -2870,6 +2891,7 @@ function App() {
     setBills([])
     setExpenses([])
     setAccounts([])
+    setQuickAddAccountId('')
     setRecurringTemplates([])
     setPayPeriodHistory([])
     setCategoryTargets({})
@@ -3052,6 +3074,28 @@ function App() {
               {areQuickAddDetailsOpen ? 'Hide details' : 'Change details'}
             </button>
           </div>
+
+          {accounts.length > 0 ? (
+            <div className="grid gap-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Paid with</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Paid with">
+                {[...accounts.map((account) => ({ id: account.id, label: account.name })), { id: '', label: 'No account' }].map((option) => {
+                  const selected = option.id === '' ? !accounts.some((account) => account.id === quickAddAccountId) : quickAddAccountId === option.id
+                  return (
+                    <button
+                      key={option.id || 'none'}
+                      type="button"
+                      onClick={() => setQuickAddAccountId(option.id)}
+                      aria-pressed={selected}
+                      className={`leftly-chip-button ${selected ? 'leftly-chip-button-active' : ''}`}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name">
@@ -3502,7 +3546,7 @@ function App() {
                         </div>
                       ) : <p className="mt-3 text-sm text-slate-400">Activity will appear after you add a bill or expense.</p>}
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setActiveTab('expense')} className="button-secondary w-full sm:w-auto">Review expenses</button>
+                        <button type="button" onClick={() => setActiveTab('activity')} className="button-secondary w-full sm:w-auto">See all activity</button>
                         <button type="button" onClick={() => setActiveTab('bill')} className="button-secondary w-full sm:w-auto">Review bills</button>
                       </div>
                     </section>
@@ -3683,6 +3727,22 @@ function App() {
                   )}
                 </div>
               </div>
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'activity' ? (
+            <SectionShell title="Activity" description="Every dollar out this pay period, by day.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <ActivitySection
+                bills={bills}
+                expenses={expenses}
+                accounts={accounts}
+                hasPayPeriod={Boolean(payPeriod)}
+                formatCurrency={formatCurrency}
+                onEditBill={startEditBill}
+                onEditExpense={startEditExpense}
+                onAddExpense={openQuickAddExpense}
+              />
             </SectionShell>
           ) : null}
 
@@ -4259,6 +4319,7 @@ function App() {
               key={`${editingItem.kind}:${editingItem.item.id}`}
               target={editingItem}
               categories={allCategories}
+              accounts={accounts}
               isOpen={Boolean(editingItem)}
               onClose={() => setEditingItem(null)}
               onSaveBill={saveEditedBill}

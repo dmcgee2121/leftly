@@ -10,6 +10,7 @@ import {
   loadCustomCategories,
   loadExpenses,
   loadPreferences,
+  loadAccounts,
   loadPayPeriodHistory,
   loadRecurringTemplates,
   loadSortMode,
@@ -114,6 +115,7 @@ export function buildLocalBackupSnapshot() {
     categoryOrderMode: loadCategoryOrderMode(),
     sortMode: loadSortMode(),
     preferences: loadPreferences(),
+    accounts: loadAccounts(),
   })
 }
 

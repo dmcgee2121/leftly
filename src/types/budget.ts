@@ -49,6 +49,20 @@ export type PayPeriodTotals = {
   leftover: number
 }
 
+export type AccountKind = 'checking' | 'savings' | 'credit' | 'cash'
+
+/** A place money lives. Balances are typed in by hand for now; bank linking can fill them later. */
+export type Account = {
+  id: string
+  name: string
+  kind: AccountKind
+  /** Money in the account. For credit cards, the amount owed (a positive number). */
+  balance: number
+  /** Local calendar day the balance was last updated (YYYY-MM-DD). */
+  balanceUpdatedOn: string
+  createdAt?: string
+}
+
 export type Bill = {
   id: string
   name: string

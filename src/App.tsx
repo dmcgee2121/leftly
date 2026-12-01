@@ -16,6 +16,7 @@ import {
   loadCategoryTargets,
   loadCustomCategories,
   loadExpenses,
+  loadAccounts,
   loadPreferences,
   loadDataSafetyMeta,
   loadPayPeriodHistory,
@@ -31,6 +32,7 @@ import {
   saveCategoryTargets,
   saveCustomCategories,
   saveExpenses,
+  saveAccounts,
   savePayPeriodHistory,
   restoreLeftlyBackup,
   recordJsonExportInitiated,
@@ -69,6 +71,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import {
   DEFAULT_CATEGORIES,
+  type Account,
   type Bill,
   type BudgetCategory,
   type BudgetPeriod,
@@ -100,6 +103,8 @@ import { MobileTabBar } from './components/MobileTabBar'
 import { ItemRow, PaidToggle } from './components/ItemRow'
 import { UndoSnackbar, type UndoAction } from './components/UndoSnackbar'
 import { reinsertAt } from './lib/undo'
+import { localToday } from './lib/accounts'
+import { AccountsSection } from './components/AccountsSection'
 import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
 import { BackupReminderCard } from './components/BackupReminderCard'
@@ -121,7 +126,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'income' | 'bill' | 'expense' | 'categories' | 'data' | 'help'
+type MoreMenuKey = 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -294,6 +299,7 @@ const tabLabels: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'quick-add', label: 'Quick Add' },
   { key: 'income', label: 'Paycheck' },
+  { key: 'accounts', label: 'Accounts' },
   { key: 'bill', label: 'Bills' },
   { key: 'expense', label: 'Expenses' },
   { key: 'categories', label: 'Categories' },
@@ -309,6 +315,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     key: 'income',
     label: 'Paycheck',
     helper: 'Update paycheck income and pay period details.',
+  },
+  {
+    key: 'accounts',
+    label: 'Accounts',
+    helper: 'Checking, savings, credit cards and cash, with your net worth.',
   },
   {
     key: 'expense',
@@ -341,6 +352,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   overview: 'Overview',
   'quick-add': 'Quick Add',
   income: 'Paycheck',
+  accounts: 'Accounts',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -354,6 +366,7 @@ const tabScreenLabels: Record<TabKey, string> = {
 const initialPayPeriod = loadActiveBudgetPeriod()
 const initialBills = loadBills()
 const initialExpenses = loadExpenses()
+const initialAccounts = loadAccounts()
 const initialRecurringTemplates = loadRecurringTemplates()
 const initialPayPeriodHistory = loadPayPeriodHistory()
 const initialSortMode = loadSortMode()
@@ -367,6 +380,7 @@ const initialHasMeaningfulLocalData =
   initialPayPeriod !== null ||
   initialBills.length > 0 ||
   initialExpenses.length > 0 ||
+  initialAccounts.length > 0 ||
   initialRecurringTemplates.length > 0 ||
   initialPayPeriodHistory.length > 0 ||
   initialCustomCategories.length > 0 ||
@@ -544,6 +558,7 @@ function App() {
   const [payPeriod, setPayPeriod] = useState<BudgetPeriod | null>(initialPayPeriod)
   const [bills, setBills] = useState<Bill[]>(initialBills)
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses)
+  const [accounts, setAccounts] = useState<Account[]>(initialAccounts)
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
   const [payPeriodHistory, setPayPeriodHistory] = useState<PayPeriodSnapshot[]>(initialPayPeriodHistory)
   const [historyStartSnapshot, setHistoryStartSnapshot] = useState<PayPeriodSnapshot | null>(null)
@@ -776,6 +791,10 @@ function App() {
   useEffect(() => {
     saveExpenses(expenses)
   }, [expenses])
+
+  useEffect(() => {
+    saveAccounts(accounts)
+  }, [accounts])
 
   useEffect(() => {
     saveRecurringTemplates(recurringTemplates)
@@ -1345,15 +1364,16 @@ function App() {
         categoryOrder: resolvedCategoryOrder,
         customCategories,
         preferences,
+        accounts,
       }),
-    [payPeriod, bills, expenses, recurringTemplates, payPeriodHistory, categoryTargets, resolvedCategoryOrder, customCategories, preferences],
+    [payPeriod, bills, expenses, recurringTemplates, payPeriodHistory, categoryTargets, resolvedCategoryOrder, customCategories, preferences, accounts],
   )
 
   const activeBottomNavTab: MainTabKey = activeOverlay
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'income' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeOverlay === 'insights'
@@ -1364,6 +1384,7 @@ function App() {
           ? 'recurring'
         : activeOverlay
     : activeTab === 'income' ||
+        activeTab === 'accounts' ||
         activeTab === 'bill' ||
         activeTab === 'expense' ||
         activeTab === 'categories' ||
@@ -1548,6 +1569,7 @@ function App() {
       categoryOrderMode,
       sortMode,
       preferences,
+      accounts,
     })
 
     const filename = getBackupFilename()
@@ -2102,6 +2124,7 @@ function App() {
     const nextPayPeriod = loadActiveBudgetPeriod()
     const nextBills = loadBills()
     const nextExpenses = loadExpenses()
+    const nextAccounts = loadAccounts()
     const nextRecurringTemplates = loadRecurringTemplates()
     const nextHistory = loadPayPeriodHistory()
     const nextCustomCategories = loadCustomCategories()
@@ -2115,6 +2138,7 @@ function App() {
     setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
+    setAccounts(nextAccounts)
     setRecurringTemplates(nextRecurringTemplates)
     setPayPeriodHistory(nextHistory)
     setPreferences(nextPreferences)
@@ -2713,6 +2737,11 @@ function App() {
     setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills(nextBills)
     setExpenses(nextExpenses)
+    setAccounts([
+      { id: crypto.randomUUID(), name: 'Everyday checking', kind: 'checking', balance: 1842.37, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
+      { id: crypto.randomUUID(), name: 'Emergency savings', kind: 'savings', balance: 2500, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
+      { id: crypto.randomUUID(), name: 'Visa card', kind: 'credit', balance: 418.6, balanceUpdatedOn: localToday(), createdAt: new Date().toISOString() },
+    ])
     setRecurringTemplates(nextRecurringTemplates)
     setPayPeriodHistory(nextHistory)
     setCategoryTargets({})
@@ -2741,6 +2770,15 @@ function App() {
     resetDrafts(DEFAULT_PREFERENCES)
     setPayPeriodDraft(getDraftFromPeriod(nextPayPeriod, DEFAULT_PREFERENCES.defaultPayCadence))
     finishConfirmation()
+  }
+
+  function deleteAccount(account: Account) {
+    const index = accounts.findIndex((item) => item.id === account.id)
+    if (index === -1) return
+    setAccounts((current) => current.filter((item) => item.id !== account.id))
+    offerUndo(`Deleted account “${account.name}”.`, () => {
+      setAccounts((current) => reinsertAt(current, account, index))
+    })
   }
 
   function deleteBill(id: string) {
@@ -2825,6 +2863,7 @@ function App() {
     setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
     setBills([])
     setExpenses([])
+    setAccounts([])
     setRecurringTemplates([])
     setPayPeriodHistory([])
     setCategoryTargets({})
@@ -3638,6 +3677,19 @@ function App() {
                   )}
                 </div>
               </div>
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'accounts' ? (
+            <SectionShell title="Accounts" description="Your balances and net worth, kept on this device.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <AccountsSection
+                accounts={accounts}
+                onAdd={(account) => setAccounts((current) => [...current, account])}
+                onUpdate={(account) => setAccounts((current) => current.map((item) => (item.id === account.id ? account : item)))}
+                onDelete={deleteAccount}
+                formatCurrency={formatCurrency}
+              />
             </SectionShell>
           ) : null}
 

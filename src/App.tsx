@@ -20,6 +20,7 @@ import {
   loadMerchantRules,
   loadSubscriptions,
   loadGoals,
+  loadDebts,
   loadPreferences,
   loadDataSafetyMeta,
   loadPayPeriodHistory,
@@ -39,6 +40,7 @@ import {
   saveMerchantRules,
   saveSubscriptions,
   saveGoals,
+  saveDebts,
   savePayPeriodHistory,
   restoreLeftlyBackup,
   recordJsonExportInitiated,
@@ -124,6 +126,8 @@ import { PlansSection } from './components/PlansSection'
 import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
+import { DebtSection } from './components/DebtSection'
+import { summarizeDebts, type Debt } from './lib/debt'
 import { summarizeGoals, type SavingsGoal } from './lib/goals'
 import { detectSubscriptionCandidates, type Subscription } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
@@ -146,7 +150,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'recurring' | 'history' | 'more'
-type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'import' | 'subscriptions' | 'data' | 'help'
+type MoreMenuKey = 'activity' | 'income' | 'accounts' | 'bill' | 'expense' | 'categories' | 'plans' | 'goals' | 'debt' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -343,6 +347,11 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Plan your next paycheck, see cash flow and get smart insights.',
   },
   {
+    key: 'debt',
+    label: 'Debt payoff',
+    helper: 'Add your debts and see when you could be debt free.',
+  },
+  {
     key: 'goals',
     label: 'Savings goals',
     helper: 'Set a target, record what you put aside and see your progress.',
@@ -399,6 +408,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   import: 'Import transactions',
   subscriptions: 'Subscriptions',
   goals: 'Savings goals',
+  debt: 'Debt payoff',
   bill: 'Bills',
   expense: 'Expenses',
   categories: 'Categories',
@@ -416,6 +426,7 @@ const initialAccounts = loadAccounts()
 const initialMerchantRules = loadMerchantRules()
 const initialSubscriptions = loadSubscriptions()
 const initialGoals = loadGoals()
+const initialDebts = loadDebts()
 const initialRecurringTemplates = loadRecurringTemplates()
 const initialPayPeriodHistory = loadPayPeriodHistory()
 const initialSortMode = loadSortMode()
@@ -611,6 +622,7 @@ function App() {
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>(initialMerchantRules)
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialSubscriptions)
   const [goals, setGoals] = useState<SavingsGoal[]>(initialGoals)
+  const [debts, setDebts] = useState<Debt[]>(initialDebts)
   // Quick add remembers the last account used, so a daily purchase is two fields and a tap.
   const [quickAddAccountId, setQuickAddAccountId] = useState(() => loadLastExpenseAccountId())
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringItemTemplate[]>(initialRecurringTemplates)
@@ -866,6 +878,10 @@ function App() {
   useEffect(() => {
     saveGoals(goals)
   }, [goals])
+
+  useEffect(() => {
+    saveDebts(debts)
+  }, [debts])
 
   useEffect(() => {
     saveLastExpenseAccountId(quickAddAccountId)
@@ -1462,7 +1478,7 @@ function App() {
     ? activeOverlay === 'history-detail'
       ? 'history'
       : activeOverlay === 'confirm-action'
-        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'data' || activeTab === 'help'
+        ? activeTab === 'activity' || activeTab === 'income' || activeTab === 'accounts' || activeTab === 'bill' || activeTab === 'expense' || activeTab === 'categories' || activeTab === 'plans' || activeTab === 'import' || activeTab === 'subscriptions' || activeTab === 'goals' || activeTab === 'debt' || activeTab === 'data' || activeTab === 'help'
           ? 'more'
           : activeTab
         : activeTab === 'plans' && (activeOverlay === 'forecast' || activeOverlay === 'planning-horizon')
@@ -1484,6 +1500,7 @@ function App() {
         activeTab === 'import' ||
         activeTab === 'subscriptions' ||
         activeTab === 'goals' ||
+        activeTab === 'debt' ||
         activeTab === 'data' ||
         activeTab === 'help'
       ? 'more'
@@ -1669,6 +1686,7 @@ function App() {
       merchantRules,
       subscriptions,
       goals,
+      debts,
     })
 
     const filename = getBackupFilename()
@@ -2230,6 +2248,7 @@ function App() {
     const nextMerchantRules = loadMerchantRules()
     const nextSubscriptions = loadSubscriptions()
     const nextGoals = loadGoals()
+    const nextDebts = loadDebts()
     const nextRecurringTemplates = loadRecurringTemplates()
     const nextHistory = loadPayPeriodHistory()
     const nextCustomCategories = loadCustomCategories()
@@ -2248,6 +2267,7 @@ function App() {
     setMerchantRules(nextMerchantRules)
     setSubscriptions(nextSubscriptions)
     setGoals(nextGoals)
+    setDebts(nextDebts)
     setPayPeriodHistory(nextHistory)
     setPreferences(nextPreferences)
     setCustomCategories(nextCustomCategories)
@@ -2889,6 +2909,15 @@ function App() {
     [expenses, payPeriodHistory, subscriptions],
   )
 
+  function deleteDebt(debt: Debt) {
+    const index = debts.findIndex((item) => item.id === debt.id)
+    if (index === -1) return
+    setDebts((current) => current.filter((item) => item.id !== debt.id))
+    offerUndo(`Deleted debt “${debt.name}”.`, () => {
+      setDebts((current) => reinsertAt(current, debt, index))
+    })
+  }
+
   function deleteGoal(goal: SavingsGoal) {
     const index = goals.findIndex((item) => item.id === goal.id)
     if (index === -1) return
@@ -3002,6 +3031,7 @@ function App() {
     setMerchantRules([])
     setSubscriptions([])
     setGoals([])
+    setDebts([])
     setQuickAddAccountId('')
     setRecurringTemplates([])
     setPayPeriodHistory([])
@@ -3858,6 +3888,24 @@ function App() {
                 onInsightAction={handleInsightAction}
                 goalSummary={summarizeGoals(goals)}
                 onOpenGoals={() => setActiveTab('goals')}
+                debtSummary={summarizeDebts(debts)}
+                onOpenDebt={() => setActiveTab('debt')}
+              />
+            </SectionShell>
+          ) : null}
+
+          {activeTab === 'debt' ? (
+            <SectionShell title="Debt payoff" description="See when you could be debt free.">
+              <MoreBackBar onBack={openMoreMenu} />
+              <DebtSection
+                debts={debts}
+                cardBalances={accounts
+                  .filter((account) => account.kind === 'credit' && account.balance > 0 && !debts.some((debt) => debt.name.trim().toLowerCase() === account.name.trim().toLowerCase()))
+                  .map((account) => ({ id: account.id, name: account.name, balance: account.balance }))}
+                formatCurrency={formatCurrency}
+                onAdd={(debt) => setDebts((current) => [...current, debt])}
+                onUpdate={(debt) => setDebts((current) => current.map((item) => (item.id === debt.id ? debt : item)))}
+                onDelete={deleteDebt}
               />
             </SectionShell>
           ) : null}

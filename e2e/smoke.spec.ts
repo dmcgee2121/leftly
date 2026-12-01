@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const PHONE = { width: 390, height: 700 }
+const SHORT_DESKTOP = { width: 1295, height: 656 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('leftly.offlineReadyNoticeSeen', '1')
+      localStorage.setItem('leftly.backupReminderSnoozedUntil', '2099-01-01')
+    } catch {
+      // storage can be unavailable; the checks below still run
+    }
+  })
+})
+
+async function loadDemo(page: Page) {
+  await page.goto('/')
+  const onPhone = (page.viewportSize()?.width ?? 0) < 768
+  if (onPhone) {
+    await openMore(page)
+    await clickMenu(page, 'Data & backup')
+  } else {
+    // On a computer the top bar already holds Data & backup.
+    await page.getByRole('button', { name: 'Data & backup', exact: true }).first().click()
+  }
+  await page.getByRole('button', { name: 'Load demo data' }).click()
+  await page.getByRole('button', { name: 'Load demo and replace local data' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForTimeout(500)
+}
+
+async function openMore(page: Page) {
+  await page.getByRole('button', { name: /^(Open )?More$/ }).first().click()
+}
+
+async function clickMenu(page: Page, label: string) {
+  await page.locator('.leftly-more-menu-card:visible', { hasText: label }).first().click()
+}
+
+async function expectNoSideScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+/**
+ * The whole pop-up must sit inside the visible screen. When a screen clips or shifts it (the bug that
+ * hid Save and Cancel on the savings goal form) its edges end up outside the window.
+ */
+async function expectDialogFitsScreen(page: Page) {
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.waitForTimeout(400) // let the open animation finish
+  const box = await dialog.boundingBox()
+  const viewport = page.viewportSize()!
+  expect(box).not.toBeNull()
+  expect(box!.y).toBeGreaterThanOrEqual(-1)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1)
+  expect(box!.x).toBeGreaterThanOrEqual(-1)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1)
+}
+
+/** The form's buttons can be scrolled to and tapped. */
+async function expectReachable(page: Page, name: string | RegExp) {
+  const button = page.getByRole('dialog').getByRole('button', { name, exact: typeof name === 'string' })
+  await button.scrollIntoViewIfNeeded()
+  const box = await button.boundingBox()
+  const viewport = page.viewportSize()!
+  expect(box).not.toBeNull()
+  expect(box!.y).toBeGreaterThanOrEqual(0)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height)
+}
+
+test.describe('phone', () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true })
+
+  test('More menu is grouped and opens a screen', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    for (const heading of ['This pay period', 'Your money', 'Look ahead and back', 'App']) {
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+    }
+    await clickMenu(page, 'Savings goals')
+    await expect(page.getByText('Your goals')).toBeVisible()
+    await expectNoSideScroll(page)
+  })
+
+  test('savings goal form can be filled in and saved', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Savings goals')
+    await page.getByRole('button', { name: 'Add goal' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expectDialogFitsScreen(page)
+    await dialog.getByLabel('Goal name').fill('Smoke test fund')
+    await dialog.getByLabel('Amount to reach').fill('500')
+    await expectReachable(page, 'Cancel')
+    await expectReachable(page, 'Add goal')
+    await dialog.getByRole('button', { name: 'Add goal' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByText('Smoke test fund')).toBeVisible()
+  })
+
+  test('bill form can be filled in and saved, and the notice clears itself', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Bills')
+    await page.getByRole('button', { name: 'Add bill' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expectDialogFitsScreen(page)
+    await dialog.getByLabel('Name', { exact: true }).fill('Smoke bill')
+    await dialog.getByLabel('Amount', { exact: true }).fill('12')
+    await dialog.getByLabel('Due date').fill('2099-12-05')
+    await expectReachable(page, 'Save')
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Bill added.')).toBeVisible()
+    await expect(page.getByText('Bill added.')).toHaveCount(0, { timeout: 8000 })
+  })
+
+  test('cash flow screen loads without side scroll', async ({ page }) => {
+    await loadDemo(page)
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    await page.getByRole('button', { name: 'Open 4-week cash flow' }).click()
+    await expect(page.getByText(/Balance in 4 weeks|Change over 4 weeks/)).toBeVisible()
+    await expectNoSideScroll(page)
+  })
+
+  test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
+    await loadDemo(page)
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    const csv = `Date,Description,Amount\n${iso},SMOKE SHOP ONE,-12.34\n${iso},SMOKE SHOP TWO,-56.78\n`
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await expect(page.getByText('2 spending transactions found')).toBeVisible()
+    await page.getByRole('button', { name: /^Import 2/ }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toBeVisible()
+
+    // The same file again: both rows are now recognised as already added.
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await expect(page.getByText('Looks already added')).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Undo last import' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove import' }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toHaveCount(0)
+  })
+})
+
+test.describe('short desktop window', () => {
+  test.use({ viewport: SHORT_DESKTOP })
+
+  test('savings goal form buttons stay reachable', async ({ page }) => {
+    await loadDemo(page)
+    await page.getByRole('button', { name: 'More', exact: true }).first().click()
+    await clickMenu(page, 'Savings goals')
+    await page.getByRole('button', { name: 'Add goal' }).first().click()
+    await expectDialogFitsScreen(page)
+    await expectReachable(page, 'Cancel')
+    await expectReachable(page, 'Add goal')
+  })
+})

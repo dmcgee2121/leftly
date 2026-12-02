@@ -9,6 +9,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // The browser and the test runner can sit in different time zones; pin one so "today" means the same to both.
+    timezoneId: 'UTC',
     trace: 'retain-on-failure',
     // Only for machines that already have a browser installed; GitHub's runner downloads its own.
     ...(process.env.LEFTLY_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.LEFTLY_CHROMIUM_PATH } } : {}),

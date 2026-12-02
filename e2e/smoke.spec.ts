@@ -218,6 +218,22 @@ test.describe('phone', () => {
     expect(cancel!.y).toBeGreaterThan(lastField!.y)
   })
 
+  test('subscriptions can be added while setting up the first paycheck', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await page.getByLabel('Paycheck amount').fill('2000')
+    await page.getByRole('button', { name: 'Choose pay period dates' }).click()
+    await page.getByRole('button', { name: 'Review regular bills' }).click()
+    await page.getByLabel('Add subscriptions now').check()
+    await page.getByLabel('Subscription name').fill('Netflix')
+    await page.getByLabel('Subscription amount').fill('15.49')
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Start my first paycheck' }).click()
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await expect(page.getByText('Netflix').first()).toBeVisible()
+  })
+
   test('a Bill Plan bill due this pay period counts right away', async ({ page }) => {
     await loadDemo(page)
     const dueDay = await page.evaluate(() => String(new Date().getDate()))

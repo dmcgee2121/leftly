@@ -1640,7 +1640,11 @@ function App() {
     await downloadCsv(`leftly-history-${getCsvDateSuffix()}.csv`, csv)
   }
 
-  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[] }) {
+  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[]; subscriptions?: Subscription[] }) {
+    if (result.subscriptions && result.subscriptions.length > 0) {
+      const added = result.subscriptions
+      setSubscriptions((current) => [...current, ...added])
+    }
     const setupTemplates = result.recurringTemplates ?? []
     const templatesToGenerate = setupTemplates.length > 0 ? [...setupTemplates, ...recurringTemplates] : recurringTemplates
     const generated = generateRecurringItems({

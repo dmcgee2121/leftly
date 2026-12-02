@@ -235,6 +235,20 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
   })
 
+  test('Coming up still shows a renewal when there is no active pay period', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      const now = new Date()
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
+      localStorage.setItem('leftly.subscriptions', JSON.stringify([{ id: 's1', name: 'Streamy', amount: 9.99, cycle: 'monthly', renewsOn: iso, active: true, createdAt: now.toISOString() }]))
+      localStorage.setItem('leftly.recurringTemplates', JSON.stringify([{ id: 't1', name: 'Rent', amount: 1200, category: 'Housing', kind: 'bill', frequency: 'monthly', scheduleType: 'monthly', dueDay: 1, isActive: true, createdAt: now.toISOString() }]))
+    })
+    await page.goto('/')
+    await expect(page.getByText('Streamy renews')).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

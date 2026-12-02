@@ -3691,7 +3691,8 @@ function App() {
                       ) : (
                         <EmptyState title="No active pay period" text="Start a pay period to see what bills are coming up next." compact />
                       )}
-                      {payPeriod && overviewUpcomingExtras.length > 0 ? (
+                      {/* Renewals and goal dates do not need a pay period, so they show either way. */}
+                      {overviewUpcomingExtras.length > 0 ? (
                         <div className="mt-3">
                           <UpcomingList items={overviewUpcomingExtras.slice(0, 4)} formatCurrency={formatCurrency} />
                         </div>

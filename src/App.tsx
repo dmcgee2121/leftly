@@ -2444,8 +2444,12 @@ function App() {
       saved.push(synced.template)
       if (synced.addedBills[0]) added.push({ name: template.name, dueDate: synced.addedBills[0].dueDate })
     }
-    if (nextBills !== bills) setBills(nextBills)
-    if (nextExpenses !== expenses) setExpenses(nextExpenses)
+    if (nextBills !== bills || nextExpenses !== expenses) {
+      // The item lists are rebuilt; an Undo from before (say, a deleted bill) must not bring back a second copy.
+      setUndoAction(null)
+      setBills(nextBills)
+      setExpenses(nextExpenses)
+    }
 
     if (replaceUnpaid) {
       if (added.length > 0) setBillPlanMessage(`Updated “${added[0].name}” in this pay period.`)

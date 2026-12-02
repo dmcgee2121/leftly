@@ -343,6 +343,28 @@ test.describe('phone', () => {
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
   })
 
+  test('editing a Bill Plan item right after deleting its bill does not let Undo add a second copy', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Gym')
+    await dialog.getByLabel('Amount', { exact: true }).fill('30')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await page.getByRole('button', { name: /^Edit bill Gym/ }).click()
+    await page.getByRole('button', { name: 'Delete bill' }).click()
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+    // Editing the Bill Plan item brings its bill back as it is now; the old Undo is withdrawn.
+    await page.getByRole('button', { name: 'Edit Gym', exact: true }).click()
+    await dialog.getByLabel('Amount', { exact: true }).fill('35')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Edit bill Gym/ })).toHaveCount(1)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

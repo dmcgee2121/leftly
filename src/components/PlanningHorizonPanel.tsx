@@ -79,7 +79,7 @@ export function PlanningHorizonDetail({
 }) {
   return (
     <div className="grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="leftly-field">
           <span>Horizon range</span>
           <select value={horizonLength} onChange={(event) => onHorizonLengthChange(Number(event.target.value) as PlanningHorizonLength)} className="leftly-input-shell">
@@ -105,7 +105,7 @@ export function PlanningHorizonDetail({
         </div>
       ) : (
         <>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <SummaryStat label="Scheduled from Bill Plan" value={formatCurrency(horizon.totalProjectedAmount)} />
             <SummaryStat label="Bills total" value={formatCurrency(horizon.billsTotal)} />
             <SummaryStat label="Planned expenses total" value={formatCurrency(horizon.plannedExpensesTotal)} />
@@ -119,7 +119,7 @@ export function PlanningHorizonDetail({
           {horizon.planTotals.length > 1 ? (
             <section className="leftly-shell-faint grid gap-2 p-3" aria-labelledby="planning-plan-totals-title">
               <h3 id="planning-plan-totals-title" className="text-sm font-semibold text-white">Projected totals by plan</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {horizon.planTotals.map((plan) => <div key={plan.planName} className="flex min-w-0 items-start justify-between gap-3 text-sm"><span className="break-words text-slate-400">{plan.planName} · {plan.occurrenceCount} occurrence{plan.occurrenceCount === 1 ? '' : 's'}</span><strong className="shrink-0 text-slate-200">{formatCurrency(plan.total)}</strong></div>)}
               </div>
             </section>
@@ -143,7 +143,7 @@ export function PlanningHorizonDetail({
                     <p className="mt-1 text-xs text-slate-500">Projected Bill Plan total for this period.</p>
                   </div>
                 </div>
-                <div className="grid gap-2 text-sm sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-4">
                   <PeriodStat label="Bills" value={formatCurrency(period.billsTotal)} />
                   <PeriodStat label="Planned expenses" value={formatCurrency(period.plannedExpensesTotal)} />
                   <PeriodStat label="Set-asides" value={formatCurrency(period.setAsidesTotal)} />

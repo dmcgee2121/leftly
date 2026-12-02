@@ -162,6 +162,10 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
     await page.getByRole('button', { name: 'Go to Transactions' }).click()
     await expectNothingWiderThanScreen(page)
+    // Small phones too: fonts differ between machines, so test with little room to spare.
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expectNothingWiderThanScreen(page)
   })
 
   test('a Bill Plan item can change how often it repeats, including every pay period', async ({ page }) => {
@@ -212,6 +216,39 @@ test.describe('phone', () => {
     const lastField = await page.getByRole('dialog').locator('input, select').last().boundingBox()
     const cancel = await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).boundingBox()
     expect(cancel!.y).toBeGreaterThan(lastField!.y)
+  })
+
+  test('subscriptions can be added while setting up the first paycheck', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await page.getByLabel('Paycheck amount').fill('2000')
+    await page.getByRole('button', { name: 'Choose pay period dates' }).click()
+    await page.getByRole('button', { name: 'Review regular bills' }).click()
+    await page.getByLabel('Add subscriptions now').check()
+    await page.getByLabel('Subscription name').fill('Netflix')
+    await page.getByLabel('Subscription amount').fill('15.49')
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Start my first paycheck' }).click()
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await expect(page.getByText('Netflix').first()).toBeVisible()
+  })
+
+  test('a Bill Plan bill due this pay period counts right away', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Water test')
+    await dialog.getByLabel('Amount', { exact: true }).fill('45')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await expect(page.getByText(/Added “Water test” to this pay period/)).toBeVisible()
+    // It is in this pay period's bills, without tapping Apply Bill Plan.
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByText('Water test').first()).toBeVisible()
   })
 
   test('Overview has one Coming up card, and the 30-day list shows next paycheck bills', async ({ page }) => {

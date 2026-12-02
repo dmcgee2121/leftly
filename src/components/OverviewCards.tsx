@@ -129,7 +129,7 @@ export function ForecastDetail({
 
   return (
     <div className="grid gap-5">
-      <div className="leftly-shell-soft grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
+      <div className="leftly-shell-soft grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
         <div><p className="leftly-panel-label">Estimated period</p><p className="mt-1 text-sm font-semibold text-white">{formatHistoryPeriodLabel(forecast.forecastStart, forecast.forecastEnd)}</p></div>
         <div><p className="leftly-panel-label">Projected result</p><p className={`mt-1 break-words text-xl font-semibold ${forecastStatusClass(forecast.status)}`}>{formatCurrency(forecast.projectedLeft)}</p><p className="mt-1 text-xs text-slate-400">{forecastStatusLabel(forecast.status)}</p></div>
         <div><p className="leftly-panel-label">Default income</p><p className="mt-1 text-sm font-semibold text-white">{formatCurrency(defaultIncome)}</p></div>
@@ -242,7 +242,7 @@ export function PaycheckAllocation({
         </div>
       )}
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ...buckets,
           ...(overBudget > 0 ? [{ key: 'over', label: 'Over budget', amount: overBudget, className: 'leftly-allocation-over' }] : []),

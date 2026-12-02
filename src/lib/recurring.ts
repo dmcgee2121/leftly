@@ -543,10 +543,13 @@ export function syncTemplateIntoPeriod(params: {
     bills = bills.filter((bill) => !settled.has(bill.id))
   }
   const addedBills = bills.filter((bill) => !before.has(bill.id))
+  // A one-time item that already landed here stays used up after the edit, even when its occurrence was
+  // already paid (generation then skips it before switching the item off).
+  const savedTemplate = template !== params.template ? { ...generated.templates[0], isActive: false } : generated.templates[0]
   return {
     bills,
     expenses: generated.expenses,
-    template: generated.templates[0],
+    template: savedTemplate,
     addedBills,
     changed: bills.length !== params.bills.length || generated.expenses.length !== params.expenses.length || addedBills.length > 0,
   }

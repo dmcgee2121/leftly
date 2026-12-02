@@ -92,3 +92,15 @@ describe('editing an item whose bill is already in the pay period (Codex review)
     expect(edited.bills.map((item) => [item.dueDate, item.amount, item.isPaid])).toEqual([['2026-12-12', 145, true]])
   })
 })
+
+describe('release review (#123)', () => {
+  it('a paid one-time item with a set-aside stays used up after an edit, so it stops setting money aside', () => {
+    const oneTime = { ...utilities, frequency: 'one-time' as const, scheduleType: undefined, dueDay: undefined, anchorDate: '2026-12-12', setAsideEnabled: true, setAsideAmount: 50 }
+    const landed = syncTemplateIntoPeriod({ template: oneTime, period, bills: [], expenses: [] })
+    const paid = landed.bills.map((item) => ({ ...item, isPaid: true }))
+    const edited = syncTemplateIntoPeriod({ template: { ...landed.template, name: 'Utilities (Dec)' }, period, bills: paid, expenses: landed.expenses, replaceUnpaid: true })
+    expect(edited.template.isActive).toBe(false)
+    const nextPeriod: BudgetPeriod = { ...period, startDate: '2026-12-19', endDate: '2027-01-01' }
+    expect(generateRecurringItems({ templates: [edited.template], period: nextPeriod }).expenses).toEqual([])
+  })
+})

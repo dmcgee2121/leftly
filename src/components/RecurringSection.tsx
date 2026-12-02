@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FALLBACK_CATEGORY } from '../lib/categories'
-import type { BudgetCategory, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
+import type { BudgetCategory, RecurringFrequency, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
 import {
   MAIN_BILL_PLAN,
   alignIsoDateToWeekdayOnOrAfter,
@@ -11,6 +11,7 @@ import {
   normalizeRecurringScheduleType,
   normalizeRecurringWeekday,
 } from '../lib/recurring'
+import { localToday } from '../lib/accounts'
 import { AppOverlay } from './AppOverlay'
 import { ItemRow } from './ItemRow'
 
@@ -26,7 +27,8 @@ type RecurringDraft = {
   category: RecurringItemTemplate['category']
   kind: RecurringItemTemplate['kind']
   planName: string
-  scheduleType: RecurringScheduleType
+  /** How often it repeats. Includes "every pay period" and "one-time", which items made in setup can already use. */
+  scheduleType: RecurringFrequency
   dayOfWeek: string
   dueDay: string
   anchorDate: string
@@ -42,10 +44,12 @@ type BulkRecurringDraft = {
   dueDay: string
 }
 
-const scheduleTypeLabels: Record<RecurringScheduleType, string> = {
+const scheduleTypeLabels: Record<RecurringFrequency, string> = {
   monthly: 'Monthly',
   weekly: 'Weekly',
   biweekly: 'Biweekly',
+  'every-pay-period': 'Every pay period',
+  'one-time': 'One-time (a single date)',
 }
 
 const weekdayOptions: Array<{ value: number; label: string }> = Array.from({ length: 7 }, (_, index) => ({
@@ -235,9 +239,9 @@ export function RecurringSection({
   }
 
   function startEdit(template: RecurringItemTemplate) {
-    const scheduleType =
+    const scheduleType: RecurringFrequency =
       template.frequency === 'one-time' || template.frequency === 'every-pay-period'
-        ? 'monthly'
+        ? template.frequency
         : normalizeRecurringScheduleType(template)
     const weekday =
       normalizeRecurringWeekday(template.dayOfWeek) ?? (template.anchorDate ? new Date(`${template.anchorDate}T00:00:00`).getDay() : undefined)
@@ -287,6 +291,10 @@ export function RecurringSection({
       setError('Weekly items need a day of week.')
       return
     }
+    if (draft.scheduleType === 'one-time' && !draft.anchorDate) {
+      setError('One-time items need a date.')
+      return
+    }
     if (draft.scheduleType === 'biweekly') {
       if (!draft.dayOfWeek) {
         setError('Biweekly items need a day of week.')
@@ -312,6 +320,7 @@ export function RecurringSection({
       return
     }
 
+    const isRepeatingOnADay = draft.scheduleType === 'monthly' || draft.scheduleType === 'weekly' || draft.scheduleType === 'biweekly'
     const nextTemplate: RecurringItemTemplate = {
       id: editingTemplateId ?? crypto.randomUUID(),
       name: draft.name.trim(),
@@ -319,11 +328,11 @@ export function RecurringSection({
       category: draft.category,
       kind: draft.kind,
       planName: normalizeRecurringPlanName(draft.planName),
-      scheduleType: draft.scheduleType,
+      scheduleType: isRepeatingOnADay ? (draft.scheduleType as RecurringScheduleType) : undefined,
       frequency: draft.scheduleType,
       dueDay: draft.scheduleType === 'monthly' ? Number(draft.dueDay) : undefined,
-      dayOfWeek: draft.scheduleType === 'monthly' ? undefined : parsedDayOfWeek,
-      anchorDate: draft.scheduleType === 'biweekly' ? draft.anchorDate : undefined,
+      dayOfWeek: draft.scheduleType === 'weekly' || draft.scheduleType === 'biweekly' ? parsedDayOfWeek : undefined,
+      anchorDate: draft.scheduleType === 'biweekly' || draft.scheduleType === 'one-time' ? draft.anchorDate : undefined,
       setAsideEnabled: draft.kind === 'bill' ? draft.setAsideEnabled : undefined,
       setAsideAmount: draft.kind === 'bill' ? setAsideAmount : undefined,
       isActive: editingTemplateId
@@ -680,16 +689,17 @@ export function RecurringSection({
             <select
               value={draft.scheduleType}
               onChange={(event) => {
-                const nextScheduleType = event.target.value as RecurringScheduleType
+                const nextScheduleType = event.target.value as RecurringFrequency
                 setDraft((current) => {
+                  const usesWeekday = nextScheduleType === 'weekly' || nextScheduleType === 'biweekly'
                   const currentDayOfWeek = current.dayOfWeek === '' ? String(new Date().getDay()) : current.dayOfWeek
-                  const currentAnchorDate = current.anchorDate || new Date().toISOString().slice(0, 10)
+                  const currentAnchorDate = current.anchorDate || localToday()
                   return {
                     ...current,
                     scheduleType: nextScheduleType,
-                    dayOfWeek: nextScheduleType === 'monthly' ? '' : currentDayOfWeek,
+                    dayOfWeek: usesWeekday ? currentDayOfWeek : '',
                     dueDay: nextScheduleType === 'monthly' ? current.dueDay || '1' : '',
-                    anchorDate: nextScheduleType === 'biweekly' ? currentAnchorDate : '',
+                    anchorDate: nextScheduleType === 'biweekly' || nextScheduleType === 'one-time' ? currentAnchorDate : '',
                   }
                 })
               }}
@@ -758,6 +768,12 @@ export function RecurringSection({
                   }))
                 }
               />
+            </Field>
+          ) : null}
+
+          {draft.scheduleType === 'one-time' ? (
+            <Field label="Date">
+              <input type="date" value={draft.anchorDate} onChange={(event) => setDraft((current) => ({ ...current, anchorDate: event.target.value }))} />
             </Field>
           ) : null}
 

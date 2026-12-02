@@ -157,6 +157,27 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
   })
 
+  test('a Bill Plan item can change how often it repeats, including every pay period', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+
+    // A monthly bill becomes biweekly.
+    await page.getByText('Phone', { exact: true }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Schedule').selectOption('biweekly')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText(/Every other/).first()).toBeVisible()
+
+    // An every-pay-period item keeps that choice when opened, and can be switched to monthly.
+    await page.getByText('Gas', { exact: true }).first().click()
+    await expect(dialog.getByLabel('Schedule')).toHaveValue('every-pay-period')
+    await dialog.getByLabel('Schedule').selectOption('monthly')
+    await dialog.getByLabel('Due day').fill('15')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('15th of each month').first()).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const today = new Date()

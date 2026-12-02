@@ -286,6 +286,63 @@ test.describe('phone', () => {
     await expect(page.getByText('Streamy renews')).toBeVisible()
   })
 
+  test('a bill whose amount changes uses an estimate and asks for the real amount when paid', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Power')
+    await dialog.getByLabel('Amount', { exact: true }).fill('120')
+    await dialog.getByLabel('Amount changes each time').check()
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    // It lands in this pay period by itself (LFT-058).
+
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    const row = page.getByRole('article').filter({ hasText: 'Power' }).first()
+    await expect(row.getByText('Estimate')).toBeVisible()
+    await row.getByRole('button', { name: 'Mark paid' }).click()
+    const ask = page.getByRole('dialog')
+    await expect(ask.getByText('What was Power?')).toBeVisible()
+    await expectDialogFitsScreen(page)
+    // Cancelling throws away what was typed: reopening starts from the estimate again.
+    await ask.getByLabel('Amount paid').fill('999')
+    await ask.getByRole('button', { name: 'Cancel' }).last().click()
+    await row.getByRole('button', { name: 'Mark paid' }).click()
+    await expect(ask.getByLabel('Amount paid')).toHaveValue('120.00')
+    await ask.getByLabel('Amount paid').fill('131.10')
+    await ask.getByRole('button', { name: 'Mark paid' }).click()
+    await expect(page.getByText('Marked paid: $131.10.')).toBeVisible()
+
+    // The next estimate learned from it.
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Edit Power', exact: true }).click()
+    await expect(page.getByRole('dialog').getByText(/Next estimate: \$131\.10/)).toBeVisible()
+  })
+
+  test('marking an estimated bill paid from its edit form confirms the estimate', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Water')
+    await dialog.getByLabel('Amount', { exact: true }).fill('40')
+    await dialog.getByLabel('Amount changes each time').check()
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    // It lands in this pay period by itself (LFT-058).
+    await page.getByRole('button', { name: /^Edit bill Water/ }).click()
+    await page.getByRole('checkbox', { name: /^Paid/ }).check()
+    await page.getByRole('button', { name: 'Save bill' }).click()
+    await page.getByRole('button', { name: 'Edit Water', exact: true }).click()
+    await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

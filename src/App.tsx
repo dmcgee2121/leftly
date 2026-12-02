@@ -143,6 +143,8 @@ import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength,
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
 import { calculatePayPeriodTotals } from './lib/budgetMath'
+import { learnBillAmount, needsRealAmount } from './lib/variableBills'
+import { RealAmountOverlay } from './components/RealAmountOverlay'
 import { allocateSetAsideCoverage, closeSetAsideReserves, readSetAsideReserves, type SetAsideReserves } from './lib/setAside'
 import { createManualBill, createManualExpense } from './lib/manualEntries'
 import { buildRecentActivity } from './lib/recentActivity'
@@ -704,6 +706,7 @@ function App() {
         : '',
   )
   const [billPlanMessage, setBillPlanMessage] = useState('')
+  const [realAmountBillId, setRealAmountBillId] = useState<string | null>(null)
   const [newCustomCategoryName, setNewCustomCategoryName] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [renamingCategory, setRenamingCategory] = useState<BudgetCategory | null>(null)
@@ -2400,11 +2403,30 @@ function App() {
     // would still be false here and the message would say "Marked unpaid." after marking a bill paid.
     const target = bills.find((bill) => bill.id === id)
     if (!target) return
+    // A bill with an estimated amount asks for the real amount first (LFT-057).
+    if (needsRealAmount(target)) {
+      setRealAmountBillId(id)
+      return
+    }
     const isPaid = !target.isPaid
     // Local calendar day, not UTC, so a bill paid late in the evening keeps today's date.
     const paidDate = isPaid ? formatIsoDate(new Date()) : null
     setBills((current) => current.map((bill) => (bill.id === id ? { ...bill, isPaid, paidDate } : bill)))
     setBillStatus(isPaid ? 'Marked paid.' : 'Marked unpaid.')
+  }
+
+  function confirmRealAmount(amount: number) {
+    const target = bills.find((bill) => bill.id === realAmountBillId)
+    setRealAmountBillId(null)
+    if (!target) return
+    const paidDate = formatIsoDate(new Date())
+    setBills((current) =>
+      current.map((bill) => (bill.id === target.id ? { ...bill, amount, isEstimate: undefined, isPaid: true, paidDate } : bill)),
+    )
+    if (target.templateId) {
+      setRecurringTemplates((current) => current.map((item) => (item.id === target.templateId ? learnBillAmount(item, amount) : item)))
+    }
+    setBillStatus(`Marked paid: ${formatCurrency(amount)}.`)
   }
 
   // Bill Plan items that are added or edited count in the running pay period straight away (LFT-058).
@@ -3070,7 +3092,15 @@ function App() {
   }
 
   function saveEditedBill(updatedBill: Bill) {
-    setBills((current) => current.map((bill) => (bill.id === updatedBill.id ? updatedBill : bill)))
+    const before = bills.find((bill) => bill.id === updatedBill.id)
+    // Typing the real amount into an estimated bill (power, water) settles it and teaches the next estimate.
+    // Marking it paid from the edit form confirms the amount too, even when the estimate was right.
+    const settled = Boolean(before?.isEstimate) && (updatedBill.amount !== before?.amount || (!before?.isPaid && updatedBill.isPaid))
+    const nextBill = settled ? { ...updatedBill, isEstimate: undefined } : updatedBill
+    setBills((current) => current.map((bill) => (bill.id === nextBill.id ? nextBill : bill)))
+    if (settled && nextBill.templateId) {
+      setRecurringTemplates((current) => current.map((item) => (item.id === nextBill.templateId ? learnBillAmount(item, nextBill.amount) : item)))
+    }
   }
 
   function saveEditedExpense(updatedExpense: Expense) {
@@ -3694,6 +3724,7 @@ function App() {
                                   badges={
                                     <>
                                       {bill.carriedOverFromPayPeriodId ? <Badge muted>Carried over</Badge> : null}
+                                      {bill.isEstimate ? <Badge muted>Estimate</Badge> : null}
                                       <DueSoonStatusBadge status={status} tone={statusTone} />
                                     </>
                                   }
@@ -3779,7 +3810,7 @@ function App() {
                                   key={`bill:${bill.id}`}
                                   icon={<CategoryIcon category={bill.category} />}
                                   title={bill.name}
-                                  badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}</>}
+                                  badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}{bill.isEstimate ? <Badge muted>Estimate</Badge> : null}</>}
                                   meta={`Bill · ${bill.category} · due ${formatDateLabel(bill.dueDate)}`}
                                   amount={formatCurrency(bill.amount)}
                                   actions={<><button type="button" onClick={() => toggleBillPaid(bill.id)} className="leftly-overview-inline-button">{bill.isPaid ? 'Mark unpaid' : 'Mark paid'}</button><button type="button" onClick={() => startEditBill(bill)} className="leftly-overview-inline-button">Edit</button></>}
@@ -3966,7 +3997,7 @@ function App() {
                         <ItemRow
                           key={bill.id}
                           title={bill.name}
-                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}`}
+                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}${bill.isEstimate ? ' · Estimate' : ''}`}
                           amount={formatCurrency(bill.amount)}
                           status={bill.isPaid ? (bill.paidDate ? `Paid ${formatCompactDateLabel(bill.paidDate)}` : 'Paid') : 'Unpaid'}
                           statusTone={bill.isPaid ? 'success' : 'warning'}
@@ -4581,7 +4612,7 @@ function App() {
                         <ItemRow
                           key={bill.id}
                           title={bill.name}
-                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}`}
+                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}${bill.isEstimate ? ' · Estimate' : ''}`}
                           amount={formatCurrency(bill.amount)}
                           status={bill.isPaid ? (bill.paidDate ? `Paid ${formatCompactDateLabel(bill.paidDate)}` : 'Paid') : 'Unpaid'}
                           statusTone={bill.isPaid ? 'success' : 'warning'}
@@ -4717,6 +4748,13 @@ function App() {
           />
           </div>
         </section>
+
+        <RealAmountOverlay
+          bill={bills.find((bill) => bill.id === realAmountBillId) ?? null}
+          formatCurrency={formatCurrency}
+          onCancel={() => setRealAmountBillId(null)}
+          onConfirm={confirmRealAmount}
+        />
 
         <UndoSnackbar
           action={undoAction && undoAction.scope === (payPeriod ? `${payPeriod.startDate}|${payPeriod.endDate}` : '') ? undoAction : null}

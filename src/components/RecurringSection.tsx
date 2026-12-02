@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { FALLBACK_CATEGORY } from '../lib/categories'
 import type { BudgetCategory, PayCadence, RecurringFrequency, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
 import { suggestedSetAside } from '../lib/setAside'
+import { estimateBillAmount } from '../lib/variableBills'
 import {
   MAIN_BILL_PLAN,
   alignIsoDateToWeekdayOnOrAfter,
@@ -35,6 +36,8 @@ type RecurringDraft = {
   anchorDate: string
   setAsideEnabled: boolean
   setAsideAmount: string
+  /** Power, water: the amount changes each time (LFT-057). */
+  amountVaries: boolean
 }
 
 type BulkRecurringDraft = {
@@ -99,6 +102,7 @@ export function RecurringSection({
     anchorDate: '',
     setAsideEnabled: false,
     setAsideAmount: '',
+    amountVaries: false,
   })
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -206,6 +210,7 @@ export function RecurringSection({
       anchorDate: '',
       setAsideEnabled: false,
       setAsideAmount: '',
+      amountVaries: false,
     })
     setError('')
   }
@@ -265,6 +270,7 @@ export function RecurringSection({
       anchorDate: template.anchorDate ?? '',
       setAsideEnabled: Boolean(template.setAsideEnabled),
       setAsideAmount: template.setAsideAmount ? String(template.setAsideAmount) : '',
+      amountVaries: Boolean(template.amountVaries),
     })
     setError('')
     setIsFormOpen(true)
@@ -345,6 +351,9 @@ export function RecurringSection({
       setAsideAmount: draft.kind === 'bill' ? setAsideAmount : undefined,
       // Money already saved stays with the bill when it is edited.
       setAsideSaved: draft.kind === 'bill' ? editingTemplate?.setAsideSaved : undefined,
+      amountVaries: draft.kind === 'bill' && draft.amountVaries ? true : undefined,
+      // Real amounts learned so far stay with the bill; they are cleared if it no longer changes.
+      recentAmounts: draft.kind === 'bill' && draft.amountVaries ? editingTemplate?.recentAmounts : undefined,
       isActive: editingTemplateId
         ? templates.find((template) => template.id === editingTemplateId)?.isActive ?? true
         : true,
@@ -650,7 +659,7 @@ export function RecurringSection({
             />
           </Field>
 
-          <Field label="Amount">
+          <Field label={draft.kind === 'bill' && draft.amountVaries ? 'Usual amount' : 'Amount'}>
             <input
               type="number"
               min="0"
@@ -660,6 +669,28 @@ export function RecurringSection({
               placeholder="1200"
             />
           </Field>
+
+          {draft.kind === 'bill' ? (
+            <label className="flex items-start gap-3 text-sm text-slate-200 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={draft.amountVaries}
+                onChange={(event) => setDraft({ ...draft, amountVaries: event.target.checked })}
+                className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+              />
+              <span>
+                <span className="block font-semibold">Amount changes each time</span>
+                <span className="mt-1 block text-sm leading-6 text-slate-400">
+                  For bills like power or water. Leftly adds it with an estimate (the average of your last 3 bills, or the usual amount until then) and asks for the real amount when you mark it paid.
+                </span>
+                {draft.amountVaries && editingTemplate && (editingTemplate.recentAmounts?.length ?? 0) > 0 ? (
+                  <span className="mt-1 block text-sm text-emerald-200">
+                    Next estimate: {formatCurrency(estimateBillAmount({ ...editingTemplate, amountVaries: true }))} (from {editingTemplate.recentAmounts?.length} recent bill{editingTemplate.recentAmounts?.length === 1 ? '' : 's'})
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ) : null}
 
           <Field label="Kind">
             <select
@@ -940,7 +971,7 @@ export function RecurringSection({
                         <ItemRow
                           key={template.id}
                           title={template.name}
-                          subtitle={`${scheduleLabel}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
+                          subtitle={`${scheduleLabel}${template.amountVaries ? ' · Amount changes' : ''}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
                           amount={formatCurrency(template.amount)}
                           status={!template.isActive ? 'Inactive' : template.kind === 'bill' ? undefined : 'Planned'}
                           statusTone={template.isActive ? 'default' : 'muted'}

@@ -6,6 +6,7 @@ import type {
   RecurringItemTemplate,
   RecurringScheduleType,
 } from '../types/budget'
+import { estimateBillAmount } from './variableBills'
 
 export const MAIN_BILL_PLAN = 'Main Bill Plan'
 
@@ -292,7 +293,8 @@ function createBill(template: RecurringItemTemplate, date: string, periodKey: st
   return {
     id: crypto.randomUUID(),
     name: template.name,
-    amount: template.amount,
+    amount: estimateBillAmount(template),
+    ...(template.amountVaries ? { isEstimate: true } : {}),
     dueDate: date,
     isPaid: false,
     paidDate: null,
@@ -346,7 +348,7 @@ export function buildRecurringPreview({ templates, period }: { templates: Recurr
           templateId: template.id,
           kind: template.kind,
           name: template.name,
-          amount: template.amount,
+          amount: template.kind === 'bill' ? estimateBillAmount(template) : template.amount,
           category: template.category,
           dateLabel,
           frequency: template.frequency,

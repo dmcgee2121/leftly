@@ -142,6 +142,7 @@ import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength,
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
 import { calculatePayPeriodTotals } from './lib/budgetMath'
+import { allocateSetAsideCoverage, closeSetAsideReserves, readSetAsideReserves, type SetAsideReserves } from './lib/setAside'
 import { createManualBill, createManualExpense } from './lib/manualEntries'
 import { buildRecentActivity } from './lib/recentActivity'
 import { formatDateLabel, formatDateRangeLabel } from './lib/dateLabels'
@@ -549,7 +550,13 @@ function getUpcomingRecurringBills(templates: RecurringItemTemplate[], bills: Bi
   return templates.filter((template) => template.isActive && template.kind === 'bill' && !presentTemplateIds.has(template.id))
 }
 
-function createPayPeriodSnapshot(period: BudgetPeriod, bills: Bill[], expenses: Expense[], categoryTargets: CategoryTargets): PayPeriodSnapshot {
+function createPayPeriodSnapshot(
+  period: BudgetPeriod,
+  bills: Bill[],
+  expenses: Expense[],
+  categoryTargets: CategoryTargets,
+  reserves: SetAsideReserves = {},
+): PayPeriodSnapshot {
   const archivedAt = new Date().toISOString()
 
   return {
@@ -565,7 +572,7 @@ function createPayPeriodSnapshot(period: BudgetPeriod, bills: Bill[], expenses: 
     bills: bills.map((bill) => ({ ...bill })),
     expenses: expenses.map((expense) => ({ ...expense })),
     categoryTargets: { ...categoryTargets },
-    totals: calculatePayPeriodTotals(period, bills, expenses),
+    totals: calculatePayPeriodTotals(period, bills, expenses, reserves),
     createdAt: archivedAt,
     archivedAt,
   }
@@ -1058,7 +1065,7 @@ function App() {
 
   const totals = useMemo(() => {
     const income = payPeriod?.income ?? 0
-    const result = calculatePayPeriodTotals({ income }, bills, expenses)
+    const result = calculatePayPeriodTotals({ income }, bills, expenses, readSetAsideReserves(recurringTemplates))
 
     return {
       income,
@@ -1067,10 +1074,11 @@ function App() {
       unpaidBills: result.unpaidBills,
       totalExpenses: result.totalExpenses,
       totalSetAside: result.totalSetAsides,
+      coveredBySetAside: result.coveredBySetAside ?? 0,
       leftover: result.leftover,
       safeToSpend: result.safeToSpend,
     }
-  }, [bills, expenses, payPeriod])
+  }, [bills, expenses, payPeriod, recurringTemplates])
 
   const categorySummaries = useMemo<CategorySummary[]>(() => {
     const itemsByCategory = new Map<BudgetCategory, BudgetItem[]>()
@@ -1186,14 +1194,20 @@ function App() {
     [recurringTemplates],
   )
   const planningPlanNames = useMemo(() => getPlanningPlanNames(recurringTemplates), [recurringTemplates])
+  // Set-aside money each Bill Plan item will have saved once this pay period's set-asides and bills are counted.
+  const closingReserves = useMemo(
+    () => readSetAsideReserves(closeSetAsideReserves(recurringTemplates, bills, expenses)),
+    [bills, expenses, recurringTemplates],
+  )
   const planningHorizon = useMemo(
     () => buildPlanningHorizon({
       activePayPeriod: payPeriod,
       templates: recurringTemplates,
       horizonLength: planningHorizonLength,
       planFilter: planningPlanFilter,
+      startingReserves: closingReserves,
     }),
-    [payPeriod, planningHorizonLength, planningPlanFilter, recurringTemplates],
+    [closingReserves, payPeriod, planningHorizonLength, planningPlanFilter, recurringTemplates],
   )
 
   const recentActivity = useMemo(() => buildRecentActivity(bills, expenses), [bills, expenses])
@@ -1356,6 +1370,7 @@ function App() {
       totalExpenses: totals.totalExpenses,
       totalSetAsides: totals.totalSetAside,
       leftover: totals.leftover,
+      setAsideCoverage: Object.fromEntries(allocateSetAsideCoverage(bills, expenses, readSetAsideReserves(recurringTemplates))),
       topCategory: topCategory
         ? {
             category: topCategory[0],
@@ -1363,7 +1378,7 @@ function App() {
           }
         : null,
     }
-  }, [bills, expenses, payPeriod, totals])
+  }, [bills, expenses, payPeriod, recurringTemplates, totals])
 
   const selectedHistorySnapshot = useMemo(
     () => payPeriodHistory.find((snapshot) => snapshot.id === selectedHistoryId) ?? null,
@@ -1381,8 +1396,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: payPeriod?.income,
       includeCarryover: includeForecastCarryover,
+      startingReserves: closingReserves,
     }),
-    [bills, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   const defaultForecastIncome = payPeriod?.income ?? 0
@@ -1473,8 +1489,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: forecastScenarioIncome,
       includeCarryover: includeForecastCarryover,
+      startingReserves: closingReserves,
     }),
-    [bills, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, closingReserves, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   useEffect(() => {
@@ -2411,7 +2428,7 @@ function App() {
       return false
     }
 
-    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets)
+    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets, readSetAsideReserves(recurringTemplates))
     if (!addPayPeriodSnapshot(snapshot)) {
       setPayPeriodError('Leftly could not save the current pay period to History. Your active pay period was not changed.')
       setIncomeSuccess('')
@@ -2441,11 +2458,13 @@ function App() {
     const manualBills = bills.filter((bill) => bill.source !== 'recurring')
     const nextExpenses: Expense[] = []
     const carriedBills = options.carryoverBills.map((bill) => cloneBillForCarryover(bill, sourcePeriodKey))
+    // Set-aside money left after this pay period's bills moves on with each Bill Plan item.
+    const closedTemplates = closeSetAsideReserves(recurringTemplates, bills, expenses, new Set(options.carryoverBills.map((bill) => bill.id)))
     let mergedBills: Bill[]
 
     if (options.generateRecurring) {
       const generated = generateRecurringItems({
-        templates: recurringTemplates,
+        templates: closedTemplates,
         period,
         existingBills: manualBills.filter((bill) => bill.source !== 'recurring' || bill.generatedForPeriodId !== periodKey),
         existingExpenses: nextExpenses,
@@ -2462,6 +2481,7 @@ function App() {
       setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(nextExpenses)
+      setRecurringTemplates(closedTemplates)
     }
 
     const carriedOverCount = mergedBills.filter((bill) => bill.carriedOverFromPayPeriodId === sourcePeriodKey).length
@@ -2496,6 +2516,8 @@ function App() {
     if (!skipArchive && !archiveActivePayPeriod(() => handleStartFromHistory(result, true))) {
       return false
     }
+
+    setRecurringTemplates(closeSetAsideReserves(recurringTemplates, bills, expenses))
 
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
@@ -4535,6 +4557,7 @@ function App() {
               <RecurringSection
                 categories={allCategories}
                 templates={recurringTemplates}
+                payCadence={payPeriod?.cadence ?? null}
                 onAddTemplate={addRecurringTemplate}
                 onUpdateTemplate={updateRecurringTemplate}
                 onDeleteTemplate={deleteRecurringTemplate}

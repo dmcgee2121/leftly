@@ -178,6 +178,19 @@ test.describe('phone', () => {
     await expect(page.getByText('15th of each month').first()).toBeVisible()
   })
 
+  test('rent paid from set-aside money is not counted twice, and the Bill Plan form suggests an amount', async ({ page }) => {
+    await loadDemo(page)
+    // The demo sets aside $600 for a $1,200 rent that is due this pay period.
+    await expect(page.getByText(/of bills is paid from money you set aside/)).toBeVisible()
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByText('Rent', { exact: true }).last().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Save up for this bill each paycheck')).toBeChecked()
+    await expect(dialog.getByRole('button', { name: '$553.85' })).toBeVisible()
+    await expectDialogFitsScreen(page)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const today = new Date()

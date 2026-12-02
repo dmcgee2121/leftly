@@ -711,6 +711,7 @@ export function loadRecurringTemplates(): RecurringItemTemplate[] {
       anchorDate: typeof item.anchorDate === 'string' ? item.anchorDate : undefined,
       setAsideEnabled: typeof item.setAsideEnabled === 'boolean' ? item.setAsideEnabled : undefined,
       setAsideAmount: typeof item.setAsideAmount === 'number' && Number.isFinite(item.setAsideAmount) ? item.setAsideAmount : undefined,
+      setAsideSaved: typeof item.setAsideSaved === 'number' && Number.isFinite(item.setAsideSaved) && item.setAsideSaved > 0 ? item.setAsideSaved : undefined,
       isActive: typeof item.isActive === 'boolean' ? item.isActive : true,
       createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
     }

@@ -45,6 +45,8 @@ export type PayPeriodTotals = {
   unpaidBills: number
   totalExpenses: number
   totalSetAsides: number
+  /** Part of the bills paid from money set aside (in this or earlier pay periods). Missing on older History. */
+  coveredBySetAside?: number
   safeToSpend: number
   leftover: number
 }
@@ -114,6 +116,8 @@ export type RecurringItemTemplate = {
   anchorDate?: string
   setAsideEnabled?: boolean
   setAsideAmount?: number
+  /** Set-aside money saved in pay periods that have ended and not yet used for this bill. */
+  setAsideSaved?: number
   isActive: boolean
   createdAt: string
 }

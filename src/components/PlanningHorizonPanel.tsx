@@ -49,7 +49,11 @@ export function PlanningHorizonSummary({
           <SummaryStat label="Projected bills" value={formatCurrency(horizon.billsTotal)} />
           <SummaryStat label="Planned expenses" value={formatCurrency(horizon.plannedExpensesTotal)} />
           <SummaryStat label="Set-asides" value={formatCurrency(horizon.setAsidesTotal)} />
-          <SummaryStat label="Projected occurrences" value={String(horizon.occurrenceCount)} />
+          {horizon.coveredBySetAsideTotal > 0 ? (
+            <SummaryStat label="Bills paid from set-asides" value={`− ${formatCurrency(horizon.coveredBySetAsideTotal)}`} />
+          ) : (
+            <SummaryStat label="Projected occurrences" value={String(horizon.occurrenceCount)} />
+          )}
         </div>
       )}
     </section>
@@ -106,6 +110,9 @@ export function PlanningHorizonDetail({
             <SummaryStat label="Bills total" value={formatCurrency(horizon.billsTotal)} />
             <SummaryStat label="Planned expenses total" value={formatCurrency(horizon.plannedExpensesTotal)} />
             <SummaryStat label="Set-asides total" value={formatCurrency(horizon.setAsidesTotal)} />
+            {horizon.coveredBySetAsideTotal > 0 ? (
+              <SummaryStat label="Bills paid from set-asides" value={`− ${formatCurrency(horizon.coveredBySetAsideTotal)}`} />
+            ) : null}
             <SummaryStat label="Projected occurrences" value={String(horizon.occurrenceCount)} />
           </div>
 
@@ -140,7 +147,11 @@ export function PlanningHorizonDetail({
                   <PeriodStat label="Bills" value={formatCurrency(period.billsTotal)} />
                   <PeriodStat label="Planned expenses" value={formatCurrency(period.plannedExpensesTotal)} />
                   <PeriodStat label="Set-asides" value={formatCurrency(period.setAsidesTotal)} />
-                  <PeriodStat label="Occurrences" value={String(period.occurrenceCount)} />
+                  {period.coveredBySetAsideTotal > 0 ? (
+                    <PeriodStat label="Paid from set-asides" value={`− ${formatCurrency(period.coveredBySetAsideTotal)}`} />
+                  ) : (
+                    <PeriodStat label="Occurrences" value={String(period.occurrenceCount)} />
+                  )}
                 </div>
                 {period.occurrences.length > 0 ? (
                   <div className="grid gap-2" aria-label={`Projected occurrences for ${formatRange(period.startDate, period.endDate)}`}>

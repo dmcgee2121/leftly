@@ -43,6 +43,8 @@ type CurrentPayPeriodReview = {
   totalExpenses: number
   totalSetAsides: number
   leftover: number
+  /** Part of each bill (by id) paid from set-aside money; that part was not charged to this pay period. */
+  setAsideCoverage?: Record<string, number>
   topCategory: { category: string; total: number } | null
 }
 
@@ -154,10 +156,14 @@ export function StartNewPayPeriodPanel({
     }
 
     const previewKeys = new Set(preview.bills.map((item) => getBillDedupKey(item)))
-    return selectedCarryoverBills
-      .filter((bill) => !previewKeys.has(getBillDedupKey(bill)))
-      .reduce((sum, bill) => sum + bill.amount, 0)
-  }, [preview.bills, selectedCarryoverBills])
+    // Only the part this pay period was charged for: a part paid from set-aside money never left the leftover.
+    const coverage = currentReview?.setAsideCoverage ?? {}
+    return roundCurrencyAmount(
+      selectedCarryoverBills
+        .filter((bill) => !previewKeys.has(getBillDedupKey(bill)))
+        .reduce((sum, bill) => sum + Math.max(0, bill.amount - (coverage[bill.id] ?? 0)), 0),
+    )
+  }, [currentReview, preview.bills, selectedCarryoverBills])
 
   // "Final Leftly" already has every unpaid bill taken out. A bill that is carried over is counted again in the
   // next pay period, so its amount is added back here; otherwise the same bill would be subtracted twice.

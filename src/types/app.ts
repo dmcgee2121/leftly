@@ -66,6 +66,8 @@ export type OverviewTotals = {
   unpaidBills: number
   totalExpenses: number
   totalSetAside: number
+  /** Part of the bills paid from money set aside, in this or earlier pay periods. */
+  coveredBySetAside: number
   leftover: number
   safeToSpend: number
 }

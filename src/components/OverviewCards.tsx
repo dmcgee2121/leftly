@@ -26,7 +26,8 @@ export function FinancialPulseHero({
         ? 'Fully allocated'
         : 'Available after bills and spending'
   const rangeLabel = payPeriod ? formatDateRangeLabel(payPeriod.startDate, payPeriod.endDate) : 'No active pay period'
-  const committed = totals.totalPlannedBills + totals.totalExpenses
+  // A bill paid from money set aside is not charged again: the set-aside lines already counted it.
+  const committed = totals.totalPlannedBills + totals.totalExpenses - totals.coveredBySetAside
 
   return (
     <section className="leftly-hero" aria-labelledby="financial-pulse-title">
@@ -47,6 +48,11 @@ export function FinancialPulseHero({
           <dd className="font-semibold text-white">&minus; {formatCurrency(committed)}</dd>
         </div>
       </dl>
+      {totals.coveredBySetAside > 0 ? (
+        <p className="relative z-10 mt-2 text-xs text-cyan-100/80">
+          {formatCurrency(totals.coveredBySetAside)} of bills is paid from money you set aside, so it is not counted twice.
+        </p>
+      ) : null}
       {totals.leftover !== totals.safeToSpend || (payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0) ? (
         <p className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-cyan-100/80">
           {totals.leftover !== totals.safeToSpend ? (
@@ -166,6 +172,12 @@ export function ForecastDetail({
 
       <div className="grid gap-2 text-sm leading-6 text-slate-400">
         <p><strong className="text-slate-200">Formula:</strong> {formatCurrency(forecast.expectedIncome)} − {formatCurrency(forecast.scheduledBillTotal)}{includeCarryover ? ` − ${formatCurrency(forecast.potentialCarryoverTotal)}` : ''} = {formatCurrency(forecast.projectedLeft)}.</p>
+        {forecast.setAsidesTotal > 0 || forecast.coveredBySetAside > 0 ? (
+          <p>
+            Bills include {formatCurrency(forecast.setAsidesTotal)} set aside from that paycheck
+            {forecast.coveredBySetAside > 0 ? ` and leave out ${formatCurrency(forecast.coveredBySetAside)} paid from money already set aside` : ''}.
+          </p>
+        ) : null}
         <p><strong className="text-slate-200">Assumptions:</strong> current-period income, the current period&apos;s inclusive date length, enabled Bill Plan bills in this range, and potential unpaid carryover only when enabled.</p>
         <p><strong className="text-slate-200">Not included:</strong> unplanned spending, new bills, unentered income changes, bank balances, pending transactions, or a guaranteed future result.</p>
       </div>
@@ -181,15 +193,17 @@ export function PaycheckAllocation({
   formatCurrency: (value: number) => string
 }) {
   const otherExpenses = Math.max(0, totals.totalExpenses - totals.totalSetAside)
+  // Bills paid from money set aside are already in the Set-asides slice.
+  const billsFromThisPaycheck = Math.max(0, totals.totalPlannedBills - totals.coveredBySetAside)
   const remaining = Math.max(0, totals.leftover)
   const overBudget = Math.max(0, -totals.leftover)
   const buckets = [
-    { key: 'bills', label: 'Planned bills', amount: totals.totalPlannedBills, className: 'leftly-allocation-bills' },
+    { key: 'bills', label: 'Planned bills', amount: billsFromThisPaycheck, className: 'leftly-allocation-bills' },
     { key: 'set-asides', label: 'Set-asides', amount: totals.totalSetAside, className: 'leftly-allocation-setaside' },
     { key: 'expenses', label: 'Other expenses', amount: otherExpenses, className: 'leftly-allocation-expenses' },
     { key: 'remaining', label: 'Remaining', amount: remaining, className: 'leftly-allocation-remaining' },
   ].filter((bucket) => bucket.amount > 0)
-  const allocated = totals.totalPlannedBills + totals.totalSetAside + otherExpenses
+  const allocated = billsFromThisPaycheck + totals.totalSetAside + otherExpenses
   const visualTotal = Math.max(totals.income, allocated + remaining)
   const canShowBar = totals.income > 0 && visualTotal > 0
 

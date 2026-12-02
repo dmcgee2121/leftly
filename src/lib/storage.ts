@@ -306,6 +306,7 @@ function normalizeBill(bill: Bill | Record<string, unknown>): Bill {
     generatedForPeriodId: typeof bill.generatedForPeriodId === 'string' ? bill.generatedForPeriodId : undefined,
     carriedOverFromPayPeriodId: typeof bill.carriedOverFromPayPeriodId === 'string' ? bill.carriedOverFromPayPeriodId : undefined,
     notes: typeof bill.notes === 'string' ? bill.notes : undefined,
+    isEstimate: bill.isEstimate === true ? true : undefined,
     accountId: typeof bill.accountId === 'string' && bill.accountId ? bill.accountId : undefined,
     createdAt: typeof bill.createdAt === 'string' ? bill.createdAt : undefined,
   }
@@ -711,6 +712,10 @@ export function loadRecurringTemplates(): RecurringItemTemplate[] {
       anchorDate: typeof item.anchorDate === 'string' ? item.anchorDate : undefined,
       setAsideEnabled: typeof item.setAsideEnabled === 'boolean' ? item.setAsideEnabled : undefined,
       setAsideAmount: typeof item.setAsideAmount === 'number' && Number.isFinite(item.setAsideAmount) ? item.setAsideAmount : undefined,
+      amountVaries: item.amountVaries === true ? true : undefined,
+      recentAmounts: Array.isArray(item.recentAmounts)
+        ? item.recentAmounts.filter((value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0).slice(-3)
+        : undefined,
       setAsideSaved: typeof item.setAsideSaved === 'number' && Number.isFinite(item.setAsideSaved) && item.setAsideSaved > 0 ? item.setAsideSaved : undefined,
       isActive: typeof item.isActive === 'boolean' ? item.isActive : true,
       createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),

@@ -72,6 +72,7 @@ import {
   generateRecurringItems,
   getRecurringPeriodKey,
   normalizeRecurringPlanName,
+  syncTemplateIntoPeriod,
 } from './lib/recurring'
 import { createAllHistoryCsv, createCurrentPeriodCsv, createHistorySnapshotCsv, downloadCsv } from './lib/export'
 import { downloadTextFile, isNativePlatform } from './lib/native'
@@ -127,7 +128,7 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
-import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
+import { UpcomingList, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
 import { CashFlowSection } from './components/CashFlowSection'
 import { buildCashFlow, estimateDailySpending, spendableBalance, spendableBalanceAge } from './lib/cashflow'
@@ -142,6 +143,8 @@ import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength,
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
 import { calculatePayPeriodTotals } from './lib/budgetMath'
+import { learnBillAmount, needsRealAmount } from './lib/variableBills'
+import { RealAmountOverlay } from './components/RealAmountOverlay'
 import { allocateSetAsideCoverage, closeSetAsideReserves, readSetAsideReserves, type SetAsideReserves } from './lib/setAside'
 import { createManualBill, createManualExpense } from './lib/manualEntries'
 import { buildRecentActivity } from './lib/recentActivity'
@@ -703,6 +706,7 @@ function App() {
         : '',
   )
   const [billPlanMessage, setBillPlanMessage] = useState('')
+  const [realAmountBillId, setRealAmountBillId] = useState<string | null>(null)
   const [newCustomCategoryName, setNewCustomCategoryName] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [renamingCategory, setRenamingCategory] = useState<BudgetCategory | null>(null)
@@ -1409,6 +1413,16 @@ function App() {
     [bills, carryoverClosingReserves, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
+  // Overview "Coming up": besides this pay period's bills (listed with Mark paid), the payday, renewals,
+  // goal dates, and Bill Plan bills for the next paycheck that fall in the next 7 days.
+  const overviewUpcomingExtras = useMemo(
+    () =>
+      buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS, nextPaycheckBills: forecast.projectedBills }).filter(
+        (item) => item.kind !== 'bill',
+      ),
+    [bills, forecast.projectedBills, goals, payPeriod, subscriptions],
+  )
+
   const defaultForecastIncome = payPeriod?.income ?? 0
 
   const smartInsights = buildSmartInsights({
@@ -1639,7 +1653,11 @@ function App() {
     await downloadCsv(`leftly-history-${getCsvDateSuffix()}.csv`, csv)
   }
 
-  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[] }) {
+  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[]; subscriptions?: Subscription[] }) {
+    if (result.subscriptions && result.subscriptions.length > 0) {
+      const added = result.subscriptions
+      setSubscriptions((current) => [...current, ...added])
+    }
     const setupTemplates = result.recurringTemplates ?? []
     const templatesToGenerate = setupTemplates.length > 0 ? [...setupTemplates, ...recurringTemplates] : recurringTemplates
     const generated = generateRecurringItems({
@@ -2385,6 +2403,11 @@ function App() {
     // would still be false here and the message would say "Marked unpaid." after marking a bill paid.
     const target = bills.find((bill) => bill.id === id)
     if (!target) return
+    // A bill with an estimated amount asks for the real amount first (LFT-057).
+    if (needsRealAmount(target)) {
+      setRealAmountBillId(id)
+      return
+    }
     const isPaid = !target.isPaid
     // Local calendar day, not UTC, so a bill paid late in the evening keeps today's date.
     const paidDate = isPaid ? formatIsoDate(new Date()) : null
@@ -2392,12 +2415,66 @@ function App() {
     setBillStatus(isPaid ? 'Marked paid.' : 'Marked unpaid.')
   }
 
+  function confirmRealAmount(amount: number) {
+    const target = bills.find((bill) => bill.id === realAmountBillId)
+    setRealAmountBillId(null)
+    if (!target) return
+    const paidDate = formatIsoDate(new Date())
+    setBills((current) =>
+      current.map((bill) => (bill.id === target.id ? { ...bill, amount, isEstimate: undefined, isPaid: true, paidDate } : bill)),
+    )
+    if (target.templateId) {
+      setRecurringTemplates((current) => current.map((item) => (item.id === target.templateId ? learnBillAmount(item, amount) : item)))
+    }
+    setBillStatus(`Marked paid: ${formatCurrency(amount)}.`)
+  }
+
+  // Bill Plan items that are added or edited count in the running pay period straight away (LFT-058).
+  // Before, they only reached this pay period after "Apply Bill Plan", so a bill due this period was missing.
+  function syncTemplatesIntoCurrentPeriod(templates: RecurringItemTemplate[], replaceUnpaid: boolean) {
+    if (!payPeriod) return templates
+    let nextBills = bills
+    let nextExpenses = expenses
+    const saved: RecurringItemTemplate[] = []
+    const added: Array<{ name: string; dueDate: string }> = []
+    for (const template of templates) {
+      const synced = syncTemplateIntoPeriod({ template, period: payPeriod, bills: nextBills, expenses: nextExpenses, replaceUnpaid })
+      nextBills = synced.bills
+      nextExpenses = synced.expenses
+      saved.push(synced.template)
+      if (synced.addedBills[0]) added.push({ name: template.name, dueDate: synced.addedBills[0].dueDate })
+    }
+    if (nextBills !== bills || nextExpenses !== expenses) {
+      // The item lists are rebuilt; an Undo from before (say, a deleted bill) must not bring back a second copy.
+      setUndoAction(null)
+      setBills(nextBills)
+      setExpenses(nextExpenses)
+    }
+
+    if (replaceUnpaid) {
+      if (added.length > 0) setBillPlanMessage(`Updated “${added[0].name}” in this pay period.`)
+    } else if (added.length === 1) {
+      setBillPlanMessage(`Added “${added[0].name}” to this pay period, due ${formatDateLabel(added[0].dueDate)}.`)
+    } else if (added.length > 1) {
+      setBillPlanMessage(`Added ${added.length} bills to this pay period.`)
+    } else if (templates.length === 1) {
+      setBillPlanMessage(`Saved “${templates[0].name}”. It is not due this pay period, so it will be added when it is.`)
+    }
+    return saved
+  }
+
+  function addRecurringTemplates(templates: RecurringItemTemplate[]) {
+    const saved = syncTemplatesIntoCurrentPeriod(templates, false)
+    setRecurringTemplates((current) => [...saved, ...current])
+  }
+
   function addRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => [template, ...current])
+    addRecurringTemplates([template])
   }
 
   function updateRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? template : item)))
+    const [saved] = syncTemplatesIntoCurrentPeriod([template], true)
+    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? saved : item)))
   }
 
   function offerUndo(message: string, undo: () => void) {
@@ -3019,7 +3096,15 @@ function App() {
   }
 
   function saveEditedBill(updatedBill: Bill) {
-    setBills((current) => current.map((bill) => (bill.id === updatedBill.id ? updatedBill : bill)))
+    const before = bills.find((bill) => bill.id === updatedBill.id)
+    // Typing the real amount into an estimated bill (power, water) settles it and teaches the next estimate.
+    // Marking it paid from the edit form confirms the amount too, even when the estimate was right.
+    const settled = Boolean(before?.isEstimate) && (updatedBill.amount !== before?.amount || (!before?.isPaid && updatedBill.isPaid))
+    const nextBill = settled ? { ...updatedBill, isEstimate: undefined } : updatedBill
+    setBills((current) => current.map((bill) => (bill.id === nextBill.id ? nextBill : bill)))
+    if (settled && nextBill.templateId) {
+      setRecurringTemplates((current) => current.map((item) => (item.id === nextBill.templateId ? learnBillAmount(item, nextBill.amount) : item)))
+    }
   }
 
   function saveEditedExpense(updatedExpense: Expense) {
@@ -3578,18 +3663,6 @@ function App() {
                       formatCurrency={formatCurrency}
                     />
                   </div>
-                  {(() => {
-                    const upcomingItems = buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS }).filter((item) => item.kind !== 'bill')
-                    return upcomingItems.length > 0 ? (
-                      <div className="lg:col-span-2">
-                        <UpcomingCard
-                          items={upcomingItems}
-                          formatCurrency={formatCurrency}
-                          onSeeAll={() => setActiveTab('upcoming')}
-                        />
-                      </div>
-                    ) : null
-                  })()}
 
                   <div className="lg:col-span-2">
                     {billStatus ? <div className="mb-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}
@@ -3628,16 +3701,16 @@ function App() {
                   <div className="lg:col-span-2">
                     <div className="leftly-overview-section">
                       <OverviewSectionHeader
-                        title="Due soon"
+                        title="Coming up"
                         description={
                           payPeriod && dueSoonBills.length > 0
-                            ? `${dueSoonBills.length} upcoming ${dueSoonBills.length === 1 ? 'bill' : 'bills'} · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))}`
-                            : 'Needs attention now.'
+                            ? `${dueSoonBills.length} ${dueSoonBills.length === 1 ? 'bill' : 'bills'} due · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))} · next 7 days`
+                            : 'The next 7 days'
                         }
                         aside={
-                          payPeriod && dueSoonBills.length > 0 ? (
-                            <button type="button" onClick={() => setActiveTab('bill')} className="text-sm font-semibold text-cyan-300" aria-label="View all bills">
-                              View all ›
+                          payPeriod ? (
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
+                              See all ›
                             </button>
                           ) : undefined
                         }
@@ -3655,6 +3728,7 @@ function App() {
                                   badges={
                                     <>
                                       {bill.carriedOverFromPayPeriodId ? <Badge muted>Carried over</Badge> : null}
+                                      {bill.isEstimate ? <Badge muted>Estimate</Badge> : null}
                                       <DueSoonStatusBadge status={status} tone={statusTone} />
                                     </>
                                   }
@@ -3687,12 +3761,18 @@ function App() {
                             </div>
 
                           </>
-                        ) : (
-                          <p className="mt-3 text-sm text-emerald-100">Nothing urgent in the next 7 days.</p>
-                        )
+                        ) : overviewUpcomingExtras.length === 0 ? (
+                          <p className="mt-3 text-sm text-emerald-100">Nothing due in the next 7 days.</p>
+                        ) : null
                       ) : (
                         <EmptyState title="No active pay period" text="Start a pay period to see what bills are coming up next." compact />
                       )}
+                      {/* Renewals and goal dates do not need a pay period, so they show either way. */}
+                      {overviewUpcomingExtras.length > 0 ? (
+                        <div className="mt-3">
+                          <UpcomingList items={overviewUpcomingExtras.slice(0, 4)} formatCurrency={formatCurrency} />
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
@@ -3734,7 +3814,7 @@ function App() {
                                   key={`bill:${bill.id}`}
                                   icon={<CategoryIcon category={bill.category} />}
                                   title={bill.name}
-                                  badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}</>}
+                                  badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}{bill.isEstimate ? <Badge muted>Estimate</Badge> : null}</>}
                                   meta={`Bill · ${bill.category} · due ${formatDateLabel(bill.dueDate)}`}
                                   amount={formatCurrency(bill.amount)}
                                   actions={<><button type="button" onClick={() => toggleBillPaid(bill.id)} className="leftly-overview-inline-button">{bill.isPaid ? 'Mark unpaid' : 'Mark paid'}</button><button type="button" onClick={() => startEditBill(bill)} className="leftly-overview-inline-button">Edit</button></>}
@@ -3921,7 +4001,7 @@ function App() {
                         <ItemRow
                           key={bill.id}
                           title={bill.name}
-                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}`}
+                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}${bill.isEstimate ? ' · Estimate' : ''}`}
                           amount={formatCurrency(bill.amount)}
                           status={bill.isPaid ? (bill.paidDate ? `Paid ${formatCompactDateLabel(bill.paidDate)}` : 'Paid') : 'Unpaid'}
                           statusTone={bill.isPaid ? 'success' : 'warning'}
@@ -4006,7 +4086,7 @@ function App() {
             <SectionShell title="Upcoming" description="What is coming up in the next 30 days.">
               <MoreBackBar onBack={openMoreMenu} />
               <UpcomingSection
-                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS })}
+                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS, nextPaycheckBills: forecast.projectedBills })}
                 formatCurrency={formatCurrency}
               />
             </SectionShell>
@@ -4536,7 +4616,7 @@ function App() {
                         <ItemRow
                           key={bill.id}
                           title={bill.name}
-                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}`}
+                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}${bill.isEstimate ? ' · Estimate' : ''}`}
                           amount={formatCurrency(bill.amount)}
                           status={bill.isPaid ? (bill.paidDate ? `Paid ${formatCompactDateLabel(bill.paidDate)}` : 'Paid') : 'Unpaid'}
                           statusTone={bill.isPaid ? 'success' : 'warning'}
@@ -4567,6 +4647,7 @@ function App() {
                 templates={recurringTemplates}
                 payCadence={payPeriod?.cadence ?? null}
                 onAddTemplate={addRecurringTemplate}
+                onAddTemplates={addRecurringTemplates}
                 onUpdateTemplate={updateRecurringTemplate}
                 onDeleteTemplate={deleteRecurringTemplate}
               />
@@ -4671,6 +4752,13 @@ function App() {
           />
           </div>
         </section>
+
+        <RealAmountOverlay
+          bill={bills.find((bill) => bill.id === realAmountBillId) ?? null}
+          formatCurrency={formatCurrency}
+          onCancel={() => setRealAmountBillId(null)}
+          onConfirm={confirmRealAmount}
+        />
 
         <UndoSnackbar
           action={undoAction && undoAction.scope === (payPeriod ? `${payPeriod.startDate}|${payPeriod.endDate}` : '') ? undoAction : null}

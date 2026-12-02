@@ -6,6 +6,7 @@ import type {
   RecurringItemTemplate,
   RecurringScheduleType,
 } from '../types/budget'
+import { estimateBillAmount } from './variableBills'
 
 export const MAIN_BILL_PLAN = 'Main Bill Plan'
 
@@ -292,7 +293,8 @@ function createBill(template: RecurringItemTemplate, date: string, periodKey: st
   return {
     id: crypto.randomUUID(),
     name: template.name,
-    amount: template.amount,
+    amount: estimateBillAmount(template),
+    ...(template.amountVaries ? { isEstimate: true } : {}),
     dueDate: date,
     isPaid: false,
     paidDate: null,
@@ -346,7 +348,7 @@ export function buildRecurringPreview({ templates, period }: { templates: Recurr
           templateId: template.id,
           kind: template.kind,
           name: template.name,
-          amount: template.amount,
+          amount: template.kind === 'bill' ? estimateBillAmount(template) : template.amount,
           category: template.category,
           dateLabel,
           frequency: template.frequency,
@@ -477,4 +479,78 @@ export function generateRecurringItems({
 
 export function getRecurringPeriodKey(period: BudgetPeriod) {
   return getPeriodKey(period)
+}
+
+/**
+ * Brings one Bill Plan item into the pay period that is already running, so adding or editing an item
+ * counts right away instead of waiting for "Apply Bill Plan" or the next pay period (LFT-058).
+ *
+ * With `replaceUnpaid`, what this item already put in the period and that is not paid yet (its unpaid bills,
+ * planned expenses and set-aside line) is replaced by the item as it is now. Paid bills stay as they are.
+ */
+export function syncTemplateIntoPeriod(params: {
+  template: RecurringItemTemplate
+  period: BudgetPeriod
+  bills: Bill[]
+  expenses: Expense[]
+  replaceUnpaid?: boolean
+}) {
+  const periodKey = getPeriodKey(params.period)
+  const templateId = params.template.id
+  const fromThisItem = (item: { source?: string; generatedForPeriodId?: string }) =>
+    item.source === 'recurring' && item.generatedForPeriodId === periodKey
+
+  const keptBills = params.replaceUnpaid
+    ? params.bills.filter((bill) => !(fromThisItem(bill) && bill.templateId === templateId && !bill.isPaid))
+    : params.bills
+  const keptExpenses = params.replaceUnpaid
+    ? params.expenses.filter(
+        (expense) => !(fromThisItem(expense) && (expense.templateId === templateId || expense.setAsideForTemplateId === templateId)),
+      )
+    : params.expenses
+
+  // A one-time item is switched off once it lands in a pay period. When it is edited, its bill here must be
+  // rebuilt, so it is switched back on just for that (generation switches it off again).
+  const hadOccurrenceHere =
+    params.bills.some((bill) => fromThisItem(bill) && bill.templateId === templateId) ||
+    params.expenses.some((expense) => fromThisItem(expense) && expense.templateId === templateId)
+  const template =
+    params.replaceUnpaid && params.template.frequency === 'one-time' && !params.template.isActive && hadOccurrenceHere
+      ? { ...params.template, isActive: true }
+      : params.template
+
+  const generated = generateRecurringItems({
+    templates: [template],
+    period: params.period,
+    existingBills: keptBills,
+    existingExpenses: keptExpenses,
+  })
+
+  const before = new Set([...params.bills.map((bill) => bill.id), ...params.expenses.map((expense) => expense.id)])
+  let bills = generated.bills
+  if (params.replaceUnpaid) {
+    // A bill already paid this pay period settles one occurrence. Moving the due day (Dec 12 to Dec 14) must not
+    // add the same bill again, so each paid one stands in for one rebuilt occurrence.
+    // A paid bill on a date the item still falls on already blocks that date; only the others stand in.
+    const occurrenceDates = new Set(getOccurrences(template, params.period))
+    const paidHere = keptBills.filter(
+      (bill) => fromThisItem(bill) && bill.templateId === templateId && bill.isPaid && !occurrenceDates.has(bill.dueDate),
+    ).length
+    const rebuilt = bills
+      .filter((bill) => !before.has(bill.id) && bill.templateId === templateId)
+      .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
+    const settled = new Set(rebuilt.slice(0, paidHere).map((bill) => bill.id))
+    bills = bills.filter((bill) => !settled.has(bill.id))
+  }
+  const addedBills = bills.filter((bill) => !before.has(bill.id))
+  // A one-time item that already landed here stays used up after the edit, even when its occurrence was
+  // already paid (generation then skips it before switching the item off).
+  const savedTemplate = template !== params.template ? { ...generated.templates[0], isActive: false } : generated.templates[0]
+  return {
+    bills,
+    expenses: generated.expenses,
+    template: savedTemplate,
+    addedBills,
+    changed: bills.length !== params.bills.length || generated.expenses.length !== params.expenses.length || addedBills.length > 0,
+  }
 }

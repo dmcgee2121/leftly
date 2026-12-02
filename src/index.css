@@ -258,6 +258,15 @@
     @apply sticky bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-10 -mx-4 mb-[calc(env(safe-area-inset-bottom)+5rem)] mt-2 border-t border-slate-800/80 bg-[linear-gradient(180deg,rgba(16,38,46,0.7),rgba(6,18,23,0.97))] px-4 pb-[calc(env(safe-area-inset-bottom)+0.35rem)] pt-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:bottom-auto sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-0 sm:backdrop-blur-none;
   }
 
+  /* A short window (a phone with the keyboard open) has no room for a footer that follows you down the form:
+     it would float over the fields. There the buttons simply sit at the end of the form. */
+  @media (max-height: 700px) {
+    .leftly-sheet-footer-sticky {
+      position: static;
+      margin-bottom: 0;
+    }
+  }
+
   .leftly-action-grid {
     @apply grid gap-2 sm:flex sm:flex-row sm:flex-wrap sm:justify-end;
   }

@@ -78,6 +78,8 @@ export type Bill = {
   generatedForPeriodId?: string
   carriedOverFromPayPeriodId?: string
   notes?: string
+  /** The amount is an estimate from a Bill Plan item whose amount changes; marking it paid asks for the real one. */
+  isEstimate?: boolean
   /** The account the bill was paid from (see Accounts). */
   accountId?: string
   createdAt?: string
@@ -118,6 +120,10 @@ export type RecurringItemTemplate = {
   setAsideAmount?: number
   /** Set-aside money saved in pay periods that have ended and not yet used for this bill. */
   setAsideSaved?: number
+  /** The amount changes each time (power, water). Bills use an estimate; see variableBills.ts. */
+  amountVaries?: boolean
+  /** The last few real amounts, newest last, that the estimate averages. */
+  recentAmounts?: number[]
   isActive: boolean
   createdAt: string
 }

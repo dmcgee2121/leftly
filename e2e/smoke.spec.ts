@@ -214,6 +214,39 @@ test.describe('phone', () => {
     expect(cancel!.y).toBeGreaterThan(lastField!.y)
   })
 
+  test('a bill whose amount changes uses an estimate and asks for the real amount when paid', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Power')
+    await dialog.getByLabel('Amount', { exact: true }).fill('120')
+    await dialog.getByLabel('Amount changes each time').check()
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await page.getByRole('button', { name: 'Apply Bill Plan to this pay period' }).click()
+    await page.getByRole('button', { name: /^Apply/ }).last().click()
+
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    const row = page.getByRole('article').filter({ hasText: 'Power' }).first()
+    await expect(row.getByText('Estimate')).toBeVisible()
+    await row.getByRole('button', { name: 'Mark paid' }).click()
+    const ask = page.getByRole('dialog')
+    await expect(ask.getByText('What was Power?')).toBeVisible()
+    await expectDialogFitsScreen(page)
+    await ask.getByLabel('Amount paid').fill('131.10')
+    await ask.getByRole('button', { name: 'Mark paid' }).click()
+    await expect(page.getByText('Marked paid: $131.10.')).toBeVisible()
+
+    // The next estimate learned from it.
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Edit Power', exact: true }).click()
+    await expect(page.getByRole('dialog').getByText(/Next estimate: \$131\.10/)).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

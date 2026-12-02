@@ -475,3 +475,49 @@ export function generateRecurringItems({
 export function getRecurringPeriodKey(period: BudgetPeriod) {
   return getPeriodKey(period)
 }
+
+/**
+ * Brings one Bill Plan item into the pay period that is already running, so adding or editing an item
+ * counts right away instead of waiting for "Apply Bill Plan" or the next pay period (LFT-058).
+ *
+ * With `replaceUnpaid`, what this item already put in the period and that is not paid yet (its unpaid bills,
+ * planned expenses and set-aside line) is replaced by the item as it is now. Paid bills stay as they are.
+ */
+export function syncTemplateIntoPeriod(params: {
+  template: RecurringItemTemplate
+  period: BudgetPeriod
+  bills: Bill[]
+  expenses: Expense[]
+  replaceUnpaid?: boolean
+}) {
+  const periodKey = getPeriodKey(params.period)
+  const templateId = params.template.id
+  const fromThisItem = (item: { source?: string; generatedForPeriodId?: string }) =>
+    item.source === 'recurring' && item.generatedForPeriodId === periodKey
+
+  const keptBills = params.replaceUnpaid
+    ? params.bills.filter((bill) => !(fromThisItem(bill) && bill.templateId === templateId && !bill.isPaid))
+    : params.bills
+  const keptExpenses = params.replaceUnpaid
+    ? params.expenses.filter(
+        (expense) => !(fromThisItem(expense) && (expense.templateId === templateId || expense.setAsideForTemplateId === templateId)),
+      )
+    : params.expenses
+
+  const generated = generateRecurringItems({
+    templates: [params.template],
+    period: params.period,
+    existingBills: keptBills,
+    existingExpenses: keptExpenses,
+  })
+
+  const before = new Set([...params.bills.map((bill) => bill.id), ...params.expenses.map((expense) => expense.id)])
+  const addedBills = generated.bills.filter((bill) => !before.has(bill.id))
+  return {
+    bills: generated.bills,
+    expenses: generated.expenses,
+    template: generated.templates[0],
+    addedBills,
+    changed: generated.bills.length !== params.bills.length || generated.expenses.length !== params.expenses.length || addedBills.length > 0,
+  }
+}

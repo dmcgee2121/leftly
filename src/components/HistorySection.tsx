@@ -137,7 +137,7 @@ export function HistorySection({
         </div>
 
         {rolloverAmount > 0 || carriedOverSummary.count > 0 ? (
-          <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
             {rolloverAmount > 0 ? (
               <div className="leftly-shell p-3 sm:p-4">
                 <p className="text-sm font-semibold text-white">Rollover</p>
@@ -159,7 +159,7 @@ export function HistorySection({
           </div>
         ) : null}
 
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           <div className="leftly-shell p-3 sm:p-4">
             <p className="text-sm font-semibold text-white">Bills</p>
             <div className="mt-3 grid gap-2">
@@ -235,7 +235,7 @@ export function HistorySection({
         <div className="leftly-shell p-3 sm:p-4">
           <p className="text-sm font-semibold text-white">Top spending categories</p>
           {topExpenseCategories.length > 0 ? (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {topExpenseCategories.map((summary) => (
                 <div key={summary.category} className="leftly-shell-soft px-3 py-2.5">
                   <p className="text-sm font-medium text-white">{summary.category}</p>
@@ -253,7 +253,7 @@ export function HistorySection({
         {snapshotTargetProgress.length > 0 ? (
           <div className="leftly-shell p-3 sm:p-4">
             <p className="text-sm font-semibold text-white">Category target results</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {snapshotTargetProgress.map((progress) => (
                 <TargetProgressCard key={progress.category} progress={progress} formatCurrency={formatCurrency} compact />
               ))}
@@ -267,7 +267,7 @@ export function HistorySection({
   return (
     <div className="grid gap-4">
       {snapshots.length > 0 ? (
-        <div className="grid gap-3 rounded-2xl border border-slate-800/70 bg-slate-950/40 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-4">
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-800/70 bg-slate-950/40 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-4">
           <label className="leftly-field">
             <span>Search History</span>
             <span className="leftly-input-shell"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Walmart, Food, June, biweekly…" /></span>
@@ -297,7 +297,7 @@ export function HistorySection({
               type="button"
               onClick={() => onSelectSnapshot(result.snapshotId)}
               aria-label={`Open archived period ${result.snapshotLabel} for ${result.kind} ${result.name}`}
-              className="leftly-shell grid min-h-11 gap-2 p-3 text-left transition hover:border-slate-700 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4"
+              className="leftly-shell grid grid-cols-1 min-h-11 gap-2 p-3 text-left transition hover:border-slate-700 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -386,7 +386,7 @@ export function HistoryInsightsSummaryCard({
       {insights.availableSnapshots === 0 ? (
         <EmptyState title="Insights will appear after archiving a pay period" text="Start a new pay period to save the current period in History, then review its recorded income, bills, spending, and leftover." compact />
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="min-w-0">
             <p className="text-xs text-slate-400">Selected range: {insights.rangeLabel}</p>
             <p className="mt-1 text-xs text-slate-500">Based on {insights.selectedCount} archived pay period{insights.selectedCount === 1 ? '' : 's'}.</p>
@@ -430,7 +430,7 @@ export function PayPeriodInsightsPanel({
 
   return (
     <div className="grid gap-5">
-      <div className="leftly-shell-soft grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-5">
+      <div className="leftly-shell-soft grid grid-cols-1 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-5">
         <div>
           <label className="leftly-field sm:max-w-xs">
             <span>Temporary range</span>
@@ -486,7 +486,7 @@ export function PayPeriodInsightsPanel({
       <section aria-labelledby="insights-bills-title">
         <h3 id="insights-bills-title" className="text-base font-semibold text-white">Bill follow-through</h3>
         <p className="mt-1 text-sm leading-6 text-slate-400">Recorded bill statuses across the selected archived periods. Carried over is counted separately.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">{followThroughRows.map(([label, measure]) => <div key={label} className="leftly-shell-soft flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words text-sm text-slate-300">{label}</span><span className="shrink-0 text-right text-sm font-semibold text-white">{measure.count} · {formatCurrency(measure.amount)}</span></div>)}</div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{followThroughRows.map(([label, measure]) => <div key={label} className="leftly-shell-soft flex items-center justify-between gap-3 p-3"><span className="min-w-0 break-words text-sm text-slate-300">{label}</span><span className="shrink-0 text-right text-sm font-semibold text-white">{measure.count} · {formatCurrency(measure.amount)}</span></div>)}</div>
       </section>
 
       <section aria-labelledby="insights-patterns-title">
@@ -518,5 +518,5 @@ export function InsightComparisonRow({
   metric: InsightComparison
   formatCurrency: (value: number) => string
 }) {
-  return <div className="leftly-shell-soft grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center"><p className="min-w-0 break-words text-sm font-semibold text-white">{label}</p><span className="text-xs text-slate-400">Latest {formatCurrency(metric.latest)}</span><span className="text-xs text-slate-400">Previous {formatCurrency(metric.previous)}</span><span className="text-xs font-semibold text-slate-200">{metric.direction === 'unchanged' ? 'Unchanged' : `${metric.direction === 'up' ? 'Up' : 'Down'} ${formatCurrency(Math.abs(metric.difference))}`}</span></div>
+  return <div className="leftly-shell-soft grid grid-cols-1 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center"><p className="min-w-0 break-words text-sm font-semibold text-white">{label}</p><span className="text-xs text-slate-400">Latest {formatCurrency(metric.latest)}</span><span className="text-xs text-slate-400">Previous {formatCurrency(metric.previous)}</span><span className="text-xs font-semibold text-slate-200">{metric.direction === 'unchanged' ? 'Unchanged' : `${metric.direction === 'up' ? 'Up' : 'Down'} ${formatCurrency(Math.abs(metric.difference))}`}</span></div>
 }

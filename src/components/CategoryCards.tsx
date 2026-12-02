@@ -177,7 +177,7 @@ export function CategoryCard({
           {targetProgress ? <TargetProgressCard progress={targetProgress} formatCurrency={formatCurrency} compact /> : null}
 
           {targetEditing ? (
-            <div className="leftly-shell-faint grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div className="leftly-shell-faint grid grid-cols-1 gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <Field label="Category target">
                 <input
                   type="number"

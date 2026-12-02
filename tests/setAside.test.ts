@@ -114,4 +114,15 @@ describe('looking ahead with set-asides', () => {
     expect(forecast.potentialCarryoverCharged).toBe(0)
     expect(forecast.projectedLeft).toBe(1400)
   })
+
+  it('a paused Bill Plan item sets nothing aside, now or in the forecast', () => {
+    const paused = { ...rent, isActive: false }
+    const generated = generateRecurringItems({ templates: [paused], period: { ...active, income: 2000 } })
+    expect(generated.expenses).toEqual([])
+    const forecast = buildForecast({ period: { ...active, income: 2000 }, templates: [paused], expectedIncome: 2000, startingReserves: {} })
+    expect(forecast.scheduledBillTotal).toBe(0)
+    expect(forecast.projectedLeft).toBe(2000)
+    const horizon = buildPlanningHorizon({ activePayPeriod: active, templates: [paused, template({ id: 'net', amount: 80 })], horizonLength: 3, startingReserves: {} })
+    expect(horizon.setAsidesTotal).toBe(0)
+  })
 })

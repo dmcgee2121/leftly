@@ -1199,6 +1199,14 @@ function App() {
     () => readSetAsideReserves(closeSetAsideReserves(recurringTemplates, bills, expenses)),
     [bills, expenses, recurringTemplates],
   )
+  // The same, when every unpaid bill moves to the next pay period: their money stays saved for them.
+  const carryoverClosingReserves = useMemo(
+    () =>
+      readSetAsideReserves(
+        closeSetAsideReserves(recurringTemplates, bills, expenses, new Set(bills.filter((bill) => !bill.isPaid).map((bill) => bill.id))),
+      ),
+    [bills, expenses, recurringTemplates],
+  )
   const planningHorizon = useMemo(
     () => buildPlanningHorizon({
       activePayPeriod: payPeriod,
@@ -1396,9 +1404,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: payPeriod?.income,
       includeCarryover: includeForecastCarryover,
-      startingReserves: closingReserves,
+      startingReserves: includeForecastCarryover ? carryoverClosingReserves : closingReserves,
     }),
-    [bills, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, carryoverClosingReserves, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   const defaultForecastIncome = payPeriod?.income ?? 0
@@ -1489,9 +1497,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: forecastScenarioIncome,
       includeCarryover: includeForecastCarryover,
-      startingReserves: closingReserves,
+      startingReserves: includeForecastCarryover ? carryoverClosingReserves : closingReserves,
     }),
-    [bills, closingReserves, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, carryoverClosingReserves, closingReserves, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   useEffect(() => {

@@ -159,6 +159,11 @@ export function ForecastDetail({
           <div><label htmlFor="forecast-carryover" className="font-semibold text-white">Include potential carryover</label><p className="mt-1 text-sm leading-6 text-slate-400">Subtract currently unpaid active-period bills as a scenario only. This does not change closeout or bill status.</p></div>
         </div>
         <div className="flex items-center justify-between gap-3 text-sm"><span className="text-slate-400">Potential unpaid carryover</span><strong className="text-amber-100">{formatCurrency(forecast.potentialCarryoverTotal)}</strong></div>
+        {forecast.potentialCarryoverCharged < forecast.potentialCarryoverTotal ? (
+          <p className="text-xs text-slate-400">
+            {formatCurrency(forecast.potentialCarryoverTotal - forecast.potentialCarryoverCharged)} of it is paid from money you set aside.
+          </p>
+        ) : null}
       </div>
 
       <section aria-labelledby="forecast-bills-title">
@@ -171,7 +176,7 @@ export function ForecastDetail({
       </section>
 
       <div className="grid gap-2 text-sm leading-6 text-slate-400">
-        <p><strong className="text-slate-200">Formula:</strong> {formatCurrency(forecast.expectedIncome)} − {formatCurrency(forecast.scheduledBillTotal)}{includeCarryover ? ` − ${formatCurrency(forecast.potentialCarryoverTotal)}` : ''} = {formatCurrency(forecast.projectedLeft)}.</p>
+        <p><strong className="text-slate-200">Formula:</strong> {formatCurrency(forecast.expectedIncome)} − {formatCurrency(forecast.scheduledBillTotal)}{includeCarryover ? ` − ${formatCurrency(forecast.potentialCarryoverCharged)}` : ''} = {formatCurrency(forecast.projectedLeft)}.</p>
         {forecast.setAsidesTotal > 0 || forecast.coveredBySetAside > 0 ? (
           <p>
             Bills include {formatCurrency(forecast.setAsidesTotal)} set aside from that paycheck

@@ -101,4 +101,17 @@ describe('looking ahead with set-asides', () => {
     expect(rentWeek.coveredBySetAside).toBe(1200)
     expect(rentWeek.scheduledBillTotal).toBe(600)
   })
+
+  it('next paycheck forecast with carryover lets set-aside money pay the carried bill', () => {
+    // $600 saved earlier, $600 set aside now, rent of $1,200 still unpaid and carried into a period with no rent due.
+    const templates = [{ ...rent, setAsideSaved: 600 }]
+    const unpaid = bill({ id: 'r', amount: 1200, dueDate: '2026-12-01', templateId: 'rent' })
+    const setAside = expense({ id: 's', amount: 600, setAsideForTemplateId: 'rent' })
+    const reserves = readSetAsideReserves(closeSetAsideReserves(templates, [unpaid], [setAside], new Set(['r'])))
+    expect(reserves).toEqual({ rent: 1200 })
+    const forecast = buildForecast({ period: { ...active, income: 2000 }, templates, unpaidBills: [unpaid], expectedIncome: 2000, includeCarryover: true, startingReserves: reserves })
+    expect(forecast.potentialCarryoverTotal).toBe(1200)
+    expect(forecast.potentialCarryoverCharged).toBe(0)
+    expect(forecast.projectedLeft).toBe(1400)
+  })
 })

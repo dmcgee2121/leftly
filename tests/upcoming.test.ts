@@ -46,3 +46,25 @@ describe('buildUpcoming', () => {
     expect(describeDaysAway(-2)).toBe('2 days overdue')
   })
 })
+
+describe('next paycheck bills in Coming up', () => {
+  const nextPaycheckBills = [
+    { templateId: 'util', name: 'Utilities', amount: 145, dueDate: '2026-12-12' },
+    { templateId: 'rent', name: 'Rent', amount: 1200, dueDate: '2027-01-01' },
+  ]
+
+  it('lists Bill Plan bills for the next paycheck that fall in the window, marked as next paycheck', () => {
+    const items = buildUpcoming({ bills: [], payPeriod: null, subscriptions: [], goals: [], windowDays: 20, today: '2026-12-02', nextPaycheckBills })
+    expect(items.map((item) => [item.kind, item.title, item.daysAway, item.note])).toEqual([['next-bill', 'Utilities', 10, 'Next paycheck']])
+  })
+
+  it('leaves them out when they are further than the window', () => {
+    const items = buildUpcoming({ bills: [], payPeriod: null, subscriptions: [], goals: [], windowDays: 7, today: '2026-12-02', nextPaycheckBills })
+    expect(items).toEqual([])
+  })
+
+  it('does not count them as bills due soon', () => {
+    const items = buildUpcoming({ bills: [], payPeriod: null, subscriptions: [], goals: [], windowDays: 30, today: '2026-12-10', nextPaycheckBills })
+    expect(countDueSoon(items)).toBe(0)
+  })
+})

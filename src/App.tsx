@@ -127,7 +127,7 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
-import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
+import { UpcomingList, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
 import { CashFlowSection } from './components/CashFlowSection'
 import { buildCashFlow, estimateDailySpending, spendableBalance, spendableBalanceAge } from './lib/cashflow'
@@ -1407,6 +1407,16 @@ function App() {
       startingReserves: includeForecastCarryover ? carryoverClosingReserves : closingReserves,
     }),
     [bills, carryoverClosingReserves, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
+  )
+
+  // Overview "Coming up": besides this pay period's bills (listed with Mark paid), the payday, renewals,
+  // goal dates, and Bill Plan bills for the next paycheck that fall in the next 7 days.
+  const overviewUpcomingExtras = useMemo(
+    () =>
+      buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS, nextPaycheckBills: forecast.projectedBills }).filter(
+        (item) => item.kind !== 'bill',
+      ),
+    [bills, forecast.projectedBills, goals, payPeriod, subscriptions],
   )
 
   const defaultForecastIncome = payPeriod?.income ?? 0
@@ -3578,18 +3588,6 @@ function App() {
                       formatCurrency={formatCurrency}
                     />
                   </div>
-                  {(() => {
-                    const upcomingItems = buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS }).filter((item) => item.kind !== 'bill')
-                    return upcomingItems.length > 0 ? (
-                      <div className="lg:col-span-2">
-                        <UpcomingCard
-                          items={upcomingItems}
-                          formatCurrency={formatCurrency}
-                          onSeeAll={() => setActiveTab('upcoming')}
-                        />
-                      </div>
-                    ) : null
-                  })()}
 
                   <div className="lg:col-span-2">
                     {billStatus ? <div className="mb-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}
@@ -3628,16 +3626,16 @@ function App() {
                   <div className="lg:col-span-2">
                     <div className="leftly-overview-section">
                       <OverviewSectionHeader
-                        title="Due soon"
+                        title="Coming up"
                         description={
                           payPeriod && dueSoonBills.length > 0
-                            ? `${dueSoonBills.length} upcoming ${dueSoonBills.length === 1 ? 'bill' : 'bills'} · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))}`
-                            : 'Needs attention now.'
+                            ? `${dueSoonBills.length} ${dueSoonBills.length === 1 ? 'bill' : 'bills'} due · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))} · next 7 days`
+                            : 'The next 7 days'
                         }
                         aside={
-                          payPeriod && dueSoonBills.length > 0 ? (
-                            <button type="button" onClick={() => setActiveTab('bill')} className="text-sm font-semibold text-cyan-300" aria-label="View all bills">
-                              View all ›
+                          payPeriod ? (
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
+                              See all ›
                             </button>
                           ) : undefined
                         }
@@ -3687,12 +3685,17 @@ function App() {
                             </div>
 
                           </>
-                        ) : (
-                          <p className="mt-3 text-sm text-emerald-100">Nothing urgent in the next 7 days.</p>
-                        )
+                        ) : overviewUpcomingExtras.length === 0 ? (
+                          <p className="mt-3 text-sm text-emerald-100">Nothing due in the next 7 days.</p>
+                        ) : null
                       ) : (
                         <EmptyState title="No active pay period" text="Start a pay period to see what bills are coming up next." compact />
                       )}
+                      {payPeriod && overviewUpcomingExtras.length > 0 ? (
+                        <div className="mt-3">
+                          <UpcomingList items={overviewUpcomingExtras.slice(0, 4)} formatCurrency={formatCurrency} />
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
@@ -4006,7 +4009,7 @@ function App() {
             <SectionShell title="Upcoming" description="What is coming up in the next 30 days.">
               <MoreBackBar onBack={openMoreMenu} />
               <UpcomingSection
-                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS })}
+                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS, nextPaycheckBills: forecast.projectedBills })}
                 formatCurrency={formatCurrency}
               />
             </SectionShell>

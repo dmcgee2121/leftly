@@ -162,6 +162,10 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
     await page.getByRole('button', { name: 'Go to Transactions' }).click()
     await expectNothingWiderThanScreen(page)
+    // Small phones too: fonts differ between machines, so test with little room to spare.
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expectNothingWiderThanScreen(page)
   })
 
   test('a Bill Plan item can change how often it repeats, including every pay period', async ({ page }) => {

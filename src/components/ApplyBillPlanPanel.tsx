@@ -255,7 +255,7 @@ export function ApplyBillPlanPanel({
         </div>
 
         <div className="leftly-shell-soft mt-4 grid gap-3 p-3 sm:p-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <ContextCard label="Pay period" value={formatDateRangeLabel(preview.summary.startDate, preview.summary.endDate)} />
             <ContextCard label="Bill Plan" value={planContext} />
           </div>
@@ -473,7 +473,7 @@ function PreviewRow({ item }: { item: PreviewEntry }) {
             ) : null}
           </div>
 
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <DetailTile label={item.status === 'Already added' ? 'Added for' : 'Adds for'} value={item.occurrenceLabel} quiet={isAlreadyAdded} />
             <DetailTile label="Category" value={item.category} quiet={isAlreadyAdded} />
           </div>

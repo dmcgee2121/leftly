@@ -3282,7 +3282,7 @@ function App() {
             </div>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name">
               <input
                 ref={quickAddNameInputRef}
@@ -3327,7 +3327,7 @@ function App() {
                   </div>
                 </div>
               ) : null}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Category">
                   <select value={expenseDraft.category} onChange={(event) => setExpenseDraft((current) => ({ ...current, category: event.target.value as BudgetCategory }))}>
                     {allCategories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -3696,7 +3696,7 @@ function App() {
                     </div>
                   </div>
 
-                  <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 lg:col-span-2 lg:grid-cols-2">
                     <SpendingBreakdownCard
                       slices={spendingBreakdown.slices}
                       total={spendingBreakdown.total}
@@ -3811,7 +3811,7 @@ function App() {
                 />
               ) : null}
 
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
                 <form className="order-2 grid gap-4 leftly-shell p-4 sm:p-5 xl:order-1" onSubmit={handleSavePayPeriod}>
                   <div className="leftly-panel-section">
                     <div className="grid gap-1">
@@ -3821,7 +3821,7 @@ function App() {
                       </p>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label="Cadence">
                         <select disabled={Boolean(payPeriod)} value={payPeriodDraft.cadence} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, cadence: event.target.value as PayCadence }))}>
                           {cadenceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -4179,7 +4179,7 @@ function App() {
 
               {bills.length > 0 || expenses.length > 0 ? (
                 <div className="mb-4 grid gap-3 rounded-[1.2rem] border border-slate-800/80 bg-slate-950/55 p-3 sm:p-4">
-                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label="Search current-period items">
                       <input
                         type="search"
@@ -4220,7 +4220,7 @@ function App() {
                   </div>
                   {isCategorySortOpen ? (
                     <div id="leftly-category-sort" className="border-t border-slate-800/70 pt-3">
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Sort items">
                           <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
                             {sortOptions.map((option) => (
@@ -4302,7 +4302,7 @@ function App() {
                 </button>
                 {isManageCategoriesOpen || deletingCategory ? (
                   <div id="leftly-manage-categories" className="border-t border-slate-800/70 p-3 sm:p-4">
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                 <div className="leftly-shell-soft grid gap-4 p-4">
                   <div className="grid gap-1">
                     <p className="text-sm font-semibold text-white">Manage custom categories</p>
@@ -4311,7 +4311,7 @@ function App() {
                     </p>
                   </div>
 
-                  <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
+                  <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
                       <input
                         value={newCustomCategoryName}
@@ -4356,7 +4356,7 @@ function App() {
                           </div>
 
                           {renamingCategory === category ? (
-                            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                               <Field label="Rename category">
                                 <input
                                   value={renameCategoryDraft}
@@ -4420,7 +4420,7 @@ function App() {
 
                   {deleteCategorySummary?.requiresReplacement && deleteCategoryCounts ? (
                     <>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="leftly-data-stat">
                           <p className="leftly-data-stat-label">Current references</p>
                           <p className="leftly-data-stat-value">
@@ -4442,7 +4442,7 @@ function App() {
                           <p className="leftly-data-stat-value">{deleteCategorySummary.historicalTargetSnapshotCount}</p>
                         </div>
                       </div>
-                      <div className="grid gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
                         <p>Active bills: {deleteCategoryCounts.activeBills}</p>
                         <p>Active expenses: {deleteCategoryCounts.activeExpenses}</p>
                         <p>Bill Plan items: {deleteCategoryCounts.recurringTemplates}</p>

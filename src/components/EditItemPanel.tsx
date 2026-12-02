@@ -181,7 +181,7 @@ export function EditItemPanel({
         </div>
 
         <form className="mt-4 grid gap-4" onSubmit={handleSubmit}>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name">
               <input
                 value={draft.name}

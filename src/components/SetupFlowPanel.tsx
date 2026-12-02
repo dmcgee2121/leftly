@@ -279,7 +279,7 @@ export function SetupFlowPanel({
       'Tell Leftly how much this paycheck gives you to work with.',
       <>
         <div className="leftly-panel-section">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Paycheck amount">
               <input
                 type="number"
@@ -331,7 +331,7 @@ export function SetupFlowPanel({
       <>
         <div className="leftly-panel-section">
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Start date">
               <input
                 type="date"
@@ -377,7 +377,7 @@ export function SetupFlowPanel({
     <form className="grid gap-4" onSubmit={handleFinish}>
       <div className="leftly-panel-section">
         <p className="text-sm font-semibold text-white">Your first paycheck</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SummaryCard label="Pay schedule" value={cadenceOptions.find((option) => option.value === draft.cadence)?.label ?? draft.cadence} />
           <SummaryCard label="Paycheck" value={draft.income ? formatCurrency(Number(draft.income)) : 'Add amount'} />
           <SummaryCard
@@ -444,7 +444,7 @@ export function SetupFlowPanel({
                   ) : null}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="Name">
                     <input
                       value={item.name}

@@ -363,7 +363,8 @@ export function buildRecurringPreview({ templates, period }: { templates: Recurr
       }
     }
 
-    if (template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
+    // A paused (inactive) Bill Plan item sets nothing aside.
+    if (template.isActive && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
       setAsides.push({
         templateId: template.id,
         kind: 'planned-expense',
@@ -431,6 +432,7 @@ export function generateRecurringItems({
   }
 
   for (const template of nextTemplates) {
+    const wasActive = template.isActive
     const occurrences = getOccurrences(template, period)
     for (const dateLabel of occurrences) {
       const key = getRecurringOccurrenceKey({
@@ -456,7 +458,8 @@ export function generateRecurringItems({
       }
     }
 
-    if (template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
+    // A paused (inactive) Bill Plan item sets nothing aside. (A one-time item turns inactive in this loop, after it was generated.)
+    if (wasActive && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
       const setAsideKey = getRecurringSetAsideKey(template.id, periodKey)
       if (!existingKeys.has(setAsideKey)) {
         expenses.push(createSetAsideExpense(template, period, periodKey))

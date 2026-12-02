@@ -6,6 +6,7 @@ import type { BudgetCategory, BudgetPeriod, PayCadence, RecurringFrequency, Recu
 import { MAIN_BILL_PLAN, buildRecurringPreview } from '../lib/recurring'
 import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from '../lib/storage'
 import { formatDateRangeLabel } from '../lib/dateLabels'
+import { SUBSCRIPTION_CYCLES, type Subscription, type SubscriptionCycle } from '../lib/subscriptions'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -38,6 +39,14 @@ type SetupRecurringDraft = {
   anchorDate: string
 }
 
+type SetupSubscriptionDraft = {
+  id: string
+  name: string
+  amount: string
+  cycle: SubscriptionCycle
+  renewsOn: string
+}
+
 type SetupDraft = {
   step: SetupStep
   cadence: PayCadence
@@ -46,11 +55,15 @@ type SetupDraft = {
   endDate: string
   addRecurringBill: boolean
   recurringItems: SetupRecurringDraft[]
+  /** Subscriptions can be added in the same step as bills (LFT-055). */
+  addSubscriptions: boolean
+  subscriptionItems: SetupSubscriptionDraft[]
 }
 
 type SetupResult = {
   period: BudgetPeriod
   recurringTemplates?: RecurringItemTemplate[]
+  subscriptions?: Subscription[]
 }
 
 type SetupReview = {
@@ -222,9 +235,16 @@ export function SetupFlowPanel({
       return
     }
 
+    const subscriptionCollection = collectSubscriptions(draft)
+    if (!subscriptionCollection.ok) {
+      setError(subscriptionCollection.error)
+      return
+    }
+
     if (!draft.addRecurringBill) {
       onFinish({
         period: periodValidation.period,
+        subscriptions: subscriptionCollection.subscriptions,
       })
       return
     }
@@ -238,6 +258,25 @@ export function SetupFlowPanel({
     onFinish({
       period: periodValidation.period,
       recurringTemplates: recurringCollection.templates,
+      subscriptions: subscriptionCollection.subscriptions,
+    })
+  }
+
+  function updateSubscriptionItem(itemId: string, updates: Partial<SetupSubscriptionDraft>) {
+    setDraft((current) => ({
+      ...current,
+      subscriptionItems: current.subscriptionItems.map((item) => (item.id === itemId ? { ...item, ...updates } : item)),
+    }))
+  }
+
+  function addAnotherSubscription() {
+    setDraft((current) => ({ ...current, subscriptionItems: [...current.subscriptionItems, createEmptySubscriptionDraft()] }))
+  }
+
+  function removeSubscription(itemId: string) {
+    setDraft((current) => {
+      const nextItems = current.subscriptionItems.filter((item) => item.id !== itemId)
+      return { ...current, subscriptionItems: nextItems.length > 0 ? nextItems : [createEmptySubscriptionDraft()] }
     })
   }
 
@@ -279,7 +318,7 @@ export function SetupFlowPanel({
       'Tell Leftly how much this paycheck gives you to work with.',
       <>
         <div className="leftly-panel-section">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Paycheck amount">
               <input
                 type="number"
@@ -331,7 +370,7 @@ export function SetupFlowPanel({
       <>
         <div className="leftly-panel-section">
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Start date">
               <input
                 type="date"
@@ -377,7 +416,7 @@ export function SetupFlowPanel({
     <form className="grid gap-4" onSubmit={handleFinish}>
       <div className="leftly-panel-section">
         <p className="text-sm font-semibold text-white">Your first paycheck</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SummaryCard label="Pay schedule" value={cadenceOptions.find((option) => option.value === draft.cadence)?.label ?? draft.cadence} />
           <SummaryCard label="Paycheck" value={draft.income ? formatCurrency(Number(draft.income)) : 'Add amount'} />
           <SummaryCard
@@ -444,7 +483,7 @@ export function SetupFlowPanel({
                   ) : null}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="Name">
                     <input
                       value={item.name}
@@ -524,6 +563,77 @@ export function SetupFlowPanel({
         </div>
       ) : null}
 
+      <label className="leftly-selection-card">
+        <input
+          type="checkbox"
+          checked={draft.addSubscriptions}
+          onChange={(event) => setDraft((current) => ({ ...current, addSubscriptions: event.target.checked }))}
+          className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+        />
+        <span>
+          <span className="block font-semibold">Add subscriptions now</span>
+          <span className="mt-1 block text-sm leading-6 text-slate-400">Streaming, apps, memberships and other charges that renew.</span>
+        </span>
+      </label>
+
+      {draft.addSubscriptions ? (
+        <div className="leftly-panel-section">
+          <div className="grid gap-1">
+            <p className="leftly-panel-label">Subscriptions</p>
+            <p className="leftly-panel-copy">Add one or more. Blank rows are ignored. You can change them later in Subscriptions.</p>
+          </div>
+
+          <div className="grid gap-3">
+            {draft.subscriptionItems.map((item, index) => (
+              <article key={item.id} className="leftly-setup-bill-card">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-white">Subscription {index + 1}</p>
+                  {draft.subscriptionItems.length > 1 ? (
+                    <button type="button" onClick={() => removeSubscription(item.id)} className="button-secondary">
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Subscription name">
+                    <input value={item.name} onChange={(event) => updateSubscriptionItem(item.id, { name: event.target.value })} placeholder="Netflix" />
+                  </Field>
+                  <Field label="Subscription amount">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={item.amount}
+                      onChange={(event) => updateSubscriptionItem(item.id, { amount: event.target.value })}
+                      placeholder="15.49"
+                    />
+                  </Field>
+                  <Field label="Renews">
+                    <select value={item.cycle} onChange={(event) => updateSubscriptionItem(item.id, { cycle: event.target.value as SubscriptionCycle })}>
+                      {SUBSCRIPTION_CYCLES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Next renewal">
+                    <input type="date" value={item.renewsOn} onChange={(event) => updateSubscriptionItem(item.id, { renewsOn: event.target.value })} />
+                  </Field>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="leftly-action-grid">
+            <button type="button" onClick={addAnotherSubscription} className={`${buttonStyles.secondary} w-full sm:w-auto`}>
+              Add another subscription
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <ErrorBanner message={error} /> : null}
 
       <div className="leftly-sheet-footer leftly-sheet-footer-sticky">
@@ -541,7 +651,13 @@ export function SetupFlowPanel({
                 return
               }
 
-              onFinish({ period: validation.period })
+              const subscriptionCollection = collectSubscriptions(draft)
+              if (!subscriptionCollection.ok) {
+                setError(subscriptionCollection.error)
+                return
+              }
+
+              onFinish({ period: validation.period, subscriptions: subscriptionCollection.subscriptions })
             }}
             className={`${buttonStyles.secondary} w-full sm:w-auto`}
           >
@@ -733,6 +849,8 @@ function getInitialDraft(defaultPayCadence: PayCadence): SetupDraft {
     endDate: localToday(end),
     addRecurringBill: false,
     recurringItems: [createEmptyRecurringDraft()],
+    addSubscriptions: false,
+    subscriptionItems: [createEmptySubscriptionDraft()],
   }
 }
 
@@ -762,6 +880,11 @@ function normalizeSetupDraft(value: unknown, defaultPayCadence: PayCadence, cate
     endDate: typeof draft?.endDate === 'string' ? draft.endDate : '',
     addRecurringBill: typeof draft?.addRecurringBill === 'boolean' ? draft.addRecurringBill : false,
     recurringItems: recurringItems.length > 0 ? recurringItems : [createEmptyRecurringDraft()],
+    addSubscriptions: typeof draft?.addSubscriptions === 'boolean' ? draft.addSubscriptions : false,
+    subscriptionItems:
+      Array.isArray(draft?.subscriptionItems) && draft.subscriptionItems.length > 0
+        ? draft.subscriptionItems.map(normalizeSetupSubscriptionDraft)
+        : [createEmptySubscriptionDraft()],
   }
 }
 
@@ -774,6 +897,8 @@ function getSetupDraftMarker(draft: SetupDraft) {
     endDate: draft.endDate,
     addRecurringBill: draft.addRecurringBill,
     recurringItems: draft.recurringItems,
+    addSubscriptions: draft.addSubscriptions,
+    subscriptionItems: draft.subscriptionItems,
   })
 }
 
@@ -809,6 +934,49 @@ function createEmptyRecurringDraft(): SetupRecurringDraft {
     monthlyDueDay: '1',
     anchorDate: today,
   }
+}
+
+function createEmptySubscriptionDraft(): SetupSubscriptionDraft {
+  return { id: crypto.randomUUID(), name: '', amount: '', cycle: 'monthly', renewsOn: localToday() }
+}
+
+function normalizeSetupSubscriptionDraft(value: unknown): SetupSubscriptionDraft {
+  const item = value as Partial<SetupSubscriptionDraft> | null
+  return {
+    id: typeof item?.id === 'string' ? item.id : crypto.randomUUID(),
+    name: typeof item?.name === 'string' ? item.name : '',
+    amount: typeof item?.amount === 'string' ? item.amount : '',
+    cycle: item?.cycle === 'weekly' || item?.cycle === 'yearly' ? item.cycle : 'monthly',
+    renewsOn: typeof item?.renewsOn === 'string' && item.renewsOn ? item.renewsOn : localToday(),
+  }
+}
+
+/** Subscriptions from the setup rows. Blank rows are skipped; a row that was started must be finished. */
+function collectSubscriptions(
+  draft: Pick<SetupDraft, 'addSubscriptions' | 'subscriptionItems'>,
+): { ok: true; subscriptions: Subscription[] } | { ok: false; error: string } {
+  if (!draft.addSubscriptions) return { ok: true, subscriptions: [] }
+  const subscriptions: Subscription[] = []
+  for (const [index, item] of draft.subscriptionItems.entries()) {
+    const name = item.name.trim()
+    const amountText = item.amount.trim()
+    if (!name && !amountText) continue
+    const label = `Subscription ${index + 1}`
+    if (!name) return { ok: false, error: `${label}: enter a name.` }
+    const amount = Number(amountText)
+    if (!amountText || !Number.isFinite(amount) || amount <= 0) return { ok: false, error: `${label}: enter an amount greater than $0.` }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.renewsOn)) return { ok: false, error: `${label}: choose the next renewal date.` }
+    subscriptions.push({
+      id: crypto.randomUUID(),
+      name,
+      amount: Math.round(amount * 100) / 100,
+      cycle: item.cycle,
+      renewsOn: item.renewsOn,
+      active: true,
+      createdAt: new Date().toISOString(),
+    })
+  }
+  return { ok: true, subscriptions }
 }
 
 function ErrorBanner({ message }: { message: string }) {

@@ -72,6 +72,7 @@ import {
   generateRecurringItems,
   getRecurringPeriodKey,
   normalizeRecurringPlanName,
+  syncTemplateIntoPeriod,
 } from './lib/recurring'
 import { createAllHistoryCsv, createCurrentPeriodCsv, createHistorySnapshotCsv, downloadCsv } from './lib/export'
 import { downloadTextFile, isNativePlatform } from './lib/native'
@@ -127,7 +128,7 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
-import { UpcomingCard, UpcomingSection } from './components/UpcomingSection'
+import { UpcomingList, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
 import { CashFlowSection } from './components/CashFlowSection'
 import { buildCashFlow, estimateDailySpending, spendableBalance, spendableBalanceAge } from './lib/cashflow'
@@ -1412,6 +1413,16 @@ function App() {
     [bills, carryoverClosingReserves, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
+  // Overview "Coming up": besides this pay period's bills (listed with Mark paid), the payday, renewals,
+  // goal dates, and Bill Plan bills for the next paycheck that fall in the next 7 days.
+  const overviewUpcomingExtras = useMemo(
+    () =>
+      buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS, nextPaycheckBills: forecast.projectedBills }).filter(
+        (item) => item.kind !== 'bill',
+      ),
+    [bills, forecast.projectedBills, goals, payPeriod, subscriptions],
+  )
+
   const defaultForecastIncome = payPeriod?.income ?? 0
 
   const smartInsights = buildSmartInsights({
@@ -1642,7 +1653,11 @@ function App() {
     await downloadCsv(`leftly-history-${getCsvDateSuffix()}.csv`, csv)
   }
 
-  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[] }) {
+  function handleFinishSetup(result: { period: BudgetPeriod; recurringTemplates?: RecurringItemTemplate[]; subscriptions?: Subscription[] }) {
+    if (result.subscriptions && result.subscriptions.length > 0) {
+      const added = result.subscriptions
+      setSubscriptions((current) => [...current, ...added])
+    }
     const setupTemplates = result.recurringTemplates ?? []
     const templatesToGenerate = setupTemplates.length > 0 ? [...setupTemplates, ...recurringTemplates] : recurringTemplates
     const generated = generateRecurringItems({
@@ -2414,12 +2429,48 @@ function App() {
     setBillStatus(`Marked paid: ${formatCurrency(amount)}.`)
   }
 
+  // Bill Plan items that are added or edited count in the running pay period straight away (LFT-058).
+  // Before, they only reached this pay period after "Apply Bill Plan", so a bill due this period was missing.
+  function syncTemplatesIntoCurrentPeriod(templates: RecurringItemTemplate[], replaceUnpaid: boolean) {
+    if (!payPeriod) return templates
+    let nextBills = bills
+    let nextExpenses = expenses
+    const saved: RecurringItemTemplate[] = []
+    const added: Array<{ name: string; dueDate: string }> = []
+    for (const template of templates) {
+      const synced = syncTemplateIntoPeriod({ template, period: payPeriod, bills: nextBills, expenses: nextExpenses, replaceUnpaid })
+      nextBills = synced.bills
+      nextExpenses = synced.expenses
+      saved.push(synced.template)
+      if (synced.addedBills[0]) added.push({ name: template.name, dueDate: synced.addedBills[0].dueDate })
+    }
+    if (nextBills !== bills) setBills(nextBills)
+    if (nextExpenses !== expenses) setExpenses(nextExpenses)
+
+    if (replaceUnpaid) {
+      if (added.length > 0) setBillPlanMessage(`Updated “${added[0].name}” in this pay period.`)
+    } else if (added.length === 1) {
+      setBillPlanMessage(`Added “${added[0].name}” to this pay period, due ${formatDateLabel(added[0].dueDate)}.`)
+    } else if (added.length > 1) {
+      setBillPlanMessage(`Added ${added.length} bills to this pay period.`)
+    } else if (templates.length === 1) {
+      setBillPlanMessage(`Saved “${templates[0].name}”. It is not due this pay period, so it will be added when it is.`)
+    }
+    return saved
+  }
+
+  function addRecurringTemplates(templates: RecurringItemTemplate[]) {
+    const saved = syncTemplatesIntoCurrentPeriod(templates, false)
+    setRecurringTemplates((current) => [...saved, ...current])
+  }
+
   function addRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => [template, ...current])
+    addRecurringTemplates([template])
   }
 
   function updateRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? template : item)))
+    const [saved] = syncTemplatesIntoCurrentPeriod([template], true)
+    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? saved : item)))
   }
 
   function offerUndo(message: string, undo: () => void) {
@@ -3312,7 +3363,7 @@ function App() {
             </div>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name">
               <input
                 ref={quickAddNameInputRef}
@@ -3357,7 +3408,7 @@ function App() {
                   </div>
                 </div>
               ) : null}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Category">
                   <select value={expenseDraft.category} onChange={(event) => setExpenseDraft((current) => ({ ...current, category: event.target.value as BudgetCategory }))}>
                     {allCategories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -3608,18 +3659,6 @@ function App() {
                       formatCurrency={formatCurrency}
                     />
                   </div>
-                  {(() => {
-                    const upcomingItems = buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS }).filter((item) => item.kind !== 'bill')
-                    return upcomingItems.length > 0 ? (
-                      <div className="lg:col-span-2">
-                        <UpcomingCard
-                          items={upcomingItems}
-                          formatCurrency={formatCurrency}
-                          onSeeAll={() => setActiveTab('upcoming')}
-                        />
-                      </div>
-                    ) : null
-                  })()}
 
                   <div className="lg:col-span-2">
                     {billStatus ? <div className="mb-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}
@@ -3658,16 +3697,16 @@ function App() {
                   <div className="lg:col-span-2">
                     <div className="leftly-overview-section">
                       <OverviewSectionHeader
-                        title="Due soon"
+                        title="Coming up"
                         description={
                           payPeriod && dueSoonBills.length > 0
-                            ? `${dueSoonBills.length} upcoming ${dueSoonBills.length === 1 ? 'bill' : 'bills'} · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))}`
-                            : 'Needs attention now.'
+                            ? `${dueSoonBills.length} ${dueSoonBills.length === 1 ? 'bill' : 'bills'} due · ${formatCurrency(dueSoonBills.reduce((sum, item) => sum + item.bill.amount, 0))} · next 7 days`
+                            : 'The next 7 days'
                         }
                         aside={
-                          payPeriod && dueSoonBills.length > 0 ? (
-                            <button type="button" onClick={() => setActiveTab('bill')} className="text-sm font-semibold text-cyan-300" aria-label="View all bills">
-                              View all ›
+                          payPeriod ? (
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
+                              See all ›
                             </button>
                           ) : undefined
                         }
@@ -3718,16 +3757,22 @@ function App() {
                             </div>
 
                           </>
-                        ) : (
-                          <p className="mt-3 text-sm text-emerald-100">Nothing urgent in the next 7 days.</p>
-                        )
+                        ) : overviewUpcomingExtras.length === 0 ? (
+                          <p className="mt-3 text-sm text-emerald-100">Nothing due in the next 7 days.</p>
+                        ) : null
                       ) : (
                         <EmptyState title="No active pay period" text="Start a pay period to see what bills are coming up next." compact />
                       )}
+                      {/* Renewals and goal dates do not need a pay period, so they show either way. */}
+                      {overviewUpcomingExtras.length > 0 ? (
+                        <div className="mt-3">
+                          <UpcomingList items={overviewUpcomingExtras.slice(0, 4)} formatCurrency={formatCurrency} />
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
-                  <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 lg:col-span-2 lg:grid-cols-2">
                     <SpendingBreakdownCard
                       slices={spendingBreakdown.slices}
                       total={spendingBreakdown.total}
@@ -3842,7 +3887,7 @@ function App() {
                 />
               ) : null}
 
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
                 <form className="order-2 grid gap-4 leftly-shell p-4 sm:p-5 xl:order-1" onSubmit={handleSavePayPeriod}>
                   <div className="leftly-panel-section">
                     <div className="grid gap-1">
@@ -3852,7 +3897,7 @@ function App() {
                       </p>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label="Cadence">
                         <select disabled={Boolean(payPeriod)} value={payPeriodDraft.cadence} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, cadence: event.target.value as PayCadence }))}>
                           {cadenceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -4037,7 +4082,7 @@ function App() {
             <SectionShell title="Upcoming" description="What is coming up in the next 30 days.">
               <MoreBackBar onBack={openMoreMenu} />
               <UpcomingSection
-                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS })}
+                items={buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_SCREEN_DAYS, nextPaycheckBills: forecast.projectedBills })}
                 formatCurrency={formatCurrency}
               />
             </SectionShell>
@@ -4210,7 +4255,7 @@ function App() {
 
               {bills.length > 0 || expenses.length > 0 ? (
                 <div className="mb-4 grid gap-3 rounded-[1.2rem] border border-slate-800/80 bg-slate-950/55 p-3 sm:p-4">
-                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label="Search current-period items">
                       <input
                         type="search"
@@ -4251,7 +4296,7 @@ function App() {
                   </div>
                   {isCategorySortOpen ? (
                     <div id="leftly-category-sort" className="border-t border-slate-800/70 pt-3">
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Sort items">
                           <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
                             {sortOptions.map((option) => (
@@ -4333,7 +4378,7 @@ function App() {
                 </button>
                 {isManageCategoriesOpen || deletingCategory ? (
                   <div id="leftly-manage-categories" className="border-t border-slate-800/70 p-3 sm:p-4">
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                 <div className="leftly-shell-soft grid gap-4 p-4">
                   <div className="grid gap-1">
                     <p className="text-sm font-semibold text-white">Manage custom categories</p>
@@ -4342,7 +4387,7 @@ function App() {
                     </p>
                   </div>
 
-                  <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
+                  <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
                       <input
                         value={newCustomCategoryName}
@@ -4387,7 +4432,7 @@ function App() {
                           </div>
 
                           {renamingCategory === category ? (
-                            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                               <Field label="Rename category">
                                 <input
                                   value={renameCategoryDraft}
@@ -4451,7 +4496,7 @@ function App() {
 
                   {deleteCategorySummary?.requiresReplacement && deleteCategoryCounts ? (
                     <>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="leftly-data-stat">
                           <p className="leftly-data-stat-label">Current references</p>
                           <p className="leftly-data-stat-value">
@@ -4473,7 +4518,7 @@ function App() {
                           <p className="leftly-data-stat-value">{deleteCategorySummary.historicalTargetSnapshotCount}</p>
                         </div>
                       </div>
-                      <div className="grid gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
                         <p>Active bills: {deleteCategoryCounts.activeBills}</p>
                         <p>Active expenses: {deleteCategoryCounts.activeExpenses}</p>
                         <p>Bill Plan items: {deleteCategoryCounts.recurringTemplates}</p>
@@ -4598,6 +4643,7 @@ function App() {
                 templates={recurringTemplates}
                 payCadence={payPeriod?.cadence ?? null}
                 onAddTemplate={addRecurringTemplate}
+                onAddTemplates={addRecurringTemplates}
                 onUpdateTemplate={updateRecurringTemplate}
                 onDeleteTemplate={deleteRecurringTemplate}
               />

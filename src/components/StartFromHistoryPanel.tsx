@@ -202,7 +202,7 @@ export function StartFromHistoryPanel({
               <p className="leftly-panel-copy">Choose the new dates and income before copying items from this archived period.</p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
                 <input
                   type="number"
@@ -320,7 +320,7 @@ export function StartFromHistoryPanel({
         </form>
       ) : (
         <div className="mt-4 grid gap-4">
-          <div className="grid gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/60 p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/60 p-4 sm:grid-cols-2">
             <SummaryCard label="Pay period" value={formatDateRangeLabel(draft.startDate, draft.endDate)} />
             <SummaryCard label="Income" value={formatCurrency(Number(draft.income))} />
             <SummaryCard label="Cadence" value={draft.cadence} />

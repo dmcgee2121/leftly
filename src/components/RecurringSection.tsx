@@ -75,6 +75,7 @@ export function RecurringSection({
   categories,
   templates,
   onAddTemplate,
+  onAddTemplates,
   onUpdateTemplate,
   onDeleteTemplate,
   payCadence = null,
@@ -84,6 +85,8 @@ export function RecurringSection({
   payCadence?: PayCadence | null
   templates: RecurringItemTemplate[]
   onAddTemplate: (template: RecurringItemTemplate) => void
+  /** Several at once (Add multiple bills), so they all reach the pay period together. */
+  onAddTemplates?: (templates: RecurringItemTemplate[]) => void
   onUpdateTemplate: (template: RecurringItemTemplate) => void
   onDeleteTemplate: (template: RecurringItemTemplate) => void
 }) {
@@ -428,7 +431,8 @@ export function RecurringSection({
       return
     }
 
-    nextTemplates.forEach((template) => onAddTemplate(template))
+    if (onAddTemplates) onAddTemplates(nextTemplates)
+    else nextTemplates.forEach((template) => onAddTemplate(template))
     setBulkSuccess(`${nextTemplates.length} bills added to Bill Plan.`)
     setBulkReminder(true)
     setIsBulkOpen(false)
@@ -462,7 +466,7 @@ export function RecurringSection({
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white">Bill Plan manager</p>
             <p className="mt-1 text-sm leading-6 text-slate-400">
-              Save recurring bills and planned items here. Apply them when a pay period is ready.
+              Save recurring bills and planned items here. Anything due in your current pay period is added to it right away.
             </p>
           </div>
           <div className="grid gap-2 sm:flex sm:shrink-0">
@@ -476,7 +480,7 @@ export function RecurringSection({
         </div>
 
         <div className="grid gap-3">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
             <Field label="Plan">
               <select value={planFilter} onChange={(event) => setPlanFilter(event.target.value)}>
                 <option value="all">All plans</option>
@@ -561,7 +565,7 @@ export function RecurringSection({
                       Remove
                     </button>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Field label="Name">
                       <input
                         value={row.name}
@@ -600,7 +604,7 @@ export function RecurringSection({
                       </select>
                     </Field>
                   </div>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Due day">
                       <input
                         type="number"

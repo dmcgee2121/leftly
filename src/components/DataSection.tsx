@@ -84,7 +84,7 @@ export function DataSection({
           <h2 id="backup-recovery-title" className="text-sm font-semibold text-white">Backup &amp; recovery</h2>
           <Badge>Backup format v1</Badge>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DataStatus label="Local data" value={diagnostics ? (diagnostics.readable && diagnostics.writable ? 'Local data available' : 'Needs attention') : 'Checking…'} />
           <DataStatus label="JSON export" value={meta?.lastJsonExportInitiatedAt ? `Initiated ${formatRecoveryTimestamp(meta.lastJsonExportInitiatedAt)}` : 'No export recorded on this device'} />
           <DataStatus label="Last restore" value={meta?.lastRestoreSource && (meta.lastJsonImportRestoredAt || meta.lastCloudRestoreAt) ? `${meta.lastRestoreSource === 'json' ? 'JSON import' : 'Cloud restore'} · ${formatRecoveryTimestamp(meta.lastRestoreSource === 'json' ? meta.lastJsonImportRestoredAt : meta.lastCloudRestoreAt)}` : 'No activity recorded on this device.'} />
@@ -108,7 +108,7 @@ export function DataSection({
           <h2 id="storage-diagnostics-title" className="text-sm font-semibold text-white">Device storage diagnostics</h2>
           <p className="mt-1 text-sm leading-6 text-slate-400">These checks report browser storage access at a high level. They do not inspect or display budget values.</p>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DataStatus label="Browser storage readable" value={diagnostics ? (diagnostics.readable ? 'Available' : 'Needs attention') : 'Checking…'} />
           <DataStatus label="Browser storage writable" value={diagnostics ? (diagnostics.writable ? 'Available' : 'Needs attention') : 'Checking…'} />
           <DataStatus label="Expected Leftly areas" value={diagnostics ? `${diagnostics.expectedKeys.present} of ${diagnostics.expectedKeys.total} present` : 'Checking…'} />
@@ -140,7 +140,7 @@ export function DataSection({
           </p>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="leftly-data-stat">
             <p className="leftly-data-stat-label">Active pay period</p>
             <p className="leftly-data-stat-value">{backupSummary.hasActivePayPeriod ? 'Included' : 'None saved'}</p>
@@ -175,7 +175,7 @@ export function DataSection({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button type="button" onClick={onExport} className={`${buttonStyles.primary} w-full`} disabled={isImporting}>
             Export JSON backup
           </button>
@@ -212,7 +212,7 @@ export function DataSection({
           These files open cleanly in Google Sheets, Excel, and Apple Numbers. They are for review in a spreadsheet,
           not for restore.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button type="button" onClick={onExportCurrentPeriodCsv} className={`${buttonStyles.secondary} w-full`}>
             Export current pay period CSV
           </button>
@@ -229,7 +229,7 @@ export function DataSection({
           restore it later. Demo data loads sample numbers so you can explore Leftly without using real numbers yet,
           and it replaces the current local data on this device.{cloudConfig.enabled ? ' Neither action touches any cloud snapshot.' : ''}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button type="button" onClick={onReset} className={`${buttonStyles.secondary} w-full`} disabled={isImporting}>
             Reset all data
           </button>

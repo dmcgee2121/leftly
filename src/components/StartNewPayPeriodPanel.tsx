@@ -269,7 +269,7 @@ export function StartNewPayPeriodPanel({
         </button>
       </div>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {reviewSteps.map((step, index) => (
           <div key={step} className="leftly-shell-soft flex items-center gap-3 px-3 py-3">
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-400/25 bg-cyan-400/10 text-[11px] font-semibold text-cyan-100">
@@ -296,7 +296,7 @@ export function StartNewPayPeriodPanel({
                 <p className="leftly-panel-copy">{archivedHistoryMessage}</p>
               </div>
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 <SummaryCard label="Date range" value={currentReview.periodLabel} />
                 <SummaryCard label="Income" value={formatCurrency(currentReview.income)} />
                 <SummaryCard label="Final Leftly" value={formatCurrency(currentReview.leftover)} detail="Available before any rollover choice" />
@@ -328,7 +328,7 @@ export function StartNewPayPeriodPanel({
                     </p>
                   </div>
 
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <label className={`leftly-selection-card ${!applyRollover ? 'leftly-selection-card-active' : ''}`}>
                       <input
                         type="radio"
@@ -393,7 +393,7 @@ export function StartNewPayPeriodPanel({
                     <p className="mt-1 text-[11px] leading-5 text-slate-300">{carryoverModeSummary}</p>
                   </div>
 
-                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className={`leftly-selection-card ${carryoverMode === 'all' ? 'leftly-selection-card-active' : ''}`}>
                       <input
                         type="radio"
@@ -506,7 +506,7 @@ export function StartNewPayPeriodPanel({
               <p className="leftly-panel-copy">Set the income and date range for the next pay period.</p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
                 <input
                   type="number"
@@ -537,7 +537,7 @@ export function StartNewPayPeriodPanel({
               </Field>
             </div>
 
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <SummaryCard label="Base income" value={formatCurrency(baseIncome || 0)} detail="Before rollover" />
               <SummaryCard label="Rollover" value={formatCurrency(rolloverAmount)} detail={rolloverAmount > 0 ? 'Will be added to next income' : 'Not applied'} />
               <SummaryCard label="Next income total" value={formatCurrency(nextIncome || 0)} detail="What Leftly starts with" />
@@ -606,7 +606,7 @@ export function StartNewPayPeriodPanel({
               </p>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               <SummaryCard label="Closed period" value={currentReview?.periodLabel ?? 'Current period'} detail="Saved to History first" />
               <SummaryCard label="Next pay period" value={formatDateRangeLabel(draft.startDate, draft.endDate)} detail={draft.cadence} />
               <SummaryCard label="Base income" value={formatCurrency(baseIncome)} detail="Before rollover" />

@@ -251,6 +251,41 @@ test.describe('phone', () => {
     await expect(page.getByText('Water test').first()).toBeVisible()
   })
 
+  test('Overview has one Coming up card, and the 30-day list shows next paycheck bills', async ({ page }) => {
+    await loadDemo(page)
+    await expect(page.getByText('Coming up', { exact: true })).toHaveCount(1)
+    await expect(page.getByText('Due soon', { exact: true })).toHaveCount(0)
+    // A Bill Plan bill due 20 days from now falls in the next pay period (the demo period is 14 days).
+    const dueDay = await page.evaluate(() => String(new Date(Date.now() + 20 * 86_400_000).getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Water later')
+    await dialog.getByLabel('Amount', { exact: true }).fill('45')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await page.getByRole('button', { name: 'See all upcoming' }).click()
+    // Listed ahead of time, marked as the next paycheck's.
+    await expect(page.getByRole('listitem').filter({ hasText: 'Water later' }).filter({ hasText: 'Next paycheck' })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('Coming up still shows a renewal when there is no active pay period', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      const now = new Date()
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
+      localStorage.setItem('leftly.subscriptions', JSON.stringify([{ id: 's1', name: 'Streamy', amount: 9.99, cycle: 'monthly', renewsOn: iso, active: true, createdAt: now.toISOString() }]))
+      localStorage.setItem('leftly.recurringTemplates', JSON.stringify([{ id: 't1', name: 'Rent', amount: 1200, category: 'Housing', kind: 'bill', frequency: 'monthly', scheduleType: 'monthly', dueDay: 1, isActive: true, createdAt: now.toISOString() }]))
+    })
+    await page.goto('/')
+    await expect(page.getByText('Streamy renews')).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

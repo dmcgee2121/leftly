@@ -8,7 +8,8 @@ import type { SavingsGoal } from './goals'
 import { isGoalReached } from './goals'
 import type { Bill, BudgetPeriod } from '../types/budget'
 
-export type UpcomingKind = 'bill' | 'payday' | 'subscription' | 'goal'
+/** 'next-bill' is a Bill Plan bill due after this pay period: shown ahead of time, not counted in Safe to spend yet. */
+export type UpcomingKind = 'bill' | 'next-bill' | 'payday' | 'subscription' | 'goal'
 
 export type UpcomingItem = {
   id: string
@@ -20,6 +21,8 @@ export type UpcomingItem = {
   daysAway: number
   amount?: number
   overdue: boolean
+  /** A short extra label, e.g. "Next paycheck". */
+  note?: string
 }
 
 /** How far ahead the Overview card looks, and how far the full screen looks. */
@@ -35,6 +38,8 @@ export function buildUpcoming(params: {
   goals: SavingsGoal[]
   windowDays: number
   today?: string
+  /** Bill Plan bills due in the next pay period (from the next paycheck forecast). */
+  nextPaycheckBills?: Array<{ templateId: string; name: string; amount: number; dueDate: string }>
 }): UpcomingItem[] {
   const today = params.today ?? localToday()
   const items: UpcomingItem[] = []
@@ -44,6 +49,12 @@ export function buildUpcoming(params: {
     const days = daysUntil(bill.dueDate, today)
     if (days === null || days > params.windowDays) continue
     items.push({ id: `bill-${bill.id}`, kind: 'bill', title: bill.name, date: bill.dueDate, daysAway: days, amount: bill.amount, overdue: days < 0 })
+  }
+
+  for (const bill of params.nextPaycheckBills ?? []) {
+    const days = daysUntil(bill.dueDate, today)
+    if (days === null || days < 0 || days > params.windowDays) continue
+    items.push({ id: `next-${bill.templateId}-${bill.dueDate}`, kind: 'next-bill', title: bill.name, date: bill.dueDate, daysAway: days, amount: bill.amount, overdue: false, note: 'Next paycheck' })
   }
 
   if (params.payPeriod) {

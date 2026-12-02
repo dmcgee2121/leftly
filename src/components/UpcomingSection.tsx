@@ -5,6 +5,7 @@ import { icons } from './iconSet'
 
 const KIND_ICON: Record<UpcomingKind, ReactNode> = {
   bill: icons.receipt,
+  'next-bill': icons.calendar,
   payday: icons.cash,
   subscription: icons.play,
   goal: icons.piggy,
@@ -25,6 +26,7 @@ export function UpcomingList({ items, formatCurrency }: { items: UpcomingItem[];
             <span className="block break-words text-sm font-semibold text-white">{item.title}</span>
             <span className={`block text-xs ${item.overdue ? 'text-amber-300' : 'text-slate-400'}`}>
               {describeDaysAway(item.daysAway)} · {formatDay(item.date)}
+              {item.note ? ` · ${item.note}` : ''}
             </span>
           </span>
           {item.amount !== undefined ? <span className="shrink-0 text-sm font-semibold text-white">{formatCurrency(item.amount)}</span> : null}
@@ -40,7 +42,7 @@ export function UpcomingSection({ items, formatCurrency }: { items: UpcomingItem
       <section className="leftly-glass p-4" aria-label="Next 30 days">
         <h3 className="text-base font-semibold text-white">Next 30 days</h3>
         <p className="mt-1 text-xs leading-5 text-slate-400">
-          Unpaid bills, your next payday, subscription renewals and savings goal dates, all in one list. This is a look ahead inside the app; it does not send notifications.
+          Unpaid bills, Bill Plan bills for your next paycheck (not counted in Safe to spend until that pay period starts), your next payday, subscription renewals and savings goal dates, all in one list. This is a look ahead inside the app; it does not send notifications.
         </p>
         <div className="mt-4">
           {items.length === 0 ? (
@@ -54,31 +56,5 @@ export function UpcomingSection({ items, formatCurrency }: { items: UpcomingItem
         </div>
       </section>
     </div>
-  )
-}
-
-export function UpcomingCard({
-  items,
-  formatCurrency,
-  onSeeAll,
-}: {
-  items: UpcomingItem[]
-  formatCurrency: (value: number) => string
-  onSeeAll: () => void
-}) {
-  const shown = items.slice(0, 4)
-  return (
-    <section className="leftly-glass grid gap-3 p-4" aria-label="Coming up">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-white">Coming up</h3>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Next 7 days, besides the bills above
-          </p>
-        </div>
-        <button type="button" onClick={onSeeAll} className="leftly-pill shrink-0" aria-label="See all upcoming">See all</button>
-      </div>
-      <UpcomingList items={shown} formatCurrency={formatCurrency} />
-    </section>
   )
 }

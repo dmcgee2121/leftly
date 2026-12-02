@@ -343,6 +343,26 @@ test.describe('phone', () => {
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
   })
 
+  test('setup can save up for a bill each paycheck, entering the full bill', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await page.getByLabel('Paycheck amount').fill('2000')
+    await page.getByRole('button', { name: 'Choose pay period dates' }).click()
+    await page.getByRole('button', { name: 'Review regular bills' }).click()
+    await page.getByLabel('Add regular bills now').check()
+    await page.getByLabel('Name', { exact: true }).fill('Rent')
+    await page.getByLabel('Full bill amount').fill('1050')
+    await page.getByLabel('Save up for this bill each paycheck').check()
+    // The suggestion covers the bill on time; Donavan's own choice is $525.
+    await expect(page.getByRole('button', { name: '$484.62' })).toBeVisible()
+    await page.getByLabel('Set aside from each paycheck').fill('525')
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Start my first paycheck' }).click()
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await expect(page.getByText(/Saving \$525\.00 each paycheck/).first()).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

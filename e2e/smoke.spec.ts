@@ -218,6 +218,23 @@ test.describe('phone', () => {
     expect(cancel!.y).toBeGreaterThan(lastField!.y)
   })
 
+  test('a Bill Plan bill due this pay period counts right away', async ({ page }) => {
+    await loadDemo(page)
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Water test')
+    await dialog.getByLabel('Amount', { exact: true }).fill('45')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await expect(page.getByText(/Added “Water test” to this pay period/)).toBeVisible()
+    // It is in this pay period's bills, without tapping Apply Bill Plan.
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByText('Water test').first()).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

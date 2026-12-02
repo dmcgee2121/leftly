@@ -72,6 +72,7 @@ import {
   generateRecurringItems,
   getRecurringPeriodKey,
   normalizeRecurringPlanName,
+  syncTemplateIntoPeriod,
 } from './lib/recurring'
 import { createAllHistoryCsv, createCurrentPeriodCsv, createHistorySnapshotCsv, downloadCsv } from './lib/export'
 import { downloadTextFile, isNativePlatform } from './lib/native'
@@ -2392,12 +2393,48 @@ function App() {
     setBillStatus(isPaid ? 'Marked paid.' : 'Marked unpaid.')
   }
 
+  // Bill Plan items that are added or edited count in the running pay period straight away (LFT-058).
+  // Before, they only reached this pay period after "Apply Bill Plan", so a bill due this period was missing.
+  function syncTemplatesIntoCurrentPeriod(templates: RecurringItemTemplate[], replaceUnpaid: boolean) {
+    if (!payPeriod) return templates
+    let nextBills = bills
+    let nextExpenses = expenses
+    const saved: RecurringItemTemplate[] = []
+    const added: Array<{ name: string; dueDate: string }> = []
+    for (const template of templates) {
+      const synced = syncTemplateIntoPeriod({ template, period: payPeriod, bills: nextBills, expenses: nextExpenses, replaceUnpaid })
+      nextBills = synced.bills
+      nextExpenses = synced.expenses
+      saved.push(synced.template)
+      if (synced.addedBills[0]) added.push({ name: template.name, dueDate: synced.addedBills[0].dueDate })
+    }
+    if (nextBills !== bills) setBills(nextBills)
+    if (nextExpenses !== expenses) setExpenses(nextExpenses)
+
+    if (replaceUnpaid) {
+      if (added.length > 0) setBillPlanMessage(`Updated “${added[0].name}” in this pay period.`)
+    } else if (added.length === 1) {
+      setBillPlanMessage(`Added “${added[0].name}” to this pay period, due ${formatDateLabel(added[0].dueDate)}.`)
+    } else if (added.length > 1) {
+      setBillPlanMessage(`Added ${added.length} bills to this pay period.`)
+    } else if (templates.length === 1) {
+      setBillPlanMessage(`Saved “${templates[0].name}”. It is not due this pay period, so it will be added when it is.`)
+    }
+    return saved
+  }
+
+  function addRecurringTemplates(templates: RecurringItemTemplate[]) {
+    const saved = syncTemplatesIntoCurrentPeriod(templates, false)
+    setRecurringTemplates((current) => [...saved, ...current])
+  }
+
   function addRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => [template, ...current])
+    addRecurringTemplates([template])
   }
 
   function updateRecurringTemplate(template: RecurringItemTemplate) {
-    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? template : item)))
+    const [saved] = syncTemplatesIntoCurrentPeriod([template], true)
+    setRecurringTemplates((current) => current.map((item) => (item.id === template.id ? saved : item)))
   }
 
   function offerUndo(message: string, undo: () => void) {
@@ -4567,6 +4604,7 @@ function App() {
                 templates={recurringTemplates}
                 payCadence={payPeriod?.cadence ?? null}
                 onAddTemplate={addRecurringTemplate}
+                onAddTemplates={addRecurringTemplates}
                 onUpdateTemplate={updateRecurringTemplate}
                 onDeleteTemplate={deleteRecurringTemplate}
               />

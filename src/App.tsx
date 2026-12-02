@@ -202,8 +202,10 @@ type PendingConfirmation = {
 
 type CurrentPeriodItemFilter = 'all' | 'bills' | 'expenses' | 'set-asides' | 'unpaid-bills' | 'paid-bills'
 
+// The date as it is on the wall where the person is. toISOString() gives the UTC date, which is already
+// tomorrow in the evening in the US and would put new expenses on the wrong day.
 function formatIsoDate(date: Date) {
-  return date.toISOString().slice(0, 10)
+  return localToday(date)
 }
 
 const dueSoonDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -1056,23 +1058,17 @@ function App() {
 
   const totals = useMemo(() => {
     const income = payPeriod?.income ?? 0
-    const totalPlannedBills = bills.reduce((sum, bill) => sum + bill.amount, 0)
-    const paidBills = bills.filter((bill) => bill.isPaid).reduce((sum, bill) => sum + bill.amount, 0)
-    const unpaidBills = totalPlannedBills - paidBills
-    const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
-    const totalSetAside = expenses.filter((expense) => expense.setAsideForTemplateId).reduce((sum, expense) => sum + expense.amount, 0)
-    const leftover = income - unpaidBills - paidBills - totalExpenses
-    const safeToSpend = income - totalPlannedBills - totalExpenses
+    const result = calculatePayPeriodTotals({ income }, bills, expenses)
 
     return {
       income,
-      totalPlannedBills,
-      paidBills,
-      unpaidBills,
-      totalExpenses,
-      totalSetAside,
-      leftover,
-      safeToSpend,
+      totalPlannedBills: result.totalBills,
+      paidBills: result.paidBills,
+      unpaidBills: result.unpaidBills,
+      totalExpenses: result.totalExpenses,
+      totalSetAside: result.totalSetAsides,
+      leftover: result.leftover,
+      safeToSpend: result.safeToSpend,
     }
   }, [bills, expenses, payPeriod])
 
@@ -1589,11 +1585,11 @@ function App() {
   }
 
   function getBackupFilename() {
-    return `leftly-backup-${new Date().toISOString().slice(0, 10)}.json`
+    return `leftly-backup-${localToday()}.json`
   }
 
   function getCsvDateSuffix(value?: string) {
-    return (value ?? new Date().toISOString().slice(0, 10)).slice(0, 10)
+    return (value ?? localToday()).slice(0, 10)
   }
 
   async function exportCurrentPeriodCsv() {

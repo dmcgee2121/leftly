@@ -1,3 +1,4 @@
+import { localToday } from '../lib/accounts'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FALLBACK_CATEGORY, normalizeCategoryName } from '../lib/categories'
@@ -728,8 +729,8 @@ function getInitialDraft(defaultPayCadence: PayCadence): SetupDraft {
     step: 1,
     cadence: defaultPayCadence,
     income: '',
-    startDate: today.toISOString().slice(0, 10),
-    endDate: end.toISOString().slice(0, 10),
+    startDate: localToday(today),
+    endDate: localToday(end),
     addRecurringBill: false,
     recurringItems: [createEmptyRecurringDraft()],
   }
@@ -798,7 +799,7 @@ function normalizeSetupRecurringDraft(value: unknown, categories: BudgetCategory
 }
 
 function createEmptyRecurringDraft(): SetupRecurringDraft {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
   return {
     id: crypto.randomUUID(),
     name: '',

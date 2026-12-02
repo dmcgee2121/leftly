@@ -415,7 +415,7 @@ function CloudBackupShell({
         or demo test.
       </p>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Stat label="Local bills" value={`${backupSummary.billCount}`} />
         <Stat label="Local expenses" value={`${backupSummary.expenseCount}`} />
         <Stat label="Bill Plan items" value={`${backupSummary.recurringTemplateCount}`} />
@@ -453,7 +453,7 @@ function CloudBackupShell({
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button type="button" onClick={openUploadConfirm} className={`${buttonStyles.primary} w-full`}>
                 {isUploading ? 'Uploading...' : 'Upload current snapshot'}
               </button>
@@ -489,7 +489,7 @@ function CloudBackupShell({
               </span>
             </label>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={handleSendSignInLink}
@@ -534,7 +534,7 @@ function CloudBackupShell({
           </div>
         ) : null}
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="leftly-data-stat">
             <p className="leftly-data-stat-label">Last cloud backup</p>
             <p className="leftly-data-stat-value">{cloudBackupDate}</p>
@@ -556,7 +556,7 @@ function CloudBackupShell({
         </div>
 
         {cloudBackupSummary ? (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Stat label="Cloud bills" value={`${cloudBackupSummary.billCount}`} />
             <Stat label="Cloud expenses" value={`${cloudBackupSummary.expenseCount}`} />
             <Stat label="Cloud history" value={`${cloudBackupSummary.historySnapshotCount}`} />
@@ -564,7 +564,7 @@ function CloudBackupShell({
           </div>
         ) : null}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={openRestoreConfirm}
@@ -653,14 +653,14 @@ function ConfirmSheet({
       {details ? (
         <dl className="mt-3 grid gap-2">
           {details.map((detail) => (
-            <div key={detail.label} className="grid gap-1 rounded-xl border border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:gap-3">
+            <div key={detail.label} className="grid grid-cols-1 gap-1 rounded-xl border border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:gap-3">
               <dt className="text-xs font-semibold text-slate-500">{detail.label}</dt>
               <dd className="break-words text-xs leading-5 text-slate-300">{detail.value}</dd>
             </div>
           ))}
         </dl>
       ) : null}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <button type="button" onClick={onConfirm} className={`${buttonStyles.primary} w-full`}>
           {confirmLabel}
         </button>

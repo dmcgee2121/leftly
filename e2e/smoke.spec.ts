@@ -30,6 +30,14 @@ async function loadDemo(page: Page) {
   await page.waitForTimeout(500)
 }
 
+/** Today as the app sees it. Asked of the browser, because the browser and this test runner can sit in different time zones. */
+async function todayInBrowser(page: Page) {
+  return page.evaluate(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  })
+}
+
 async function openMore(page: Page) {
   await page.getByRole('button', { name: /^(Open )?More$/ }).first().click()
 }
@@ -40,6 +48,21 @@ async function clickMenu(page: Page, label: string) {
 
 async function expectNoSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+/** No element may stick out past the right edge. The page hides sideways scroll, so this is how clipping shows up. */
+async function expectNothingWiderThanScreen(page: Page) {
+  const tooWide = await page.evaluate(() => {
+    const limit = window.innerWidth + 2
+    return Array.from(document.querySelectorAll('body *'))
+      .filter((element) => {
+        const box = element.getBoundingClientRect()
+        return box.width > 0 && box.right > limit
+      })
+      .slice(0, 3)
+      .map((element) => `${element.tagName}.${String(element.className).slice(0, 40)}`)
+  })
+  expect(tooWide).toEqual([])
 }
 
 /**
@@ -124,10 +147,80 @@ test.describe('phone', () => {
     await expectNoSideScroll(page)
   })
 
+  test('a very long imported description does not make screens wider than the phone', async ({ page }) => {
+    await loadDemo(page)
+    const iso = await todayInBrowser(page)
+    const longName = `POS DEBIT ${'X'.repeat(120)}`
+    const csv = `Date,Description,Amount\n${iso},${longName},-9.99\n`
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await expect(page.getByText('1 spending transaction found')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: /^Import 1/ }).click()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Go to Transactions' }).click()
+    await expectNothingWiderThanScreen(page)
+    // Small phones too: fonts differ between machines, so test with little room to spare.
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('a Bill Plan item can change how often it repeats, including every pay period', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+
+    // A monthly bill becomes biweekly.
+    await page.getByText('Phone', { exact: true }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Schedule').selectOption('biweekly')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText(/Every other/).first()).toBeVisible()
+
+    // An every-pay-period item keeps that choice when opened, and can be switched to monthly.
+    await page.getByText('Gas', { exact: true }).first().click()
+    await expect(dialog.getByLabel('Schedule')).toHaveValue('every-pay-period')
+    await dialog.getByLabel('Schedule').selectOption('monthly')
+    await dialog.getByLabel('Due day').fill('15')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('15th of each month').first()).toBeVisible()
+  })
+
+  test('rent paid from set-aside money is not counted twice, and the Bill Plan form suggests an amount', async ({ page }) => {
+    await loadDemo(page)
+    // The demo sets aside $600 for a $1,200 rent that is due this pay period.
+    await expect(page.getByText(/of bills is paid from money you set aside/)).toBeVisible()
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByText('Rent', { exact: true }).last().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Save up for this bill each paycheck')).toBeChecked()
+    await expect(dialog.getByRole('button', { name: '$553.85' })).toBeVisible()
+    await expectDialogFitsScreen(page)
+  })
+
+  test('form buttons do not float over the fields when the keyboard shrinks the window', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await page.getByRole('button', { name: /Add subscription/ }).first().click()
+    await expectDialogFitsScreen(page)
+    await page.setViewportSize({ width: 390, height: 480 }) // roughly what is left above an open keyboard
+    await page.getByRole('dialog').locator('input').first().focus()
+    const footer = page.getByRole('dialog').locator('.leftly-sheet-footer-sticky')
+    await expect(footer).toHaveCSS('position', 'static')
+    // The buttons come after the last field, so they cannot sit on top of one.
+    const lastField = await page.getByRole('dialog').locator('input, select').last().boundingBox()
+    const cancel = await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).boundingBox()
+    expect(cancel!.y).toBeGreaterThan(lastField!.y)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
-    const today = new Date()
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    const iso = await todayInBrowser(page)
     const csv = `Date,Description,Amount\n${iso},SMOKE SHOP ONE,-12.34\n${iso},SMOKE SHOP TWO,-56.78\n`
     await openMore(page)
     await clickMenu(page, 'Import transactions')

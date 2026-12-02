@@ -29,6 +29,8 @@ export type PlanningPeriod = DateOnlyRange & {
   billsTotal: number
   plannedExpensesTotal: number
   setAsidesTotal: number
+  /** Part of the bills paid from set-aside money (saved in this or earlier pay periods). Already left out of `total`. */
+  coveredBySetAsideTotal: number
   occurrenceCount: number
   occurrences: PlanningOccurrence[]
 }
@@ -51,6 +53,7 @@ export type PlanningHorizon = {
   billsTotal: number
   plannedExpensesTotal: number
   setAsidesTotal: number
+  coveredBySetAsideTotal: number
   occurrenceCount: number
   planTotals: PlanningPlanTotal[]
 }
@@ -79,6 +82,7 @@ function createUnavailable(length: PlanningHorizonLength, reason: string): Plann
     billsTotal: 0,
     plannedExpensesTotal: 0,
     setAsidesTotal: 0,
+    coveredBySetAsideTotal: 0,
     occurrenceCount: 0,
     planTotals: [],
   }
@@ -134,6 +138,8 @@ export function buildPlanningHorizon(params: {
   templates: RecurringItemTemplate[]
   horizonLength?: PlanningHorizonLength
   planFilter?: PlanningPlanFilter
+  /** Set-aside money each Bill Plan item will have saved when the current pay period ends (dollars, by item id). */
+  startingReserves?: Record<string, number>
 }): PlanningHorizon {
   const horizonLength = params.horizonLength ?? 3
   const activeTemplates = params.templates.filter((template) => {
@@ -160,10 +166,27 @@ export function buildPlanningHorizon(params: {
     ranges.push(next)
   }
 
+  // Set-aside money builds up per Bill Plan item and pays that item's bills first (see setAside.ts), so a
+  // bill is not counted on top of the set-asides that already saved for it.
+  const reserves = new Map(Object.entries(params.startingReserves ?? {}).map(([id, value]) => [id, cents(value)]))
+  const coveredByPlan = new Map<string, number>()
   const periods = ranges.map((range, index) => {
     const preview = buildRecurringPreview({ templates: activeTemplates, period: makePeriod(params.activePayPeriod as BudgetPeriod, range) })
     const projected = buildPeriodOccurrences(preview, range, index)
-    const total = dollars(sumCents(projected.occurrences.map((item) => item.amount)))
+    for (const item of projected.occurrences) {
+      if (item.type === 'set-aside') reserves.set(item.templateId, (reserves.get(item.templateId) ?? 0) + cents(item.amount))
+    }
+    let coveredCents = 0
+    for (const item of projected.occurrences) {
+      if (item.type !== 'bill') continue
+      const available = reserves.get(item.templateId) ?? 0
+      const covered = Math.min(available, cents(item.amount))
+      if (covered <= 0) continue
+      reserves.set(item.templateId, available - covered)
+      coveredCents += covered
+      coveredByPlan.set(item.planName, (coveredByPlan.get(item.planName) ?? 0) + covered)
+    }
+    const total = dollars(sumCents(projected.occurrences.map((item) => item.amount)) - coveredCents)
     return {
       ...range,
       index,
@@ -171,16 +194,18 @@ export function buildPlanningHorizon(params: {
       billsTotal: projected.billsTotal,
       plannedExpensesTotal: projected.plannedExpensesTotal,
       setAsidesTotal: projected.setAsidesTotal,
+      coveredBySetAsideTotal: dollars(coveredCents),
       occurrenceCount: projected.occurrences.length,
       occurrences: projected.occurrences,
     }
   })
 
   const allOccurrences = periods.flatMap((period) => period.occurrences)
+  const coveredTotalCents = sumCents(periods.map((period) => period.coveredBySetAsideTotal))
   const planTotals = [...new Set(allOccurrences.map((item) => item.planName))]
     .map((planName) => ({
       planName,
-      total: dollars(sumCents(allOccurrences.filter((item) => item.planName === planName).map((item) => item.amount))),
+      total: dollars(sumCents(allOccurrences.filter((item) => item.planName === planName).map((item) => item.amount)) - (coveredByPlan.get(planName) ?? 0)),
       occurrenceCount: allOccurrences.filter((item) => item.planName === planName).length,
     }))
     .sort((left, right) => left.planName.localeCompare(right.planName))
@@ -191,10 +216,11 @@ export function buildPlanningHorizon(params: {
     horizonLabel: `Next ${horizonLength} estimated pay periods`,
     periods,
     activeTemplateCount: new Set(allOccurrences.map((item) => item.templateId)).size,
-    totalProjectedAmount: dollars(sumCents(allOccurrences.map((item) => item.amount))),
+    totalProjectedAmount: dollars(sumCents(allOccurrences.map((item) => item.amount)) - coveredTotalCents),
     billsTotal: dollars(sumCents(periods.map((period) => period.billsTotal))),
     plannedExpensesTotal: dollars(sumCents(periods.map((period) => period.plannedExpensesTotal))),
     setAsidesTotal: dollars(sumCents(periods.map((period) => period.setAsidesTotal))),
+    coveredBySetAsideTotal: dollars(coveredTotalCents),
     occurrenceCount: allOccurrences.length,
     planTotals,
   }

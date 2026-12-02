@@ -142,6 +142,7 @@ import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength,
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
 import { calculatePayPeriodTotals } from './lib/budgetMath'
+import { allocateSetAsideCoverage, closeSetAsideReserves, readSetAsideReserves, type SetAsideReserves } from './lib/setAside'
 import { createManualBill, createManualExpense } from './lib/manualEntries'
 import { buildRecentActivity } from './lib/recentActivity'
 import { formatDateLabel, formatDateRangeLabel } from './lib/dateLabels'
@@ -202,8 +203,10 @@ type PendingConfirmation = {
 
 type CurrentPeriodItemFilter = 'all' | 'bills' | 'expenses' | 'set-asides' | 'unpaid-bills' | 'paid-bills'
 
+// The date as it is on the wall where the person is. toISOString() gives the UTC date, which is already
+// tomorrow in the evening in the US and would put new expenses on the wrong day.
 function formatIsoDate(date: Date) {
-  return date.toISOString().slice(0, 10)
+  return localToday(date)
 }
 
 const dueSoonDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -547,7 +550,13 @@ function getUpcomingRecurringBills(templates: RecurringItemTemplate[], bills: Bi
   return templates.filter((template) => template.isActive && template.kind === 'bill' && !presentTemplateIds.has(template.id))
 }
 
-function createPayPeriodSnapshot(period: BudgetPeriod, bills: Bill[], expenses: Expense[], categoryTargets: CategoryTargets): PayPeriodSnapshot {
+function createPayPeriodSnapshot(
+  period: BudgetPeriod,
+  bills: Bill[],
+  expenses: Expense[],
+  categoryTargets: CategoryTargets,
+  reserves: SetAsideReserves = {},
+): PayPeriodSnapshot {
   const archivedAt = new Date().toISOString()
 
   return {
@@ -563,7 +572,7 @@ function createPayPeriodSnapshot(period: BudgetPeriod, bills: Bill[], expenses: 
     bills: bills.map((bill) => ({ ...bill })),
     expenses: expenses.map((expense) => ({ ...expense })),
     categoryTargets: { ...categoryTargets },
-    totals: calculatePayPeriodTotals(period, bills, expenses),
+    totals: calculatePayPeriodTotals(period, bills, expenses, reserves),
     createdAt: archivedAt,
     archivedAt,
   }
@@ -1056,25 +1065,20 @@ function App() {
 
   const totals = useMemo(() => {
     const income = payPeriod?.income ?? 0
-    const totalPlannedBills = bills.reduce((sum, bill) => sum + bill.amount, 0)
-    const paidBills = bills.filter((bill) => bill.isPaid).reduce((sum, bill) => sum + bill.amount, 0)
-    const unpaidBills = totalPlannedBills - paidBills
-    const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
-    const totalSetAside = expenses.filter((expense) => expense.setAsideForTemplateId).reduce((sum, expense) => sum + expense.amount, 0)
-    const leftover = income - unpaidBills - paidBills - totalExpenses
-    const safeToSpend = income - totalPlannedBills - totalExpenses
+    const result = calculatePayPeriodTotals({ income }, bills, expenses, readSetAsideReserves(recurringTemplates))
 
     return {
       income,
-      totalPlannedBills,
-      paidBills,
-      unpaidBills,
-      totalExpenses,
-      totalSetAside,
-      leftover,
-      safeToSpend,
+      totalPlannedBills: result.totalBills,
+      paidBills: result.paidBills,
+      unpaidBills: result.unpaidBills,
+      totalExpenses: result.totalExpenses,
+      totalSetAside: result.totalSetAsides,
+      coveredBySetAside: result.coveredBySetAside ?? 0,
+      leftover: result.leftover,
+      safeToSpend: result.safeToSpend,
     }
-  }, [bills, expenses, payPeriod])
+  }, [bills, expenses, payPeriod, recurringTemplates])
 
   const categorySummaries = useMemo<CategorySummary[]>(() => {
     const itemsByCategory = new Map<BudgetCategory, BudgetItem[]>()
@@ -1190,14 +1194,28 @@ function App() {
     [recurringTemplates],
   )
   const planningPlanNames = useMemo(() => getPlanningPlanNames(recurringTemplates), [recurringTemplates])
+  // Set-aside money each Bill Plan item will have saved once this pay period's set-asides and bills are counted.
+  const closingReserves = useMemo(
+    () => readSetAsideReserves(closeSetAsideReserves(recurringTemplates, bills, expenses)),
+    [bills, expenses, recurringTemplates],
+  )
+  // The same, when every unpaid bill moves to the next pay period: their money stays saved for them.
+  const carryoverClosingReserves = useMemo(
+    () =>
+      readSetAsideReserves(
+        closeSetAsideReserves(recurringTemplates, bills, expenses, new Set(bills.filter((bill) => !bill.isPaid).map((bill) => bill.id))),
+      ),
+    [bills, expenses, recurringTemplates],
+  )
   const planningHorizon = useMemo(
     () => buildPlanningHorizon({
       activePayPeriod: payPeriod,
       templates: recurringTemplates,
       horizonLength: planningHorizonLength,
       planFilter: planningPlanFilter,
+      startingReserves: closingReserves,
     }),
-    [payPeriod, planningHorizonLength, planningPlanFilter, recurringTemplates],
+    [closingReserves, payPeriod, planningHorizonLength, planningPlanFilter, recurringTemplates],
   )
 
   const recentActivity = useMemo(() => buildRecentActivity(bills, expenses), [bills, expenses])
@@ -1360,6 +1378,7 @@ function App() {
       totalExpenses: totals.totalExpenses,
       totalSetAsides: totals.totalSetAside,
       leftover: totals.leftover,
+      setAsideCoverage: Object.fromEntries(allocateSetAsideCoverage(bills, expenses, readSetAsideReserves(recurringTemplates))),
       topCategory: topCategory
         ? {
             category: topCategory[0],
@@ -1367,7 +1386,7 @@ function App() {
           }
         : null,
     }
-  }, [bills, expenses, payPeriod, totals])
+  }, [bills, expenses, payPeriod, recurringTemplates, totals])
 
   const selectedHistorySnapshot = useMemo(
     () => payPeriodHistory.find((snapshot) => snapshot.id === selectedHistoryId) ?? null,
@@ -1385,8 +1404,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: payPeriod?.income,
       includeCarryover: includeForecastCarryover,
+      startingReserves: includeForecastCarryover ? carryoverClosingReserves : closingReserves,
     }),
-    [bills, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, carryoverClosingReserves, closingReserves, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   const defaultForecastIncome = payPeriod?.income ?? 0
@@ -1477,8 +1497,9 @@ function App() {
       unpaidBills: bills,
       expectedIncome: forecastScenarioIncome,
       includeCarryover: includeForecastCarryover,
+      startingReserves: includeForecastCarryover ? carryoverClosingReserves : closingReserves,
     }),
-    [bills, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
+    [bills, carryoverClosingReserves, closingReserves, forecastScenarioIncome, includeForecastCarryover, payPeriod, recurringTemplates],
   )
 
   useEffect(() => {
@@ -1589,11 +1610,11 @@ function App() {
   }
 
   function getBackupFilename() {
-    return `leftly-backup-${new Date().toISOString().slice(0, 10)}.json`
+    return `leftly-backup-${localToday()}.json`
   }
 
   function getCsvDateSuffix(value?: string) {
-    return (value ?? new Date().toISOString().slice(0, 10)).slice(0, 10)
+    return (value ?? localToday()).slice(0, 10)
   }
 
   async function exportCurrentPeriodCsv() {
@@ -2415,7 +2436,7 @@ function App() {
       return false
     }
 
-    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets)
+    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets, readSetAsideReserves(recurringTemplates))
     if (!addPayPeriodSnapshot(snapshot)) {
       setPayPeriodError('Leftly could not save the current pay period to History. Your active pay period was not changed.')
       setIncomeSuccess('')
@@ -2445,11 +2466,13 @@ function App() {
     const manualBills = bills.filter((bill) => bill.source !== 'recurring')
     const nextExpenses: Expense[] = []
     const carriedBills = options.carryoverBills.map((bill) => cloneBillForCarryover(bill, sourcePeriodKey))
+    // Set-aside money left after this pay period's bills moves on with each Bill Plan item.
+    const closedTemplates = closeSetAsideReserves(recurringTemplates, bills, expenses, new Set(options.carryoverBills.map((bill) => bill.id)))
     let mergedBills: Bill[]
 
     if (options.generateRecurring) {
       const generated = generateRecurringItems({
-        templates: recurringTemplates,
+        templates: closedTemplates,
         period,
         existingBills: manualBills.filter((bill) => bill.source !== 'recurring' || bill.generatedForPeriodId !== periodKey),
         existingExpenses: nextExpenses,
@@ -2466,6 +2489,7 @@ function App() {
       setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
       setBills(mergedBills)
       setExpenses(nextExpenses)
+      setRecurringTemplates(closedTemplates)
     }
 
     const carriedOverCount = mergedBills.filter((bill) => bill.carriedOverFromPayPeriodId === sourcePeriodKey).length
@@ -2500,6 +2524,8 @@ function App() {
     if (!skipArchive && !archiveActivePayPeriod(() => handleStartFromHistory(result, true))) {
       return false
     }
+
+    setRecurringTemplates(closeSetAsideReserves(recurringTemplates, bills, expenses))
 
     setPayPeriod(result.period)
     setPayPeriodDraft(getDraftFromPeriod(result.period))
@@ -3256,7 +3282,7 @@ function App() {
             </div>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name">
               <input
                 ref={quickAddNameInputRef}
@@ -3301,7 +3327,7 @@ function App() {
                   </div>
                 </div>
               ) : null}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Category">
                   <select value={expenseDraft.category} onChange={(event) => setExpenseDraft((current) => ({ ...current, category: event.target.value as BudgetCategory }))}>
                     {allCategories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -3670,7 +3696,7 @@ function App() {
                     </div>
                   </div>
 
-                  <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 lg:col-span-2 lg:grid-cols-2">
                     <SpendingBreakdownCard
                       slices={spendingBreakdown.slices}
                       total={spendingBreakdown.total}
@@ -3785,7 +3811,7 @@ function App() {
                 />
               ) : null}
 
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
                 <form className="order-2 grid gap-4 leftly-shell p-4 sm:p-5 xl:order-1" onSubmit={handleSavePayPeriod}>
                   <div className="leftly-panel-section">
                     <div className="grid gap-1">
@@ -3795,7 +3821,7 @@ function App() {
                       </p>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label="Cadence">
                         <select disabled={Boolean(payPeriod)} value={payPeriodDraft.cadence} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, cadence: event.target.value as PayCadence }))}>
                           {cadenceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -4153,7 +4179,7 @@ function App() {
 
               {bills.length > 0 || expenses.length > 0 ? (
                 <div className="mb-4 grid gap-3 rounded-[1.2rem] border border-slate-800/80 bg-slate-950/55 p-3 sm:p-4">
-                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label="Search current-period items">
                       <input
                         type="search"
@@ -4194,7 +4220,7 @@ function App() {
                   </div>
                   {isCategorySortOpen ? (
                     <div id="leftly-category-sort" className="border-t border-slate-800/70 pt-3">
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Sort items">
                           <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
                             {sortOptions.map((option) => (
@@ -4276,7 +4302,7 @@ function App() {
                 </button>
                 {isManageCategoriesOpen || deletingCategory ? (
                   <div id="leftly-manage-categories" className="border-t border-slate-800/70 p-3 sm:p-4">
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                 <div className="leftly-shell-soft grid gap-4 p-4">
                   <div className="grid gap-1">
                     <p className="text-sm font-semibold text-white">Manage custom categories</p>
@@ -4285,7 +4311,7 @@ function App() {
                     </p>
                   </div>
 
-                  <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
+                  <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
                       <input
                         value={newCustomCategoryName}
@@ -4330,7 +4356,7 @@ function App() {
                           </div>
 
                           {renamingCategory === category ? (
-                            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                               <Field label="Rename category">
                                 <input
                                   value={renameCategoryDraft}
@@ -4394,7 +4420,7 @@ function App() {
 
                   {deleteCategorySummary?.requiresReplacement && deleteCategoryCounts ? (
                     <>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="leftly-data-stat">
                           <p className="leftly-data-stat-label">Current references</p>
                           <p className="leftly-data-stat-value">
@@ -4416,7 +4442,7 @@ function App() {
                           <p className="leftly-data-stat-value">{deleteCategorySummary.historicalTargetSnapshotCount}</p>
                         </div>
                       </div>
-                      <div className="grid gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
                         <p>Active bills: {deleteCategoryCounts.activeBills}</p>
                         <p>Active expenses: {deleteCategoryCounts.activeExpenses}</p>
                         <p>Bill Plan items: {deleteCategoryCounts.recurringTemplates}</p>
@@ -4539,6 +4565,7 @@ function App() {
               <RecurringSection
                 categories={allCategories}
                 templates={recurringTemplates}
+                payCadence={payPeriod?.cadence ?? null}
                 onAddTemplate={addRecurringTemplate}
                 onUpdateTemplate={updateRecurringTemplate}
                 onDeleteTemplate={deleteRecurringTemplate}

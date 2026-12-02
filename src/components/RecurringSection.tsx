@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FALLBACK_CATEGORY } from '../lib/categories'
-import type { BudgetCategory, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
+import type { BudgetCategory, PayCadence, RecurringFrequency, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
+import { suggestedSetAside } from '../lib/setAside'
 import {
   MAIN_BILL_PLAN,
   alignIsoDateToWeekdayOnOrAfter,
@@ -11,6 +12,7 @@ import {
   normalizeRecurringScheduleType,
   normalizeRecurringWeekday,
 } from '../lib/recurring'
+import { localToday } from '../lib/accounts'
 import { AppOverlay } from './AppOverlay'
 import { ItemRow } from './ItemRow'
 
@@ -26,7 +28,8 @@ type RecurringDraft = {
   category: RecurringItemTemplate['category']
   kind: RecurringItemTemplate['kind']
   planName: string
-  scheduleType: RecurringScheduleType
+  /** How often it repeats. Includes "every pay period" and "one-time", which items made in setup can already use. */
+  scheduleType: RecurringFrequency
   dayOfWeek: string
   dueDay: string
   anchorDate: string
@@ -42,10 +45,12 @@ type BulkRecurringDraft = {
   dueDay: string
 }
 
-const scheduleTypeLabels: Record<RecurringScheduleType, string> = {
+const scheduleTypeLabels: Record<RecurringFrequency, string> = {
   monthly: 'Monthly',
   weekly: 'Weekly',
   biweekly: 'Biweekly',
+  'every-pay-period': 'Every pay period',
+  'one-time': 'One-time (a single date)',
 }
 
 const weekdayOptions: Array<{ value: number; label: string }> = Array.from({ length: 7 }, (_, index) => ({
@@ -69,8 +74,11 @@ export function RecurringSection({
   onAddTemplate,
   onUpdateTemplate,
   onDeleteTemplate,
+  payCadence = null,
 }: {
   categories: BudgetCategory[]
+  /** How often the person is paid, for the suggested set-aside amount. */
+  payCadence?: PayCadence | null
   templates: RecurringItemTemplate[]
   onAddTemplate: (template: RecurringItemTemplate) => void
   onUpdateTemplate: (template: RecurringItemTemplate) => void
@@ -235,9 +243,9 @@ export function RecurringSection({
   }
 
   function startEdit(template: RecurringItemTemplate) {
-    const scheduleType =
+    const scheduleType: RecurringFrequency =
       template.frequency === 'one-time' || template.frequency === 'every-pay-period'
-        ? 'monthly'
+        ? template.frequency
         : normalizeRecurringScheduleType(template)
     const weekday =
       normalizeRecurringWeekday(template.dayOfWeek) ?? (template.anchorDate ? new Date(`${template.anchorDate}T00:00:00`).getDay() : undefined)
@@ -260,6 +268,7 @@ export function RecurringSection({
   }
 
   const editingTemplate = editingTemplateId ? templates.find((template) => template.id === editingTemplateId) ?? null : null
+  const suggestion = suggestedSetAside(Number(draft.amount), draft.scheduleType, payCadence)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -276,7 +285,7 @@ export function RecurringSection({
       return
     }
     if (draft.kind === 'bill' && draft.setAsideEnabled && (!Number.isFinite(setAsideAmount) || (setAsideAmount ?? 0) <= 0)) {
-      setError('Set aside amount must be greater than 0 when set aside is enabled.')
+      setError('Enter how much to set aside from each paycheck, or turn saving up off.')
       return
     }
     if (draft.scheduleType === 'monthly' && (!draft.dueDay || Number(draft.dueDay) < 1 || Number(draft.dueDay) > 31)) {
@@ -285,6 +294,10 @@ export function RecurringSection({
     }
     if (draft.scheduleType === 'weekly' && !draft.dayOfWeek) {
       setError('Weekly items need a day of week.')
+      return
+    }
+    if (draft.scheduleType === 'one-time' && !draft.anchorDate) {
+      setError('One-time items need a date.')
       return
     }
     if (draft.scheduleType === 'biweekly') {
@@ -312,6 +325,7 @@ export function RecurringSection({
       return
     }
 
+    const isRepeatingOnADay = draft.scheduleType === 'monthly' || draft.scheduleType === 'weekly' || draft.scheduleType === 'biweekly'
     const nextTemplate: RecurringItemTemplate = {
       id: editingTemplateId ?? crypto.randomUUID(),
       name: draft.name.trim(),
@@ -319,13 +333,15 @@ export function RecurringSection({
       category: draft.category,
       kind: draft.kind,
       planName: normalizeRecurringPlanName(draft.planName),
-      scheduleType: draft.scheduleType,
+      scheduleType: isRepeatingOnADay ? (draft.scheduleType as RecurringScheduleType) : undefined,
       frequency: draft.scheduleType,
       dueDay: draft.scheduleType === 'monthly' ? Number(draft.dueDay) : undefined,
-      dayOfWeek: draft.scheduleType === 'monthly' ? undefined : parsedDayOfWeek,
-      anchorDate: draft.scheduleType === 'biweekly' ? draft.anchorDate : undefined,
+      dayOfWeek: draft.scheduleType === 'weekly' || draft.scheduleType === 'biweekly' ? parsedDayOfWeek : undefined,
+      anchorDate: draft.scheduleType === 'biweekly' || draft.scheduleType === 'one-time' ? draft.anchorDate : undefined,
       setAsideEnabled: draft.kind === 'bill' ? draft.setAsideEnabled : undefined,
       setAsideAmount: draft.kind === 'bill' ? setAsideAmount : undefined,
+      // Money already saved stays with the bill when it is edited.
+      setAsideSaved: draft.kind === 'bill' ? editingTemplate?.setAsideSaved : undefined,
       isActive: editingTemplateId
         ? templates.find((template) => template.id === editingTemplateId)?.isActive ?? true
         : true,
@@ -451,7 +467,7 @@ export function RecurringSection({
         </div>
 
         <div className="grid gap-3">
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
             <Field label="Plan">
               <select value={planFilter} onChange={(event) => setPlanFilter(event.target.value)}>
                 <option value="all">All plans</option>
@@ -536,7 +552,7 @@ export function RecurringSection({
                       Remove
                     </button>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Field label="Name">
                       <input
                         value={row.name}
@@ -575,7 +591,7 @@ export function RecurringSection({
                       </select>
                     </Field>
                   </div>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Due day">
                       <input
                         type="number"
@@ -680,16 +696,17 @@ export function RecurringSection({
             <select
               value={draft.scheduleType}
               onChange={(event) => {
-                const nextScheduleType = event.target.value as RecurringScheduleType
+                const nextScheduleType = event.target.value as RecurringFrequency
                 setDraft((current) => {
+                  const usesWeekday = nextScheduleType === 'weekly' || nextScheduleType === 'biweekly'
                   const currentDayOfWeek = current.dayOfWeek === '' ? String(new Date().getDay()) : current.dayOfWeek
-                  const currentAnchorDate = current.anchorDate || new Date().toISOString().slice(0, 10)
+                  const currentAnchorDate = current.anchorDate || localToday()
                   return {
                     ...current,
                     scheduleType: nextScheduleType,
-                    dayOfWeek: nextScheduleType === 'monthly' ? '' : currentDayOfWeek,
+                    dayOfWeek: usesWeekday ? currentDayOfWeek : '',
                     dueDay: nextScheduleType === 'monthly' ? current.dueDay || '1' : '',
-                    anchorDate: nextScheduleType === 'biweekly' ? currentAnchorDate : '',
+                    anchorDate: nextScheduleType === 'biweekly' || nextScheduleType === 'one-time' ? currentAnchorDate : '',
                   }
                 })
               }}
@@ -761,39 +778,67 @@ export function RecurringSection({
             </Field>
           ) : null}
 
+          {draft.scheduleType === 'one-time' ? (
+            <Field label="Date">
+              <input type="date" value={draft.anchorDate} onChange={(event) => setDraft((current) => ({ ...current, anchorDate: event.target.value }))} />
+            </Field>
+          ) : null}
+
           {draft.kind === 'bill' ? (
             <div className="grid gap-3 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4">
               <label className="flex items-start gap-3 text-sm text-slate-200">
                 <input
                   type="checkbox"
                   checked={draft.setAsideEnabled}
-                  onChange={(event) => setDraft({ ...draft, setAsideEnabled: event.target.checked })}
+                  onChange={(event) => {
+                    const enabled = event.target.checked
+                    setDraft((current) => ({
+                      ...current,
+                      setAsideEnabled: enabled,
+                      setAsideAmount: enabled && !current.setAsideAmount && suggestion ? suggestion.toFixed(2) : current.setAsideAmount,
+                    }))
+                  }}
                   className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
                 />
                 <span>
-                  <span className="block font-semibold">Set aside money each pay period</span>
+                  <span className="block font-semibold">Save up for this bill each paycheck</span>
                   <span className="mt-1 block text-sm leading-6 text-slate-400">
-                    Use this for large bills like rent, car insurance, or annual subscriptions so Leftly reserves money before the due date.
+                    Leftly sets a little aside from every paycheck and pays the bill from it when it is due, so the whole bill never lands on one paycheck.
                   </span>
                 </span>
               </label>
 
-              <Field label="Set aside amount">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={draft.setAsideAmount}
-                  onChange={(event) => setDraft({ ...draft, setAsideAmount: event.target.value })}
-                  placeholder="600"
-                  disabled={!draft.setAsideEnabled}
-                  className={!draft.setAsideEnabled ? 'opacity-60' : undefined}
-                />
-              </Field>
-
-              <p className="text-sm leading-6 text-slate-400">
-                Example: Rent is $1,200 monthly, set aside $600 from each biweekly check. This reserves cash now so the bill is easier to pay later.
-              </p>
+              {draft.setAsideEnabled ? (
+                <>
+                  <Field label="Amount from each paycheck">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={draft.setAsideAmount}
+                      onChange={(event) => setDraft({ ...draft, setAsideAmount: event.target.value })}
+                      placeholder={suggestion ? suggestion.toFixed(2) : '600'}
+                    />
+                  </Field>
+                  {suggestion ? (
+                    <p className="text-sm leading-6 text-slate-400">
+                      To cover {formatCurrency(Number(draft.amount))} {scheduleTypeLabels[draft.scheduleType].toLowerCase()} on a {payCadence} paycheck, set aside about{' '}
+                      <button
+                        type="button"
+                        className="font-semibold text-cyan-300 underline underline-offset-2"
+                        onClick={() => setDraft((current) => ({ ...current, setAsideAmount: suggestion.toFixed(2) }))}
+                      >
+                        {formatCurrency(suggestion)}
+                      </button>{' '}
+                      each paycheck.
+                    </p>
+                  ) : null}
+                  {editingTemplate && (editingTemplate.setAsideSaved ?? 0) > 0 ? (
+                    <p className="text-sm leading-6 text-emerald-200">Saved so far from earlier paychecks: {formatCurrency(editingTemplate.setAsideSaved ?? 0)}</p>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           ) : null}
 
@@ -891,7 +936,7 @@ export function RecurringSection({
                         <ItemRow
                           key={template.id}
                           title={template.name}
-                          subtitle={`${scheduleLabel}${isSetAside ? ' · Set-aside' : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
+                          subtitle={`${scheduleLabel}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
                           amount={formatCurrency(template.amount)}
                           status={!template.isActive ? 'Inactive' : template.kind === 'bill' ? undefined : 'Planned'}
                           statusTone={template.isActive ? 'default' : 'muted'}

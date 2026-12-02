@@ -6,8 +6,8 @@ import { bill, expense, period, template } from './fixtures'
 describe('active-period budget totals', () => {
   it('preserves bills, expenses, set-asides, safe-to-spend, leftover, zero, negative, and large values', () => {
     const result = calculatePayPeriodTotals({ ...period, income: 1000 }, [bill({ amount: 200, isPaid: true }), bill({ id: 'b2', amount: 300 })], [expense({ amount: 100 }), expense({ id: 'e2', amount: 50, setAsideForTemplateId: 't1' })])
-    expect(result).toEqual({ totalBills: 500, paidBills: 200, unpaidBills: 300, totalExpenses: 150, totalSetAsides: 50, safeToSpend: 350, leftover: 350 })
-    expect(calculatePayPeriodTotals({ ...period, income: 0 }, [], [])).toEqual({ totalBills: 0, paidBills: 0, unpaidBills: 0, totalExpenses: 0, totalSetAsides: 0, safeToSpend: 0, leftover: 0 })
+    expect(result).toEqual({ totalBills: 500, paidBills: 200, unpaidBills: 300, totalExpenses: 150, totalSetAsides: 50, coveredBySetAside: 0, safeToSpend: 350, leftover: 350 })
+    expect(calculatePayPeriodTotals({ ...period, income: 0 }, [], [])).toEqual({ totalBills: 0, paidBills: 0, unpaidBills: 0, totalExpenses: 0, totalSetAsides: 0, coveredBySetAside: 0, safeToSpend: 0, leftover: 0 })
     expect(calculatePayPeriodTotals({ ...period, income: 1 }, [bill({ amount: 100 })], []).leftover).toBe(-99)
     expect(calculatePayPeriodTotals({ ...period, income: 1_000_000 }, [bill({ amount: 1 })], [expense({ amount: 2 })]).safeToSpend).toBe(999997)
   })

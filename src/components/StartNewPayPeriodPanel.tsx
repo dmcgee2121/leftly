@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Bill, BudgetPeriod, PayCadence, RecurringItemTemplate } from '../types/budget'
 import { buildRecurringPreview } from '../lib/recurring'
+import { calculateRolloverAvailable } from '../lib/budgetMath'
+import { roundCurrencyAmount } from '../lib/appHelpers'
 import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
 
 const buttonStyles = {
@@ -41,6 +43,8 @@ type CurrentPayPeriodReview = {
   totalExpenses: number
   totalSetAsides: number
   leftover: number
+  /** Part of each bill (by id) paid from set-aside money; that part was not charged to this pay period. */
+  setAsideCoverage?: Record<string, number>
   topCategory: { category: string; total: number } | null
 }
 
@@ -152,14 +156,21 @@ export function StartNewPayPeriodPanel({
     }
 
     const previewKeys = new Set(preview.bills.map((item) => getBillDedupKey(item)))
-    return selectedCarryoverBills
-      .filter((bill) => !previewKeys.has(getBillDedupKey(bill)))
-      .reduce((sum, bill) => sum + bill.amount, 0)
-  }, [preview.bills, selectedCarryoverBills])
+    // Only the part this pay period was charged for: a part paid from set-aside money never left the leftover.
+    const coverage = currentReview?.setAsideCoverage ?? {}
+    return roundCurrencyAmount(
+      selectedCarryoverBills
+        .filter((bill) => !previewKeys.has(getBillDedupKey(bill)))
+        .reduce((sum, bill) => sum + Math.max(0, bill.amount - (coverage[bill.id] ?? 0)), 0),
+    )
+  }, [currentReview, preview.bills, selectedCarryoverBills])
 
-  const rolloverAmount = applyRollover && currentReview?.leftover && currentReview.leftover > 0 ? currentReview.leftover : 0
-  const nextIncome = Number(draft.income) + rolloverAmount
-  const hasRolloverAvailable = Boolean(currentReview && currentReview.leftover > 0)
+  // "Final Leftly" already has every unpaid bill taken out. A bill that is carried over is counted again in the
+  // next pay period, so its amount is added back here; otherwise the same bill would be subtracted twice.
+  const rolloverAvailable = currentReview ? calculateRolloverAvailable(currentReview.leftover, selectedCarryoverUniqueAmount) : 0
+  const rolloverAmount = applyRollover ? rolloverAvailable : 0
+  const nextIncome = roundCurrencyAmount(Number(draft.income) + rolloverAmount)
+  const hasRolloverAvailable = rolloverAvailable > 0
   const hasUnpaidBills = unpaidBills.length > 0
   const baseIncome = Number(draft.income)
   const archivedHistoryMessage = currentReview
@@ -258,7 +269,7 @@ export function StartNewPayPeriodPanel({
         </button>
       </div>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {reviewSteps.map((step, index) => (
           <div key={step} className="leftly-shell-soft flex items-center gap-3 px-3 py-3">
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-400/25 bg-cyan-400/10 text-[11px] font-semibold text-cyan-100">
@@ -285,7 +296,7 @@ export function StartNewPayPeriodPanel({
                 <p className="leftly-panel-copy">{archivedHistoryMessage}</p>
               </div>
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 <SummaryCard label="Date range" value={currentReview.periodLabel} />
                 <SummaryCard label="Income" value={formatCurrency(currentReview.income)} />
                 <SummaryCard label="Final Leftly" value={formatCurrency(currentReview.leftover)} detail="Available before any rollover choice" />
@@ -308,13 +319,16 @@ export function StartNewPayPeriodPanel({
                 <div className="mt-4 leftly-shell-soft border-emerald-500/20 bg-emerald-500/10 p-4">
                   <div className="grid gap-1">
                     <p className="leftly-panel-label text-emerald-200/80">Choose rollover</p>
-                    <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(currentReview.leftover)}</p>
+                    <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(rolloverAvailable)}</p>
                     <p className="text-sm leading-6 text-emerald-50/80">
                       If you apply rollover, Leftly adds this amount to the next pay period income. If you skip it, the next period starts with base income only.
+                      {selectedCarryoverUniqueAmount > 0
+                        ? ` This includes ${formatCurrency(selectedCarryoverUniqueAmount)} for the unpaid bills you are carrying over, because they count again next period.`
+                        : ''}
                     </p>
                   </div>
 
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <label className={`leftly-selection-card ${!applyRollover ? 'leftly-selection-card-active' : ''}`}>
                       <input
                         type="radio"
@@ -339,7 +353,7 @@ export function StartNewPayPeriodPanel({
                       />
                       <span>
                         <span className="block font-semibold">Yes, add as rollover income</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(currentReview.leftover)} to the next pay period total.</span>
+                        <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(rolloverAvailable)} to the next pay period total.</span>
                       </span>
                     </label>
                   </div>
@@ -379,7 +393,7 @@ export function StartNewPayPeriodPanel({
                     <p className="mt-1 text-[11px] leading-5 text-slate-300">{carryoverModeSummary}</p>
                   </div>
 
-                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className={`leftly-selection-card ${carryoverMode === 'all' ? 'leftly-selection-card-active' : ''}`}>
                       <input
                         type="radio"
@@ -492,7 +506,7 @@ export function StartNewPayPeriodPanel({
               <p className="leftly-panel-copy">Set the income and date range for the next pay period.</p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
                 <input
                   type="number"
@@ -523,7 +537,7 @@ export function StartNewPayPeriodPanel({
               </Field>
             </div>
 
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <SummaryCard label="Base income" value={formatCurrency(baseIncome || 0)} detail="Before rollover" />
               <SummaryCard label="Rollover" value={formatCurrency(rolloverAmount)} detail={rolloverAmount > 0 ? 'Will be added to next income' : 'Not applied'} />
               <SummaryCard label="Next income total" value={formatCurrency(nextIncome || 0)} detail="What Leftly starts with" />
@@ -592,7 +606,7 @@ export function StartNewPayPeriodPanel({
               </p>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               <SummaryCard label="Closed period" value={currentReview?.periodLabel ?? 'Current period'} detail="Saved to History first" />
               <SummaryCard label="Next pay period" value={formatDateRangeLabel(draft.startDate, draft.endDate)} detail={draft.cadence} />
               <SummaryCard label="Base income" value={formatCurrency(baseIncome)} detail="Before rollover" />

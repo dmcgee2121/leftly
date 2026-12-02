@@ -42,7 +42,7 @@ export function ConfirmActionOverlay({
     >
       <div className="grid gap-4">
         {details.length > 0 ? (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {details.map((detail) => (
               <div key={detail.label} className="leftly-shell-faint min-w-0 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{detail.label}</p>

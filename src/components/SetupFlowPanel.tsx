@@ -7,6 +7,7 @@ import { MAIN_BILL_PLAN, buildRecurringPreview } from '../lib/recurring'
 import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from '../lib/storage'
 import { formatDateRangeLabel } from '../lib/dateLabels'
 import { SUBSCRIPTION_CYCLES, type Subscription, type SubscriptionCycle } from '../lib/subscriptions'
+import { suggestedSetAside } from '../lib/setAside'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -37,6 +38,11 @@ type SetupRecurringDraft = {
   frequency: RecurringFrequency
   monthlyDueDay: string
   anchorDate: string
+  /** Save up for this bill a little from every paycheck (LFT-060, same as in Bill Plan). */
+  setAsideEnabled: boolean
+  setAsideAmount: string
+  /** Power, water: the amount changes each time (same as in Bill Plan). */
+  amountVaries: boolean
 }
 
 type SetupSubscriptionDraft = {
@@ -491,7 +497,7 @@ export function SetupFlowPanel({
                       placeholder="Rent"
                     />
                   </Field>
-                  <Field label="Amount">
+                  <Field label={item.amountVaries ? 'Usual bill amount' : 'Full bill amount'}>
                     <input
                       type="number"
                       min="0"
@@ -547,6 +553,8 @@ export function SetupFlowPanel({
                     </Field>
                   ) : null}
                 </div>
+
+                <SetupBillOptions item={item} cadence={draft.cadence} onChange={(updates) => updateRecurringItem(item.id, updates)} />
               </article>
             ))}
           </div>
@@ -808,6 +816,10 @@ function validateRecurringDraft(
   } else if (!draft.anchorDate) {
     return { kind: 'partial', error: 'Choose the first date this bill occurs.' }
   }
+  const setAsideAmount = Number(draft.setAsideAmount)
+  if (draft.setAsideEnabled && (!draft.setAsideAmount.trim() || !Number.isFinite(setAsideAmount) || setAsideAmount <= 0)) {
+    return { kind: 'partial', error: 'Enter how much to set aside from each paycheck, or turn saving up off.' }
+  }
 
   return {
     kind: 'complete',
@@ -821,6 +833,8 @@ function validateRecurringDraft(
       frequency: draft.frequency,
       dueDay: draft.frequency === 'monthly' ? Number(draft.monthlyDueDay) : undefined,
       anchorDate: draft.frequency === 'monthly' ? undefined : draft.anchorDate,
+      ...(draft.setAsideEnabled ? { setAsideEnabled: true, setAsideAmount: Math.round(setAsideAmount * 100) / 100 } : {}),
+      ...(draft.amountVaries ? { amountVaries: true } : {}),
       isActive: true,
       createdAt: new Date().toISOString(),
     },
@@ -920,7 +934,82 @@ function normalizeSetupRecurringDraft(value: unknown, categories: BudgetCategory
         : 'monthly',
     monthlyDueDay: typeof item?.monthlyDueDay === 'string' ? item.monthlyDueDay : '1',
     anchorDate: typeof item?.anchorDate === 'string' ? item.anchorDate : '',
+    setAsideEnabled: item?.setAsideEnabled === true,
+    setAsideAmount: typeof item?.setAsideAmount === 'string' ? item.setAsideAmount : '',
+    amountVaries: item?.amountVaries === true,
   }
+}
+
+/** The two Bill Plan options, right on the setup bill card: save up each paycheck, and amount changes. */
+function SetupBillOptions({
+  item,
+  cadence,
+  onChange,
+}: {
+  item: SetupRecurringDraft
+  cadence: PayCadence
+  onChange: (updates: Partial<SetupRecurringDraft>) => void
+}) {
+  const suggestion = suggestedSetAside(Number(item.amount), item.frequency, cadence)
+  return (
+    <div className="mt-3 grid gap-3 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-3">
+      <label className="flex items-start gap-3 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          checked={item.setAsideEnabled}
+          onChange={(event) =>
+            onChange({
+              setAsideEnabled: event.target.checked,
+              setAsideAmount: event.target.checked && !item.setAsideAmount && suggestion ? suggestion.toFixed(2) : item.setAsideAmount,
+            })
+          }
+          className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+        />
+        <span>
+          <span className="block font-semibold">Save up for this bill each paycheck</span>
+          <span className="mt-1 block text-sm leading-6 text-slate-400">
+            Enter the full bill above (for example $1,050 rent). Leftly sets part of it aside from every paycheck and pays the bill from it when it is due.
+          </span>
+        </span>
+      </label>
+      {item.setAsideEnabled ? (
+        <>
+          <Field label="Set aside from each paycheck">
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={item.setAsideAmount}
+              onChange={(event) => onChange({ setAsideAmount: event.target.value })}
+              placeholder={suggestion ? suggestion.toFixed(2) : '525'}
+            />
+          </Field>
+          {suggestion ? (
+            <p className="text-sm leading-6 text-slate-400">
+              To cover {formatCurrency(Number(item.amount))} on a {cadence} paycheck, set aside about{' '}
+              <button type="button" className="font-semibold text-cyan-300 underline underline-offset-2" onClick={() => onChange({ setAsideAmount: suggestion.toFixed(2) })}>
+                {formatCurrency(suggestion)}
+              </button>{' '}
+              each paycheck.
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      <label className="flex items-start gap-3 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          checked={item.amountVaries}
+          onChange={(event) => onChange({ amountVaries: event.target.checked })}
+          className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+        />
+        <span>
+          <span className="block font-semibold">Amount changes each time</span>
+          <span className="mt-1 block text-sm leading-6 text-slate-400">For power or water: Leftly uses an estimate and asks for the real amount when you mark it paid.</span>
+        </span>
+      </label>
+    </div>
+  )
 }
 
 function createEmptyRecurringDraft(): SetupRecurringDraft {
@@ -933,6 +1022,9 @@ function createEmptyRecurringDraft(): SetupRecurringDraft {
     frequency: 'monthly',
     monthlyDueDay: '1',
     anchorDate: today,
+    setAsideEnabled: false,
+    setAsideAmount: '',
+    amountVaries: false,
   }
 }
 

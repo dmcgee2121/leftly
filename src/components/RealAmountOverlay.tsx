@@ -23,7 +23,10 @@ export function RealAmountOverlay({
   const [error, setError] = useState('')
   const [shownFor, setShownFor] = useState<string | null>(null)
 
-  // Start from the estimate each time a different bill is opened.
+  // Start from the estimate every time it opens, including reopening the same bill after Cancel.
+  if (!bill && shownFor !== null) {
+    setShownFor(null)
+  }
   if (bill && shownFor !== bill.id) {
     setShownFor(bill.id)
     setValue(bill.amount.toFixed(2))

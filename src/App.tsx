@@ -3043,7 +3043,8 @@ function App() {
   function saveEditedBill(updatedBill: Bill) {
     const before = bills.find((bill) => bill.id === updatedBill.id)
     // Typing the real amount into an estimated bill (power, water) settles it and teaches the next estimate.
-    const settled = before?.isEstimate && updatedBill.amount !== before.amount
+    // Marking it paid from the edit form confirms the amount too, even when the estimate was right.
+    const settled = Boolean(before?.isEstimate) && (updatedBill.amount !== before?.amount || (!before?.isPaid && updatedBill.isPaid))
     const nextBill = settled ? { ...updatedBill, isEstimate: undefined } : updatedBill
     setBills((current) => current.map((bill) => (bill.id === nextBill.id ? nextBill : bill)))
     if (settled && nextBill.templateId) {

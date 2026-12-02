@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Bill, BudgetPeriod, PayCadence, RecurringItemTemplate } from '../types/budget'
 import { buildRecurringPreview } from '../lib/recurring'
+import { calculateRolloverAvailable } from '../lib/budgetMath'
+import { roundCurrencyAmount } from '../lib/appHelpers'
 import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
 
 const buttonStyles = {
@@ -157,9 +159,12 @@ export function StartNewPayPeriodPanel({
       .reduce((sum, bill) => sum + bill.amount, 0)
   }, [preview.bills, selectedCarryoverBills])
 
-  const rolloverAmount = applyRollover && currentReview?.leftover && currentReview.leftover > 0 ? currentReview.leftover : 0
-  const nextIncome = Number(draft.income) + rolloverAmount
-  const hasRolloverAvailable = Boolean(currentReview && currentReview.leftover > 0)
+  // "Final Leftly" already has every unpaid bill taken out. A bill that is carried over is counted again in the
+  // next pay period, so its amount is added back here; otherwise the same bill would be subtracted twice.
+  const rolloverAvailable = currentReview ? calculateRolloverAvailable(currentReview.leftover, selectedCarryoverUniqueAmount) : 0
+  const rolloverAmount = applyRollover ? rolloverAvailable : 0
+  const nextIncome = roundCurrencyAmount(Number(draft.income) + rolloverAmount)
+  const hasRolloverAvailable = rolloverAvailable > 0
   const hasUnpaidBills = unpaidBills.length > 0
   const baseIncome = Number(draft.income)
   const archivedHistoryMessage = currentReview
@@ -308,9 +313,12 @@ export function StartNewPayPeriodPanel({
                 <div className="mt-4 leftly-shell-soft border-emerald-500/20 bg-emerald-500/10 p-4">
                   <div className="grid gap-1">
                     <p className="leftly-panel-label text-emerald-200/80">Choose rollover</p>
-                    <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(currentReview.leftover)}</p>
+                    <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(rolloverAvailable)}</p>
                     <p className="text-sm leading-6 text-emerald-50/80">
                       If you apply rollover, Leftly adds this amount to the next pay period income. If you skip it, the next period starts with base income only.
+                      {selectedCarryoverUniqueAmount > 0
+                        ? ` This includes ${formatCurrency(selectedCarryoverUniqueAmount)} for the unpaid bills you are carrying over, because they count again next period.`
+                        : ''}
                     </p>
                   </div>
 
@@ -339,7 +347,7 @@ export function StartNewPayPeriodPanel({
                       />
                       <span>
                         <span className="block font-semibold">Yes, add as rollover income</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(currentReview.leftover)} to the next pay period total.</span>
+                        <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(rolloverAvailable)} to the next pay period total.</span>
                       </span>
                     </label>
                   </div>

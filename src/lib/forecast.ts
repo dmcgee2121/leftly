@@ -19,9 +19,16 @@ export type ForecastViewModel = {
   forecastEnd: string
   expectedIncome: number
   projectedBills: ForecastBill[]
+  /** What that paycheck pays toward Bill Plan bills: bills, plus set-asides, minus what set-aside money covers. */
   scheduledBillTotal: number
+  /** Set-aside money taken from that paycheck (included in scheduledBillTotal). */
+  setAsidesTotal: number
+  /** Part of the bills paid from set-aside money (already left out of scheduledBillTotal). */
+  coveredBySetAside: number
   potentialCarryoverItems: Bill[]
   potentialCarryoverTotal: number
+  /** What the carried-over unpaid bills would cost that paycheck once set-aside money pays its part. */
+  potentialCarryoverCharged: number
   projectedLeft: number
   status: ForecastStatus
 }
@@ -47,8 +54,11 @@ function unavailable(reason: string): ForecastViewModel {
     expectedIncome: 0,
     projectedBills: [],
     scheduledBillTotal: 0,
+    setAsidesTotal: 0,
+    coveredBySetAside: 0,
     potentialCarryoverItems: [],
     potentialCarryoverTotal: 0,
+    potentialCarryoverCharged: 0,
     projectedLeft: 0,
     status: 'allocated',
   }
@@ -67,6 +77,11 @@ export function buildForecast(params: {
   unpaidBills?: Bill[]
   expectedIncome?: number
   includeCarryover?: boolean
+  /**
+   * Set-aside money each Bill Plan item will have saved when the current pay period ends (see setAside.ts).
+   * With `includeCarryover`, pass reserves that keep the money for the unpaid bills being carried over.
+   */
+  startingReserves?: Record<string, number>
 }): ForecastViewModel {
   if (!params.period) return unavailable('There is no active pay period to use as the forecast cadence.')
   const range = deriveForecastRange(params.period)
@@ -77,10 +92,32 @@ export function buildForecast(params: {
   const projectedBills = preview.bills
     .map((bill) => ({ templateId: bill.templateId, name: bill.name, amount: bill.amount, dueDate: bill.dateLabel, category: bill.category }))
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate) || left.name.localeCompare(right.name))
-  const scheduledBillTotal = centsToDollars(projectedBills.reduce((sum, bill) => sum + cents(bill.amount), 0))
+  // Set-aside money builds up per Bill Plan item and pays that item's bills first (see setAside.ts).
+  const reserves = new Map(Object.entries(params.startingReserves ?? {}).map(([id, value]) => [id, cents(value)]))
+  for (const item of preview.setAsides) reserves.set(item.templateId, (reserves.get(item.templateId) ?? 0) + cents(item.amount))
   const potentialCarryoverItems = (params.unpaidBills ?? []).filter((bill) => !bill.isPaid).slice().sort((a, b) => a.name.localeCompare(b.name))
   const potentialCarryoverTotal = centsToDollars(potentialCarryoverItems.reduce((sum, bill) => sum + cents(bill.amount), 0))
-  const projectedLeft = centsToDollars(cents(expectedIncome) - cents(scheduledBillTotal) - (params.includeCarryover ? cents(potentialCarryoverTotal) : 0))
+  // Carried-over bills come due first, so they take from the set-aside money before the new period's bills.
+  let carryoverChargedCents = 0
+  if (params.includeCarryover) {
+    for (const bill of potentialCarryoverItems.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id))) {
+      const available = bill.templateId ? reserves.get(bill.templateId) ?? 0 : 0
+      const covered = Math.min(available, cents(bill.amount))
+      if (bill.templateId) reserves.set(bill.templateId, available - covered)
+      carryoverChargedCents += cents(bill.amount) - covered
+    }
+  }
+  let coveredCents = 0
+  for (const bill of projectedBills) {
+    const available = reserves.get(bill.templateId) ?? 0
+    const covered = Math.min(available, cents(bill.amount))
+    reserves.set(bill.templateId, available - covered)
+    coveredCents += covered
+  }
+  const setAsideCents = preview.setAsides.reduce((sum, item) => sum + cents(item.amount), 0)
+  const scheduledBillTotal = centsToDollars(projectedBills.reduce((sum, bill) => sum + cents(bill.amount), 0) + setAsideCents - coveredCents)
+  const potentialCarryoverCharged = params.includeCarryover ? centsToDollars(carryoverChargedCents) : potentialCarryoverTotal
+  const projectedLeft = centsToDollars(cents(expectedIncome) - cents(scheduledBillTotal) - (params.includeCarryover ? carryoverChargedCents : 0))
   return {
     available: true,
     forecastStart: range.forecastStart,
@@ -88,8 +125,11 @@ export function buildForecast(params: {
     expectedIncome: dollars(expectedIncome),
     projectedBills,
     scheduledBillTotal,
+    setAsidesTotal: centsToDollars(setAsideCents),
+    coveredBySetAside: centsToDollars(coveredCents),
     potentialCarryoverItems,
     potentialCarryoverTotal,
+    potentialCarryoverCharged,
     projectedLeft,
     status: projectedLeft < 0 ? 'shortfall' : projectedLeft === 0 ? 'allocated' : 'cushion',
   }

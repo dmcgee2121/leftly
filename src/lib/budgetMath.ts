@@ -1,4 +1,5 @@
 import type { Bill, BudgetPeriod, Expense, PayPeriodTotals } from '../types/budget'
+import { allocateSetAsideCoverage, type SetAsideReserves } from './setAside'
 
 // Money is added up in whole cents. Plain decimals drift (0.1 + 0.2 is 0.30000000000000004), which would
 // show a budget that comes to exactly zero as "-$0.00".
@@ -12,15 +13,25 @@ function sumCents(values: Iterable<number>) {
   return total
 }
 
-export function calculatePayPeriodTotals(period: Pick<BudgetPeriod, 'income'>, bills: readonly Bill[], expenses: readonly Expense[]): PayPeriodTotals {
+/**
+ * `reserves` is set-aside money saved in earlier pay periods (see setAside.ts). The part of a bill paid from
+ * set-aside money is not charged again: the set-aside lines in the pay periods already counted it.
+ */
+export function calculatePayPeriodTotals(
+  period: Pick<BudgetPeriod, 'income'>,
+  bills: readonly Bill[],
+  expenses: readonly Expense[],
+  reserves: SetAsideReserves = {},
+): PayPeriodTotals {
   const totalBills = sumCents(bills.map((bill) => bill.amount))
   const paidBills = sumCents(bills.filter((bill) => bill.isPaid).map((bill) => bill.amount))
   const unpaidBills = totalBills - paidBills
   const totalExpenses = sumCents(expenses.map((expense) => expense.amount))
   const totalSetAsides = sumCents(expenses.filter((expense) => expense.setAsideForTemplateId).map((expense) => expense.amount))
+  const coveredBySetAside = sumCents(allocateSetAsideCoverage(bills, expenses, reserves).values())
   const income = toCents(period.income)
-  const safeToSpend = income - totalBills - totalExpenses
-  const leftover = income - unpaidBills - paidBills - totalExpenses
+  const safeToSpend = income - totalBills - totalExpenses + coveredBySetAside
+  const leftover = income - unpaidBills - paidBills - totalExpenses + coveredBySetAside
 
   return {
     totalBills: totalBills / 100,
@@ -28,6 +39,7 @@ export function calculatePayPeriodTotals(period: Pick<BudgetPeriod, 'income'>, b
     unpaidBills: unpaidBills / 100,
     totalExpenses: totalExpenses / 100,
     totalSetAsides: totalSetAsides / 100,
+    coveredBySetAside: coveredBySetAside / 100,
     safeToSpend: safeToSpend / 100,
     leftover: leftover / 100,
   }

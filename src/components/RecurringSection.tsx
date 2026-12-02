@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { FALLBACK_CATEGORY } from '../lib/categories'
-import type { BudgetCategory, RecurringFrequency, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
+import type { BudgetCategory, PayCadence, RecurringFrequency, RecurringItemTemplate, RecurringScheduleType } from '../types/budget'
+import { suggestedSetAside } from '../lib/setAside'
 import {
   MAIN_BILL_PLAN,
   alignIsoDateToWeekdayOnOrAfter,
@@ -73,8 +74,11 @@ export function RecurringSection({
   onAddTemplate,
   onUpdateTemplate,
   onDeleteTemplate,
+  payCadence = null,
 }: {
   categories: BudgetCategory[]
+  /** How often the person is paid, for the suggested set-aside amount. */
+  payCadence?: PayCadence | null
   templates: RecurringItemTemplate[]
   onAddTemplate: (template: RecurringItemTemplate) => void
   onUpdateTemplate: (template: RecurringItemTemplate) => void
@@ -264,6 +268,7 @@ export function RecurringSection({
   }
 
   const editingTemplate = editingTemplateId ? templates.find((template) => template.id === editingTemplateId) ?? null : null
+  const suggestion = suggestedSetAside(Number(draft.amount), draft.scheduleType, payCadence)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -280,7 +285,7 @@ export function RecurringSection({
       return
     }
     if (draft.kind === 'bill' && draft.setAsideEnabled && (!Number.isFinite(setAsideAmount) || (setAsideAmount ?? 0) <= 0)) {
-      setError('Set aside amount must be greater than 0 when set aside is enabled.')
+      setError('Enter how much to set aside from each paycheck, or turn saving up off.')
       return
     }
     if (draft.scheduleType === 'monthly' && (!draft.dueDay || Number(draft.dueDay) < 1 || Number(draft.dueDay) > 31)) {
@@ -335,6 +340,8 @@ export function RecurringSection({
       anchorDate: draft.scheduleType === 'biweekly' || draft.scheduleType === 'one-time' ? draft.anchorDate : undefined,
       setAsideEnabled: draft.kind === 'bill' ? draft.setAsideEnabled : undefined,
       setAsideAmount: draft.kind === 'bill' ? setAsideAmount : undefined,
+      // Money already saved stays with the bill when it is edited.
+      setAsideSaved: draft.kind === 'bill' ? editingTemplate?.setAsideSaved : undefined,
       isActive: editingTemplateId
         ? templates.find((template) => template.id === editingTemplateId)?.isActive ?? true
         : true,
@@ -783,33 +790,55 @@ export function RecurringSection({
                 <input
                   type="checkbox"
                   checked={draft.setAsideEnabled}
-                  onChange={(event) => setDraft({ ...draft, setAsideEnabled: event.target.checked })}
+                  onChange={(event) => {
+                    const enabled = event.target.checked
+                    setDraft((current) => ({
+                      ...current,
+                      setAsideEnabled: enabled,
+                      setAsideAmount: enabled && !current.setAsideAmount && suggestion ? suggestion.toFixed(2) : current.setAsideAmount,
+                    }))
+                  }}
                   className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
                 />
                 <span>
-                  <span className="block font-semibold">Set aside money each pay period</span>
+                  <span className="block font-semibold">Save up for this bill each paycheck</span>
                   <span className="mt-1 block text-sm leading-6 text-slate-400">
-                    Use this for large bills like rent, car insurance, or annual subscriptions so Leftly reserves money before the due date.
+                    Leftly sets a little aside from every paycheck and pays the bill from it when it is due, so the whole bill never lands on one paycheck.
                   </span>
                 </span>
               </label>
 
-              <Field label="Set aside amount">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={draft.setAsideAmount}
-                  onChange={(event) => setDraft({ ...draft, setAsideAmount: event.target.value })}
-                  placeholder="600"
-                  disabled={!draft.setAsideEnabled}
-                  className={!draft.setAsideEnabled ? 'opacity-60' : undefined}
-                />
-              </Field>
-
-              <p className="text-sm leading-6 text-slate-400">
-                Example: Rent is $1,200 monthly, set aside $600 from each biweekly check. This reserves cash now so the bill is easier to pay later.
-              </p>
+              {draft.setAsideEnabled ? (
+                <>
+                  <Field label="Amount from each paycheck">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={draft.setAsideAmount}
+                      onChange={(event) => setDraft({ ...draft, setAsideAmount: event.target.value })}
+                      placeholder={suggestion ? suggestion.toFixed(2) : '600'}
+                    />
+                  </Field>
+                  {suggestion ? (
+                    <p className="text-sm leading-6 text-slate-400">
+                      To cover {formatCurrency(Number(draft.amount))} {scheduleTypeLabels[draft.scheduleType].toLowerCase()} on a {payCadence} paycheck, set aside about{' '}
+                      <button
+                        type="button"
+                        className="font-semibold text-cyan-300 underline underline-offset-2"
+                        onClick={() => setDraft((current) => ({ ...current, setAsideAmount: suggestion.toFixed(2) }))}
+                      >
+                        {formatCurrency(suggestion)}
+                      </button>{' '}
+                      each paycheck.
+                    </p>
+                  ) : null}
+                  {editingTemplate && (editingTemplate.setAsideSaved ?? 0) > 0 ? (
+                    <p className="text-sm leading-6 text-emerald-200">Saved so far from earlier paychecks: {formatCurrency(editingTemplate.setAsideSaved ?? 0)}</p>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           ) : null}
 
@@ -907,7 +936,7 @@ export function RecurringSection({
                         <ItemRow
                           key={template.id}
                           title={template.name}
-                          subtitle={`${scheduleLabel}${isSetAside ? ' · Set-aside' : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
+                          subtitle={`${scheduleLabel}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
                           amount={formatCurrency(template.amount)}
                           status={!template.isActive ? 'Inactive' : template.kind === 'bill' ? undefined : 'Planned'}
                           statusTone={template.isActive ? 'default' : 'muted'}

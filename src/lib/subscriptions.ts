@@ -195,8 +195,9 @@ export function detectSubscriptionCandidates(expenses: Expense[], existing: Subs
 
 export type SubscriptionCharge = { subscriptionId: string; name: string; amount: number; date: string }
 
+/** Letters and digits in any alphabet, lower case ("X", "云音乐" and "Planet Fitness" all keep a key). */
 function nameKey(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 }
 
 /**
@@ -225,8 +226,10 @@ export function subscriptionChargesInPeriod(
   const available = entered.map((item) => ({ key: nameKey(item.name), amount: item.amount, used: false }))
   const covers = (item: (typeof available)[number], renewal: SubscriptionCharge) => {
     const key = nameKey(renewal.name)
-    if (item.used || key.length < 3 || item.key.length < 3) return false
+    if (item.used || !key || !item.key) return false
     if (item.key === key) return true
+    // A looser match (one name inside the other) needs a few characters and the same price.
+    if (key.length < 3 || item.key.length < 3) return false
     const samePrice = typeof item.amount === 'number' && Math.abs(item.amount - renewal.amount) < 1
     return samePrice && (item.key.includes(key) || key.includes(item.key))
   }

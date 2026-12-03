@@ -56,6 +56,13 @@ describe('the paycheck matches the spreadsheet', () => {
     expect(charges.map((charge) => charge.date)).toEqual(['2026-12-15'])
   })
 
+  it('short and non-Latin names match exactly, so they are not counted twice', () => {
+    const short = sub('X', 8, '2026-12-10')
+    const music = sub('云音乐', 4.99, '2026-12-11')
+    expect(subscriptionChargesInPeriod([short, music], period, [spend('X', 8), spend('云音乐', 4.99)])).toEqual([])
+    expect(subscriptionChargesInPeriod([short, music], period)).toHaveLength(2)
+  })
+
   it('a different purchase with a similar name does not cancel a renewal', () => {
     const tv = sub('Apple TV', 9.99, '2026-12-10')
     expect(subscriptionChargesInPeriod([tv], period, [spend('Apple', 1.29)])).toHaveLength(1)

@@ -477,6 +477,37 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: /^Mark .* unpaid$/ })).toHaveCount(0)
   })
 
+  test('a subscription that is also a repeating item is listed once when starting the next paycheck', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    const inNext = await page.evaluate((end) => {
+      const [y, m, d] = end.split('-').map(Number)
+      const date = new Date(y, m - 1, d + 3)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    }, endDate)
+    // The demo plans $80 of gas every paycheck; the same gas also entered as a subscription.
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await page.getByRole('button', { name: /Add subscription/ }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Gas')
+    await dialog.getByLabel('Price each time').fill('80')
+    await dialog.getByLabel(/Next renewal/).fill(inNext)
+    await dialog.getByRole('button', { name: 'Add subscription' }).click()
+
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+    const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
+    await expect(comingIn.getByRole('checkbox', { name: 'Add Gas' })).toBeVisible()
+    await expect(comingIn.getByText('Subscriptions renewing')).toHaveCount(0)
+    // Unticked, the subscription is what comes out, so it shows.
+    await comingIn.getByRole('checkbox', { name: 'Add Gas' }).uncheck()
+    await expect(comingIn.getByText('Subscriptions renewing')).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

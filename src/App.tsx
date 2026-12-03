@@ -115,7 +115,8 @@ import { reinsertAt } from './lib/undo'
 import { closeTopOverlay } from './lib/overlayStack'
 import { localToday } from './lib/accounts'
 import { AccountsSection } from './components/AccountsSection'
-import { ActivitySection } from './components/ActivitySection'
+import { MoneyOutSection } from './components/MoneyOutSection'
+import { buildMoneyOutLines, type MoneyOutFilter } from './lib/moneyOut'
 import { loadLastExpenseAccountId, saveLastExpenseAccountId } from './lib/storage'
 import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
@@ -160,7 +161,7 @@ import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
 
 type MainTabKey = 'overview' | 'quick-add' | 'activity' | 'plans' | 'more'
-type MoreMenuKey = 'income' | 'cashflow' | 'recurring' | 'history' | 'accounts' | 'bill' | 'expense' | 'categories' | 'goals' | 'debt' | 'upcoming' | 'trends' | 'import' | 'subscriptions' | 'data' | 'help'
+type MoreMenuKey = 'income' | 'cashflow' | 'recurring' | 'history' | 'accounts' | 'categories' | 'goals' | 'debt' | 'upcoming' | 'trends' | 'import' | 'subscriptions' | 'data' | 'help'
 type TabKey = MainTabKey | MoreMenuKey
 type OverlayKey = Extract<TabKey, 'quick-add' | 'more'>
 type ContentTabKey = Exclude<TabKey, OverlayKey>
@@ -326,20 +327,12 @@ const categoryOrderOptions: Array<{ value: CategoryOrderMode; label: string }> =
   { value: 'custom', label: 'Custom order' },
 ]
 
-const tabLabels: Array<{ key: TabKey; label: string }> = [
+// The computer gets the phone's tabs (Proposal 03, release 2); everything else lives under More.
+const tabLabels: Array<{ key: MainTabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
-  { key: 'quick-add', label: 'Quick Add' },
-  { key: 'activity', label: 'Transactions' },
+  { key: 'activity', label: 'Money Out' },
   { key: 'plans', label: 'Plans' },
-  { key: 'income', label: 'Paycheck' },
-  { key: 'accounts', label: 'Accounts' },
-  { key: 'bill', label: 'Bills' },
-  { key: 'expense', label: 'Expenses' },
-  { key: 'categories', label: 'Categories' },
-  { key: 'recurring', label: 'Bill Plan' },
-  { key: 'history', label: 'History' },
   { key: 'more', label: 'More' },
-  { key: 'data', label: 'Data & backup' },
 ]
 
 // Keep this order explicit so a future preference can reorder More without changing the screen model.
@@ -395,19 +388,9 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
     helper: 'Checking, savings, credit cards and cash, with your net worth.',
   },
   {
-    key: 'expense',
-    label: 'Expenses',
-    helper: 'Review, edit, or delete spending from this pay period.',
-  },
-  {
     key: 'categories',
     label: 'Categories',
     helper: 'Review where bills and spending are grouped.',
-  },
-  {
-    key: 'bill',
-    label: 'Bills',
-    helper: 'Review and manage one-time bills.',
   },
   {
     key: 'data',
@@ -424,7 +407,7 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
 const tabScreenLabels: Record<TabKey, string> = {
   overview: 'Overview',
   'quick-add': 'Quick Add',
-  activity: 'Transactions',
+  activity: 'Money Out',
   income: 'Paycheck',
   accounts: 'Accounts',
   plans: 'Plans',
@@ -435,8 +418,6 @@ const tabScreenLabels: Record<TabKey, string> = {
   debt: 'Debt payoff',
   upcoming: 'Upcoming',
   trends: 'Trends & habits',
-  bill: 'Bills',
-  expense: 'Expenses',
   categories: 'Categories',
   recurring: 'Bill Plan',
   history: 'History',
@@ -491,6 +472,10 @@ function getInitialActiveTab(): ContentTabKey {
   }
 
   const savedTab = loadActiveTab()
+  // Bills and Expenses became part of Money Out (Proposal 03, release 2).
+  if (savedTab === 'bill' || savedTab === 'expense') {
+    return 'activity'
+  }
   if (!isValidTabKey(savedTab)) {
     return 'overview'
   }
@@ -646,6 +631,7 @@ function App() {
   const overlayTriggerRef = useRef<HTMLElement | null>(null)
   const hasMountedScreenTransitionRef = useRef(false)
   const [activeTab, setActiveTab] = useState<ContentTabKey>(getInitialActiveTab)
+  const [moneyOutFilter, setMoneyOutFilter] = useState<MoneyOutFilter>('all')
   const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(null)
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -1078,6 +1064,12 @@ function App() {
     [bills, expenses, payPeriod, subscriptions],
   )
 
+  // One Money Out list; its lines add up to the same money out as the Overview.
+  const moneyOutLines = useMemo(
+    () => buildMoneyOutLines(bills, expenses, subscriptionCharges, allocateSetAsideCoverage(bills, expenses, readSetAsideReserves(recurringTemplates))),
+    [bills, expenses, recurringTemplates, subscriptionCharges],
+  )
+
   const totals = useMemo(() => {
     const income = payPeriod?.income ?? 0
     const result = calculatePayPeriodTotals({ income }, bills, expenses, readSetAsideReserves(recurringTemplates), sumCharges(subscriptionCharges))
@@ -1237,8 +1229,6 @@ function App() {
   const recentActivity = useMemo(() => buildRecentActivity(bills, expenses), [bills, expenses])
   const recurringBills = useMemo(() => bills.filter((bill) => bill.source === 'recurring'), [bills])
   const recurringBillSummary = useMemo(() => summarizeBillPayments(recurringBills), [recurringBills])
-  const oneTimeBills = useMemo(() => bills.filter((bill) => bill.source !== 'recurring'), [bills])
-  const oneTimeBillSummary = useMemo(() => summarizeBillPayments(oneTimeBills), [oneTimeBills])
   const billPaymentSummary = useMemo(() => summarizeBillPayments(bills), [bills])
   const dueSoonBills = useMemo<DueSoonBillRow[]>(() => {
     if (!payPeriod) {
@@ -1324,16 +1314,6 @@ function App() {
   const quickAddSuggestions = useMemo(
     () => buildQuickAddSuggestions({ activeExpenses: expenses, payPeriodHistory, currentCategories: allCategories }),
     [allCategories, expenses, payPeriodHistory],
-  )
-
-  const manualExpenses = useMemo(
-    () => expenses.filter((expense) => expense.source !== 'recurring'),
-    [expenses],
-  )
-
-  const manualExpenseTotal = useMemo(
-    () => manualExpenses.reduce((sum, expense) => sum + expense.amount, 0),
-    [manualExpenses],
   )
 
   const quickAddCategorySuggestions = useMemo(() => {
@@ -1470,7 +1450,7 @@ function App() {
 
   function handleInsightAction(action: InsightAction) {
     if (action === 'forecast') openForecast()
-    else if (action === 'bills') setActiveTab(dueSoonBills.some((item) => item.bill.source !== 'recurring') ? 'bill' : 'recurring')
+    else if (action === 'bills') openMoneyOut('bills')
     else setActiveTab('categories')
   }
 
@@ -1933,6 +1913,11 @@ function App() {
     return true
   }
 
+  function openMoneyOut(filter: MoneyOutFilter = 'all') {
+    setMoneyOutFilter(filter)
+    setActiveTab('activity')
+  }
+
   function handleQuickAddBill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBillError('')
@@ -1942,8 +1927,8 @@ function App() {
 
     setBillDraft({ name: '', amount: '', dueDate: '', category: billDraft.category })
     setBillStatus('Bill added.')
-    // Stay on the Bills screen when the sheet was opened from there; otherwise show the result on Overview.
-    if (activeTab !== 'bill') setActiveTab('overview')
+    // Stay on Money Out when the sheet was opened from there; otherwise show the result on Overview.
+    if (activeTab !== 'activity') setActiveTab('overview')
     setActiveOverlay(null)
     window.setTimeout(() => overlayTriggerRef.current?.focus(), 0)
   }
@@ -3513,9 +3498,8 @@ function App() {
 
   // The More menu is grouped so fifteen screens are easy to scan. On a computer the top bar already
   // holds some of them, so those are hidden from the menu there (they still show on a phone).
-  const desktopBarKeys = new Set<string>(tabLabels.map((tab) => tab.key))
   const moreMenuGroups: Array<{ title: string; keys: MoreMenuKey[] }> = [
-    { title: 'This pay period', keys: ['income', 'bill', 'expense', 'categories', 'recurring', 'import'] },
+    { title: 'This pay period', keys: ['income', 'categories', 'recurring', 'import'] },
     { title: 'Your money', keys: ['accounts', 'goals', 'debt', 'subscriptions'] },
     { title: 'Look ahead and back', keys: ['upcoming', 'trends', 'history'] },
     { title: 'App', keys: ['data', 'help'] },
@@ -3526,9 +3510,8 @@ function App() {
       {moreMenuGroups.map((group) => {
         const items = group.keys.map((key) => moreMenuItems.find((item) => item.key === key)).filter((item): item is (typeof moreMenuItems)[number] => Boolean(item))
         if (items.length === 0) return null
-        const allOnDesktopBar = items.every((item) => desktopBarKeys.has(item.key))
         return (
-          <section key={group.title} aria-label={group.title} className={allOnDesktopBar ? 'md:hidden' : undefined}>
+          <section key={group.title} aria-label={group.title}>
             <h3 className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">{group.title}</h3>
             <div className="grid gap-3">
               {items.map((item) => {
@@ -3540,7 +3523,7 @@ function App() {
                     ref={isFirst ? moreFirstItemRef : undefined}
                     type="button"
                     onClick={() => openMoreScreen(item.key)}
-                    className={`leftly-more-menu-card ${desktopBarKeys.has(item.key) ? 'md:hidden' : ''}`}
+                    className="leftly-more-menu-card"
                   >
                     <div className="min-w-0">
                       <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
@@ -3573,34 +3556,27 @@ function App() {
             </div>
           </header>
 
-        <div className="mt-4 hidden flex-col gap-3 sm:mt-5 sm:gap-3 md:flex">
-          <div className="no-scrollbar -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0">
-            <div className="flex min-w-max flex-nowrap gap-2 sm:min-w-0 sm:flex-wrap">
+        <nav aria-label="Main" className="mx-auto mt-4 hidden w-full max-w-5xl items-center justify-between gap-3 sm:mt-5 md:flex">
+          <div className="flex flex-wrap gap-2">
             {tabLabels.map((tab) => (
               <TabButton
                 key={tab.key}
                 label={tab.label}
-                active={tab.key === 'quick-add' ? activeOverlay === 'quick-add' : tab.key === 'more' ? activeOverlay === 'more' : activeTab === tab.key}
-                disabled={tab.key === 'quick-add' && !payPeriod}
+                active={activeBottomNavTab === tab.key}
                 onClick={() => {
-                  if (tab.key === 'quick-add') {
-                    openQuickAddExpense()
-                    return
-                  }
-
                   if (tab.key === 'more') {
                     openMoreMenu()
                     return
                   }
-
-                  setActiveTab(tab.key)
+                  if (tab.key !== 'quick-add') setActiveTab(tab.key)
                 }}
               />
             ))}
-            </div>
           </div>
-
-        </div>
+          <button type="button" onClick={openQuickAddExpense} disabled={!payPeriod} className="button-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-50">
+            + Add expense
+          </button>
+        </nav>
 
         <section className={`mx-auto w-full max-w-5xl ${isFirstRun ? 'mt-2 sm:mt-3' : 'mt-4 sm:mt-5'}`}>
           <div className={`leftly-screen-stage leftly-screen-stage-${screenTransitionPhase}`}>
@@ -3850,7 +3826,7 @@ function App() {
                         </div>
                       ) : <p className="mt-3 text-sm text-slate-400">Activity will appear after you add a bill or expense.</p>}
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setActiveTab('bill')} className="button-secondary w-full sm:w-auto">Review bills</button>
+                        <button type="button" onClick={() => openMoneyOut('bills')} className="button-secondary w-full sm:w-auto">Review bills</button>
                       </div>
                     </section>
 
@@ -3962,88 +3938,23 @@ function App() {
             </SectionShell>
           ) : null}
 
-          {activeTab === 'bill' ? (
-            <SectionShell title="Bills" description="Review and manage one-time bills in the current pay period.">
-              <MoreBackBar onBack={openMoreMenu} />
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm leading-6 text-slate-400">
-                    One-time bills for this pay period. Regular bills live in Bill Plan.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {payPeriod ? <Badge muted>{formatDateRangeLabel(payPeriod.startDate, payPeriod.endDate)}</Badge> : <Badge muted>No active pay period</Badge>}
-                    <Badge muted>{oneTimeBills.length} bill{oneTimeBills.length === 1 ? '' : 's'}</Badge>
-                    {oneTimeBills.length > 0 ? <Badge muted>{formatCurrency(oneTimeBillSummary.totalAmount)}</Badge> : null}
-                  </div>
-                  <div className="grid gap-2 sm:flex sm:shrink-0">
-                    <button type="button" onClick={openQuickAddBill} disabled={!payPeriod} className="button-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
-                      Add bill
-                    </button>
-                    <button type="button" onClick={() => setActiveTab('recurring')} className="button-secondary w-full sm:w-auto">
-                      Open Bill Plan
-                    </button>
-                  </div>
-                </div>
-
-                <div className="leftly-shell-soft p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">Existing one-time bills</p>
-                      <p className="mt-1 text-sm leading-6 text-slate-400">
-                        Review unusual bills for this pay period, then edit, delete, or mark them paid here.
-                      </p>
-                    </div>
-                    {oneTimeBills.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        <Badge muted>{oneTimeBillSummary.unpaidCount} unpaid</Badge>
-                        <Badge muted>{oneTimeBillSummary.paidCount} paid</Badge>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {billStatus ? (
-                    <div className="mt-4">
-                      <SuccessMessage>{billStatus}</SuccessMessage>
-                    </div>
-                  ) : null}
-
-                  {oneTimeBills.length > 0 ? (
-                    <div className="mt-4 grid gap-2.5">
-                      {oneTimeBills.map((bill) => (
-                        <ItemRow
-                          key={bill.id}
-                          title={bill.name}
-                          subtitle={`Due ${formatCompactDateLabel(bill.dueDate)} · ${bill.category}${isCarriedOverBill(bill) ? ' · Carried over' : ''}${bill.isEstimate ? ' · Estimate' : ''}`}
-                          amount={formatCurrency(bill.amount)}
-                          status={bill.isPaid ? (bill.paidDate ? `Paid ${formatCompactDateLabel(bill.paidDate)}` : 'Paid') : 'Unpaid'}
-                          statusTone={bill.isPaid ? 'success' : 'warning'}
-                          onOpen={() => startEditBill(bill)}
-                          openLabel={`Edit bill ${bill.name}`}
-                          quickAction={<PaidToggle isPaid={bill.isPaid} name={bill.name} onToggle={() => toggleBillPaid(bill.id)} />}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-4">
-                      <EmptyState title="No bills yet" text="Add a bill here, or use Bill Plan for regular bills." compact />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </SectionShell>
-          ) : null}
-
           {activeTab === 'activity' ? (
-            <SectionShell title="Transactions" description="Every dollar out this pay period, by day.">
-              <ActivitySection
-                bills={bills}
-                expenses={expenses}
+            <SectionShell title="Money Out" description="Every bill, expense and subscription coming out of this paycheck. Tick a bill when you pay it.">
+              <MoneyOutSection
+                lines={moneyOutLines}
                 accounts={accounts}
+                filter={moneyOutFilter}
+                onFilterChange={setMoneyOutFilter}
                 hasPayPeriod={Boolean(payPeriod)}
+                status={billStatus}
                 formatCurrency={formatCurrency}
+                formatDate={formatCompactDateLabel}
                 onEditBill={startEditBill}
                 onEditExpense={startEditExpense}
+                onToggleBillPaid={toggleBillPaid}
+                onOpenSubscriptions={() => setActiveTab('subscriptions')}
                 onAddExpense={openQuickAddExpense}
+                onAddBill={openQuickAddBill}
               />
             </SectionShell>
           ) : null}
@@ -4178,67 +4089,6 @@ function App() {
                 onOpenSubscriptions={() => setActiveTab('subscriptions')}
                 formatCurrency={formatCurrency}
               />
-            </SectionShell>
-          ) : null}
-
-          {activeTab === 'expense' ? (
-            <SectionShell title="Expenses" description="Review and manage spending in the current pay period.">
-              <MoreBackBar onBack={openMoreMenu} />
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm leading-6 text-slate-400">
-                    Add expense is the everyday path. Use this screen to review, edit, or clean up entries.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {payPeriod ? <Badge muted>{formatDateRangeLabel(payPeriod.startDate, payPeriod.endDate)}</Badge> : <Badge muted>No active pay period</Badge>}
-                    <Badge muted>{manualExpenses.length} item{manualExpenses.length === 1 ? '' : 's'}</Badge>
-                    {manualExpenses.length > 0 ? <Badge muted>{formatCurrency(manualExpenseTotal)}</Badge> : null}
-                    <button type="button" onClick={openQuickAddExpense} disabled={!payPeriod} className="button-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
-                      Add expense
-                    </button>
-                  </div>
-                </div>
-
-                <div className="leftly-shell-soft p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">Existing manual expenses</p>
-                      <p className="mt-1 text-sm leading-6 text-slate-400">
-                        Tap an expense to edit or delete it.
-                      </p>
-                    </div>
-                    {manualExpenses.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        <Badge muted>{manualExpenses.length} logged</Badge>
-                        <Badge muted>{formatCurrency(manualExpenseTotal)} total</Badge>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {manualExpenses.length > 0 ? (
-                    <div className="mt-4 grid gap-2.5">
-                      {manualExpenses.map((expense) => (
-                        <ItemRow
-                          key={expense.id}
-                          title={expense.name}
-                          subtitle={`${formatCompactDateLabel(expense.date)} · ${expense.category}`}
-                          amount={formatCurrency(expense.amount)}
-                          onOpen={() => startEditExpense(expense)}
-                          openLabel={`Edit expense ${expense.name}`}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-4">
-                      <EmptyState
-                        title="No expenses yet"
-                        text="Add your first expense to start tracking spending."
-                        compact
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
             </SectionShell>
           ) : null}
 

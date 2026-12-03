@@ -16,14 +16,8 @@ test.beforeEach(async ({ page }) => {
 
 async function loadDemo(page: Page) {
   await page.goto('/')
-  const onPhone = (page.viewportSize()?.width ?? 0) < 768
-  if (onPhone) {
-    await openMore(page)
-    await clickMenu(page, 'Data & backup')
-  } else {
-    // On a computer the top bar already holds Data & backup.
-    await page.getByRole('button', { name: 'Data & backup', exact: true }).first().click()
-  }
+  await openMore(page)
+  await clickMenu(page, 'Data & backup')
   await page.getByRole('button', { name: 'Load demo data' }).click()
   await page.getByRole('button', { name: 'Load demo and replace local data' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -125,8 +119,7 @@ test.describe('phone', () => {
 
   test('bill form can be filled in and saved, and the notice clears itself', async ({ page }) => {
     await loadDemo(page)
-    await openMore(page)
-    await clickMenu(page, 'Bills')
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
     await page.getByRole('button', { name: 'Add bill' }).first().click()
     const dialog = page.getByRole('dialog')
     await expectDialogFitsScreen(page)
@@ -160,7 +153,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: /^Import 1/ }).click()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expectNothingWiderThanScreen(page)
-    await page.getByRole('button', { name: 'Go to Transactions' }).click()
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
     await expectNothingWiderThanScreen(page)
     // Small phones too: fonts differ between machines, so test with little room to spare.
     await page.setViewportSize({ width: 320, height: 720 })
@@ -411,6 +404,40 @@ test.describe('phone', () => {
     expect(Math.round((value('Money in') - out) * 100) / 100).toBe(value('Money left over'))
   })
 
+  test('Money Out lists everything leaving the paycheck, adds up to the Overview, and filters', async ({ page }) => {
+    await loadDemo(page)
+    const heroRows = await page.locator('.leftly-hero dl > div').evaluateAll((nodes) =>
+      nodes.map((node) => [node.querySelector('dt')?.textContent ?? '', Number((node.querySelector('dd')?.textContent ?? '').replace(/[^0-9.]/g, ''))]),
+    )
+    const heroOut = heroRows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
+
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    const total = Number(((await page.getByTestId('money-out-total').textContent()) ?? '').replace(/[^0-9.]/g, ''))
+    expect(total).toBe(Math.round(heroOut * 100) / 100)
+    for (const group of ['Bills', 'Spending']) await expect(page.getByRole('region', { name: group })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+
+    // Bills filter: only bills, each with a Paid tick that works from the list.
+    await page.getByRole('button', { name: 'Spending', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Bills' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Bills', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Spending' })).toHaveCount(0)
+    const tick = page.getByRole('button', { name: /^Mark .* paid$/ }).first()
+    const label = (await tick.getAttribute('aria-label')) ?? ''
+    await tick.click()
+    await expect(page.getByRole('button', { name: label.replace(/ paid$/, ' unpaid') })).toBeVisible()
+
+    // Search finds a line; an old saved Bills screen opens Money Out.
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await page.getByLabel('Search money out').fill('zzz-nothing')
+    await expect(page.getByText('Nothing matches')).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 720 })
+    await expectNothingWiderThanScreen(page)
+    await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'bill'))
+    await page.reload()
+    await expect(page.getByTestId('money-out-total')).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)
@@ -437,11 +464,28 @@ test.describe('short desktop window', () => {
 
   test('savings goal form buttons stay reachable', async ({ page }) => {
     await loadDemo(page)
-    await page.getByRole('button', { name: 'More', exact: true }).first().click()
+    await openMore(page)
     await clickMenu(page, 'Savings goals')
     await page.getByRole('button', { name: 'Add goal' }).first().click()
     await expectDialogFitsScreen(page)
     await expectReachable(page, 'Cancel')
     await expectReachable(page, 'Add goal')
+  })
+
+  test('the computer has the same four tabs as the phone, and More holds the rest', async ({ page }) => {
+    await loadDemo(page)
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
+    await expect(nav.getByRole('button')).toHaveText(['Overview', 'Money Out', 'Plans', 'More', '+ Add expense'])
+    await nav.getByRole('button', { name: 'Money Out' }).click()
+    await expect(page.getByTestId('money-out-total')).toBeVisible()
+    await expect(nav.getByRole('button', { name: 'Money Out' })).toHaveAttribute('aria-pressed', 'true')
+    await nav.getByRole('button', { name: 'More' }).click()
+    for (const item of ['Paycheck', 'Bill Plan', 'Categories', 'Accounts', 'History', 'Data & backup']) {
+      await expect(page.locator('.leftly-more-menu-card:visible', { hasText: item }).first()).toBeVisible()
+    }
+    await clickMenu(page, 'Bill Plan')
+    // A screen opened from More keeps More highlighted.
+    await expect(nav.getByRole('button', { name: 'More' })).toHaveAttribute('aria-pressed', 'true')
+    await expectNoSideScroll(page)
   })
 })

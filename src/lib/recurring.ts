@@ -174,7 +174,7 @@ export function formatRecurringScheduleLabel(
   }
 
   if (template.frequency === 'every-pay-period') {
-    return 'Every pay period'
+    return 'Every paycheck'
   }
 
   const scheduleType = normalizeRecurringScheduleType(template)
@@ -373,11 +373,11 @@ export function buildRecurringPreview({ templates, period }: { templates: Recurr
         name: `${template.name} set-aside`,
         amount: template.setAsideAmount ?? 0,
         category: template.category,
-        dateLabel: 'Every pay period',
+        dateLabel: 'Every paycheck',
         frequency: 'every-pay-period',
         planName: normalizeRecurringPlanName(template.planName),
         scheduleType: normalizeRecurringScheduleType(template),
-        scheduleLabel: 'Every pay period',
+        scheduleLabel: 'Every paycheck',
         occurrenceLabel: 'This pay period',
         isSetAside: true,
       })

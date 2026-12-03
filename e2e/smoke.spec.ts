@@ -385,6 +385,32 @@ test.describe('phone', () => {
     await expect(page.getByText(/Saving \$525\.00 each paycheck/).first()).toBeVisible()
   })
 
+  test('Overview shows the math line by line and it adds up, subscriptions included', async ({ page }) => {
+    await loadDemo(page)
+    // A subscription renewing tomorrow comes out of this paycheck.
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await page.getByRole('button', { name: /Add subscription/ }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Streamy')
+    await dialog.getByLabel('Price each time').fill('9.99')
+    const tomorrow = await page.evaluate(() => {
+      const date = new Date(Date.now() + 86_400_000)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    })
+    await dialog.getByLabel(/Next renewal/).fill(tomorrow)
+    await dialog.getByRole('button', { name: 'Add subscription' }).click()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+
+    const rows = await page.locator('.leftly-hero dl > div').evaluateAll((nodes) =>
+      nodes.map((node) => [node.querySelector('dt')?.textContent ?? '', Number((node.querySelector('dd')?.textContent ?? '').replace(/[^0-9.]/g, ''))]),
+    )
+    const value = (label: string) => rows.find(([name]) => name === label)?.[1] as number
+    expect(value('Subscriptions')).toBe(9.99)
+    const out = rows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
+    expect(Math.round((value('Money in') - out) * 100) / 100).toBe(value('Money left over'))
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

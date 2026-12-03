@@ -52,7 +52,7 @@ const scheduleTypeLabels: Record<RecurringFrequency, string> = {
   monthly: 'Monthly',
   weekly: 'Weekly',
   biweekly: 'Biweekly',
-  'every-pay-period': 'Every pay period',
+  'every-pay-period': 'Every paycheck (a share, like $525 of rent)',
   'one-time': 'One-time (a single date)',
 }
 

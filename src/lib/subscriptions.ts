@@ -192,3 +192,37 @@ export function detectSubscriptionCandidates(expenses: Expense[], existing: Subs
   }
   return candidates.sort((a, b) => b.amount - a.amount).slice(0, 8)
 }
+
+export type SubscriptionCharge = { subscriptionId: string; name: string; amount: number; date: string }
+
+function nameKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/**
+ * Subscription renewals inside a pay period: they come out of that paycheck like any bill (Proposal 03).
+ * Counts forward from the saved renewal date. A renewal already entered as a bill or an expense with the same
+ * name (say an "Xbox Game Pass" expense) is left out, so it is never counted twice.
+ */
+export function subscriptionChargesInPeriod(
+  subscriptions: readonly Subscription[],
+  period: { startDate: string; endDate: string } | null,
+  entered: ReadonlyArray<{ name: string }> = [],
+): SubscriptionCharge[] {
+  if (!period) return []
+  const enteredKeys = entered.map((item) => nameKey(item.name)).filter((key) => key.length >= 3)
+  const alreadyEntered = (name: string) => {
+    const key = nameKey(name)
+    return key.length >= 3 && enteredKeys.some((other) => other === key || other.includes(key) || key.includes(other))
+  }
+  const charges: SubscriptionCharge[] = []
+  for (const subscription of subscriptions) {
+    if (!subscription.active || !(subscription.amount > 0) || alreadyEntered(subscription.name)) continue
+    for (let count = 0; count < 1200; count += 1) {
+      const date = addCycles(subscription.renewsOn, subscription.cycle, count)
+      if (!date || date > period.endDate) break
+      if (date >= period.startDate) charges.push({ subscriptionId: subscription.id, name: subscription.name, amount: subscription.amount, date })
+    }
+  }
+  return charges.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name))
+}

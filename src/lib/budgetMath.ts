@@ -22,6 +22,8 @@ export function calculatePayPeriodTotals(
   bills: readonly Bill[],
   expenses: readonly Expense[],
   reserves: SetAsideReserves = {},
+  /** Subscription renewals inside the pay period, in dollars (see subscriptionChargesInPeriod). */
+  subscriptionCharges = 0,
 ): PayPeriodTotals {
   const totalBills = sumCents(bills.map((bill) => bill.amount))
   const paidBills = sumCents(bills.filter((bill) => bill.isPaid).map((bill) => bill.amount))
@@ -30,8 +32,9 @@ export function calculatePayPeriodTotals(
   const totalSetAsides = sumCents(expenses.filter((expense) => expense.setAsideForTemplateId).map((expense) => expense.amount))
   const coveredBySetAside = sumCents(allocateSetAsideCoverage(bills, expenses, reserves).values())
   const income = toCents(period.income)
-  const safeToSpend = income - totalBills - totalExpenses + coveredBySetAside
-  const leftover = income - unpaidBills - paidBills - totalExpenses + coveredBySetAside
+  const subscriptions = toCents(subscriptionCharges)
+  const safeToSpend = income - totalBills - totalExpenses + coveredBySetAside - subscriptions
+  const leftover = income - unpaidBills - paidBills - totalExpenses + coveredBySetAside - subscriptions
 
   return {
     totalBills: totalBills / 100,
@@ -40,6 +43,7 @@ export function calculatePayPeriodTotals(
     totalExpenses: totalExpenses / 100,
     totalSetAsides: totalSetAsides / 100,
     coveredBySetAside: coveredBySetAside / 100,
+    subscriptionCharges: subscriptions / 100,
     safeToSpend: safeToSpend / 100,
     leftover: leftover / 100,
   }

@@ -136,7 +136,7 @@ import { buildTrends } from './lib/trends'
 import { buildUpcoming, UPCOMING_CARD_DAYS, UPCOMING_SCREEN_DAYS } from './lib/upcoming'
 import { summarizeDebts, type Debt } from './lib/debt'
 import { summarizeGoals, type SavingsGoal } from './lib/goals'
-import { detectSubscriptionCandidates, type Subscription } from './lib/subscriptions'
+import { detectSubscriptionCandidates, subscriptionChargesInPeriod, type Subscription, type SubscriptionCharge } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
 import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
@@ -553,12 +553,17 @@ function getUpcomingRecurringBills(templates: RecurringItemTemplate[], bills: Bi
   return templates.filter((template) => template.isActive && template.kind === 'bill' && !presentTemplateIds.has(template.id))
 }
 
+function sumCharges(charges: readonly SubscriptionCharge[]) {
+  return Math.round(charges.reduce((sum, charge) => sum + charge.amount * 100, 0)) / 100
+}
+
 function createPayPeriodSnapshot(
   period: BudgetPeriod,
   bills: Bill[],
   expenses: Expense[],
   categoryTargets: CategoryTargets,
   reserves: SetAsideReserves = {},
+  subscriptionTotal = 0,
 ): PayPeriodSnapshot {
   const archivedAt = new Date().toISOString()
 
@@ -575,7 +580,7 @@ function createPayPeriodSnapshot(
     bills: bills.map((bill) => ({ ...bill })),
     expenses: expenses.map((expense) => ({ ...expense })),
     categoryTargets: { ...categoryTargets },
-    totals: calculatePayPeriodTotals(period, bills, expenses, reserves),
+    totals: calculatePayPeriodTotals(period, bills, expenses, reserves, subscriptionTotal),
     createdAt: archivedAt,
     archivedAt,
   }
@@ -1067,9 +1072,15 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [categoryStatus])
 
+  // Subscription renewals inside this pay period come out of the paycheck like bills (Proposal 03).
+  const subscriptionCharges = useMemo(
+    () => subscriptionChargesInPeriod(subscriptions, payPeriod, [...bills, ...expenses]),
+    [bills, expenses, payPeriod, subscriptions],
+  )
+
   const totals = useMemo(() => {
     const income = payPeriod?.income ?? 0
-    const result = calculatePayPeriodTotals({ income }, bills, expenses, readSetAsideReserves(recurringTemplates))
+    const result = calculatePayPeriodTotals({ income }, bills, expenses, readSetAsideReserves(recurringTemplates), sumCharges(subscriptionCharges))
 
     return {
       income,
@@ -1079,10 +1090,11 @@ function App() {
       totalExpenses: result.totalExpenses,
       totalSetAside: result.totalSetAsides,
       coveredBySetAside: result.coveredBySetAside ?? 0,
+      subscriptionCharges: result.subscriptionCharges ?? 0,
       leftover: result.leftover,
       safeToSpend: result.safeToSpend,
     }
-  }, [bills, expenses, payPeriod, recurringTemplates])
+  }, [bills, expenses, payPeriod, recurringTemplates, subscriptionCharges])
 
   const categorySummaries = useMemo<CategorySummary[]>(() => {
     const itemsByCategory = new Map<BudgetCategory, BudgetItem[]>()
@@ -2513,7 +2525,7 @@ function App() {
       return false
     }
 
-    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets, readSetAsideReserves(recurringTemplates))
+    const snapshot = createPayPeriodSnapshot(payPeriod, bills, expenses, categoryTargets, readSetAsideReserves(recurringTemplates), sumCharges(subscriptionCharges))
     if (!addPayPeriodSnapshot(snapshot)) {
       setPayPeriodError('Leftly could not save the current pay period to History. Your active pay period was not changed.')
       setIncomeSuccess('')

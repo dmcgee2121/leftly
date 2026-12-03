@@ -49,6 +49,19 @@ describe('the paycheck matches the spreadsheet', () => {
     const paused = { ...sub('Old', 9, '2026-12-10'), active: false }
     expect(subscriptionChargesInPeriod([weekly, paused], period).map((charge) => charge.date)).toEqual(['2026-12-08', '2026-12-15'])
   })
+
+  it('one entered payment covers one renewal, not every renewal of that subscription', () => {
+    const weekly = { ...sub('Paper', 3, '2026-12-01'), cycle: 'weekly' as const }
+    const charges = subscriptionChargesInPeriod([weekly], period, [spend('Paper', 3)])
+    expect(charges.map((charge) => charge.date)).toEqual(['2026-12-15'])
+  })
+
+  it('a different purchase with a similar name does not cancel a renewal', () => {
+    const tv = sub('Apple TV', 9.99, '2026-12-10')
+    expect(subscriptionChargesInPeriod([tv], period, [spend('Apple', 1.29)])).toHaveLength(1)
+    // Same price and a name that contains it: that is the renewal, entered by hand.
+    expect(subscriptionChargesInPeriod([tv], period, [spend('Apple TV+ monthly', 9.99)])).toHaveLength(0)
+  })
 })
 
 function totalCovered(bills: Bill[], expenses: Expense[]) {

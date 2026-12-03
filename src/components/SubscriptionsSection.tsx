@@ -140,7 +140,7 @@ export function SubscriptionsSection({
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-white">Your subscriptions</h3>
             <p className="mt-1 text-xs leading-5 text-slate-400">
-              A list to keep an eye on what you pay for. It does not change your budget. Regular bills belong in Bill Plan.
+              What you pay for that renews. A renewal that falls in your current pay period comes out of Safe to spend automatically, like a bill. If you also entered it as a bill or expense, it is only counted once.
             </p>
           </div>
           <button type="button" onClick={() => openNew()} className="leftly-pill shrink-0" aria-label="Add subscription">

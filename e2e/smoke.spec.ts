@@ -438,6 +438,45 @@ test.describe('phone', () => {
     await expect(page.getByTestId('money-out-total')).toBeVisible()
   })
 
+  test('starting the next paycheck shows what comes in by date, and nothing unticked or old is copied', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+
+    // The next paycheck starts the day after this one ends.
+    const dayAfter = await page.evaluate((end) => {
+      const [y, m, d] = end.split('-').map(Number)
+      const date = new Date(y, m - 1, d + 1)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    }, endDate)
+    await expect(page.getByLabel('Start date').first()).toHaveValue(dayAfter)
+
+    const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
+    await expect(comingIn).toBeVisible()
+    const boxes = comingIn.getByRole('checkbox')
+    expect(await boxes.count()).toBeGreaterThan(1)
+    const leftBefore = await page.getByTestId('next-paycheck-left-over').textContent()
+    const first = boxes.first()
+    const skipped = ((await first.getAttribute('aria-label')) ?? '').replace(/^Add /, '')
+    await first.uncheck()
+    await expect(page.getByTestId('next-paycheck-left-over')).not.toHaveText(leftBefore ?? '')
+    await expectNothingWiderThanScreen(page)
+
+    const promised = await page.getByTestId('next-paycheck-left-over').textContent()
+    await page.getByRole('button', { name: 'Review pay period' }).click()
+    await page.getByRole('button', { name: 'Start new pay period' }).click()
+    // The preview promised exactly what the new paycheck shows.
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    const left = await page.locator('.leftly-hero dl > div', { hasText: 'Money left over' }).locator('dd').textContent()
+    expect(left).toBe(promised)
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    // Unticked: not added. Old paid bills stay in History instead of being copied forward.
+    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Mark .* unpaid$/ })).toHaveCount(0)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

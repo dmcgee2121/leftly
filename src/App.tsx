@@ -117,6 +117,7 @@ import { localToday } from './lib/accounts'
 import { AccountsSection } from './components/AccountsSection'
 import { MoneyOutSection } from './components/MoneyOutSection'
 import { buildMoneyOutLines, type MoneyOutFilter } from './lib/moneyOut'
+import { buildNextPeriodItems, suggestNextPeriodDates } from './lib/nextPaycheck'
 import { loadLastExpenseAccountId, saveLastExpenseAccountId } from './lib/storage'
 import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
@@ -571,55 +572,10 @@ function createPayPeriodSnapshot(
   }
 }
 
-function getBillDedupKey(bill: Bill) {
-  const templateKey = bill.templateId ? `template:${bill.templateId}` : `name:${bill.name.trim().toLowerCase()}`
-  const amountKey = `amount:${bill.amount.toFixed(2)}`
-  const categoryKey = `category:${bill.category}`
-  const dueDateKey = `due:${bill.dueDate || ''}`
-  return [templateKey, amountKey, categoryKey, dueDateKey].join('|')
-}
-
-function cloneBillForCarryover(bill: Bill, sourcePayPeriodId: string): Bill {
-  return {
-    ...bill,
-    id: crypto.randomUUID(),
-    isPaid: false,
-    paidDate: null,
-    carriedOverFromPayPeriodId: sourcePayPeriodId,
-    notes: 'Carried over from previous pay period',
-  }
-}
-
 function isCarriedOverBill(bill: Bill) {
   return Boolean(bill.carriedOverFromPayPeriodId)
 }
 
-function mergeBillsForNewPeriod(existingBills: Bill[], carriedBills: Bill[]) {
-  const merged: Bill[] = []
-  const seen = new Set<string>()
-
-  for (const bill of existingBills) {
-    const key = getBillDedupKey(bill)
-    if (seen.has(key)) {
-      continue
-    }
-
-    seen.add(key)
-    merged.push(bill)
-  }
-
-  for (const bill of carriedBills) {
-    const key = getBillDedupKey(bill)
-    if (seen.has(key)) {
-      continue
-    }
-
-    seen.add(key)
-    merged.push(bill)
-  }
-
-  return merged
-}
 
 function App() {
   const pwa = usePwaLifecycle()
@@ -2526,9 +2482,23 @@ function App() {
     setIsStartNewPayPeriodOpen(true)
   }
 
+  // Money left over the next pay period would start with, worked out exactly as starting it would.
+  function estimateNextLeftOver(period: BudgetPeriod, options: { generateRecurring: boolean; carryoverBills: Bill[]; skipKeys: string[] }) {
+    const next = buildNextPeriodItems({
+      bills,
+      expenses,
+      templates: recurringTemplates,
+      period,
+      sourcePeriodKey: payPeriod ? getRecurringPeriodKey(payPeriod) : '',
+      ...options,
+    })
+    const charges = subscriptionChargesInPeriod(subscriptions, period, [...next.bills, ...next.expenses])
+    return calculatePayPeriodTotals(period, next.bills, next.expenses, readSetAsideReserves(next.templates), sumCharges(charges)).safeToSpend
+  }
+
   function handleStartNewPayPeriod(
     period: BudgetPeriod,
-    options: { generateRecurring: boolean; carryoverBills: Bill[]; carryCategoryTargets: boolean },
+    options: { generateRecurring: boolean; carryoverBills: Bill[]; carryCategoryTargets: boolean; skipKeys?: string[] },
     skipArchive = false,
   ) {
     if (!skipArchive && !archiveActivePayPeriod(() => handleStartNewPayPeriod(period, options, true))) {
@@ -2536,35 +2506,21 @@ function App() {
     }
 
     const sourcePeriodKey = payPeriod ? getRecurringPeriodKey(payPeriod) : ''
-    const periodKey = getRecurringPeriodKey(period)
-    const manualBills = bills.filter((bill) => bill.source !== 'recurring')
-    const nextExpenses: Expense[] = []
-    const carriedBills = options.carryoverBills.map((bill) => cloneBillForCarryover(bill, sourcePeriodKey))
-    // Set-aside money left after this pay period's bills moves on with each Bill Plan item.
-    const closedTemplates = closeSetAsideReserves(recurringTemplates, bills, expenses, new Set(options.carryoverBills.map((bill) => bill.id)))
-    let mergedBills: Bill[]
-
-    if (options.generateRecurring) {
-      const generated = generateRecurringItems({
-        templates: closedTemplates,
-        period,
-        existingBills: manualBills.filter((bill) => bill.source !== 'recurring' || bill.generatedForPeriodId !== periodKey),
-        existingExpenses: nextExpenses,
-      })
-
-      const generatedRecurringBills = generated.bills.slice(manualBills.length)
-      mergedBills = mergeBillsForNewPeriod([...manualBills, ...carriedBills], generatedRecurringBills)
-      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
-      setBills(mergedBills)
-      setExpenses(generated.expenses)
-      setRecurringTemplates(generated.templates)
-    } else {
-      mergedBills = mergeBillsForNewPeriod(manualBills, carriedBills)
-      setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
-      setBills(mergedBills)
-      setExpenses(nextExpenses)
-      setRecurringTemplates(closedTemplates)
-    }
+    const next = buildNextPeriodItems({
+      bills,
+      expenses,
+      templates: recurringTemplates,
+      period,
+      sourcePeriodKey,
+      carryoverBills: options.carryoverBills,
+      generateRecurring: options.generateRecurring,
+      skipKeys: options.skipKeys,
+    })
+    const mergedBills = next.bills
+    setUndoAction(null) // the item lists are being replaced; an old Undo must not apply to them
+    setBills(mergedBills)
+    setExpenses(next.expenses)
+    setRecurringTemplates(next.templates)
 
     const carriedOverCount = mergedBills.filter((bill) => bill.carriedOverFromPayPeriodId === sourcePeriodKey).length
 
@@ -3867,6 +3823,8 @@ function App() {
                   currentPayPeriod={payPeriod}
                   currentReview={currentPayPeriodReview}
                   templates={recurringTemplates}
+                  subscriptions={subscriptions}
+                  estimateLeftOver={estimateNextLeftOver}
                   categoryTargetCount={Object.keys(categoryTargets).length}
                   isOpen={isStartNewPayPeriodOpen}
                   defaultPayCadence={preferences.defaultPayCadence}
@@ -3930,7 +3888,7 @@ function App() {
                   <section className="order-1 leftly-shell leftly-shell-accent flex flex-col p-4 sm:p-5 xl:order-2">
                     <div className="grid gap-1"><p className="leftly-panel-label">Next pay period</p><h3 className="text-xl font-semibold text-white">Ready for the next paycheck?</h3><p className="leftly-panel-copy">Starting the next period saves the current period to History. The wizard handles rollover, unpaid-bill carryover, Bill Plan generation, and category-target carryover.</p></div>
                     <div className="mt-5 flex-1" />
-                    <button type="button" onClick={() => openStartNewPayPeriod(payPeriodDraft)} className="button-primary w-full">Start next pay period</button>
+                    <button type="button" onClick={() => openStartNewPayPeriod(payPeriod ? { ...payPeriodDraft, income: String(payPeriod.baseIncome ?? payPeriodDraft.income), ...suggestNextPeriodDates(payPeriod) } : payPeriodDraft)} className="button-primary w-full">Start next pay period</button>
                     <p className="mt-2 text-xs leading-5 text-slate-400">This is the primary action for moving to a new pay period. It creates exactly one History snapshot before rollover.</p>
                   </section>
                 ) : null}

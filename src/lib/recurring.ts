@@ -37,6 +37,13 @@ type GenerateRecurringArgs = {
   period: BudgetPeriod
   existingBills?: Bill[]
   existingExpenses?: Expense[]
+  /** Preview items the person unticked (keys from previewItemKey); they are not added this time. */
+  skip?: ReadonlySet<string>
+}
+
+/** A stable key for one preview line: a dated occurrence of an item, or the set-aside of a bill. */
+export function previewItemKey(item: Pick<RecurringPreviewItem, 'templateId' | 'dateLabel' | 'isSetAside'>) {
+  return item.isSetAside ? `set-aside:${item.templateId}` : `${item.templateId}:${item.dateLabel}`
 }
 
 function parseDate(value: string) {
@@ -397,6 +404,7 @@ export function generateRecurringItems({
   period,
   existingBills = [],
   existingExpenses = [],
+  skip,
 }: GenerateRecurringArgs) {
   const periodKey = getPeriodKey(period)
   const bills = [...existingBills]
@@ -443,7 +451,7 @@ export function generateRecurringItems({
         dateLabel,
         periodKey,
       })
-      if (existingKeys.has(key)) {
+      if (existingKeys.has(key) || skip?.has(previewItemKey({ templateId: template.id, dateLabel }))) {
         continue
       }
 
@@ -463,7 +471,7 @@ export function generateRecurringItems({
     // A paused (inactive) Bill Plan item sets nothing aside. (A one-time item turns inactive in this loop, after it was generated.)
     if (wasActive && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
       const setAsideKey = getRecurringSetAsideKey(template.id, periodKey)
-      if (!existingKeys.has(setAsideKey)) {
+      if (!existingKeys.has(setAsideKey) && !skip?.has(previewItemKey({ templateId: template.id, dateLabel: '', isSetAside: true }))) {
         expenses.push(createSetAsideExpense(template, period, periodKey))
         existingKeys.add(setAsideKey)
       }

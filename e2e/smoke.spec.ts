@@ -125,8 +125,7 @@ test.describe('phone', () => {
 
   test('bill form can be filled in and saved, and the notice clears itself', async ({ page }) => {
     await loadDemo(page)
-    await openMore(page)
-    await clickMenu(page, 'Bills')
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
     await page.getByRole('button', { name: 'Add bill' }).first().click()
     const dialog = page.getByRole('dialog')
     await expectDialogFitsScreen(page)
@@ -160,7 +159,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: /^Import 1/ }).click()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expectNothingWiderThanScreen(page)
-    await page.getByRole('button', { name: 'Go to Transactions' }).click()
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
     await expectNothingWiderThanScreen(page)
     // Small phones too: fonts differ between machines, so test with little room to spare.
     await page.setViewportSize({ width: 320, height: 720 })
@@ -409,6 +408,40 @@ test.describe('phone', () => {
     expect(value('Subscriptions')).toBe(9.99)
     const out = rows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
     expect(Math.round((value('Money in') - out) * 100) / 100).toBe(value('Money left over'))
+  })
+
+  test('Money Out lists everything leaving the paycheck, adds up to the Overview, and filters', async ({ page }) => {
+    await loadDemo(page)
+    const heroRows = await page.locator('.leftly-hero dl > div').evaluateAll((nodes) =>
+      nodes.map((node) => [node.querySelector('dt')?.textContent ?? '', Number((node.querySelector('dd')?.textContent ?? '').replace(/[^0-9.]/g, ''))]),
+    )
+    const heroOut = heroRows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
+
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    const total = Number(((await page.getByTestId('money-out-total').textContent()) ?? '').replace(/[^0-9.]/g, ''))
+    expect(total).toBe(Math.round(heroOut * 100) / 100)
+    for (const group of ['Bills', 'Spending']) await expect(page.getByRole('region', { name: group })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+
+    // Bills filter: only bills, each with a Paid tick that works from the list.
+    await page.getByRole('button', { name: 'Spending', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Bills' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Bills', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Spending' })).toHaveCount(0)
+    const tick = page.getByRole('button', { name: /^Mark .* paid$/ }).first()
+    const label = (await tick.getAttribute('aria-label')) ?? ''
+    await tick.click()
+    await expect(page.getByRole('button', { name: label.replace(/ paid$/, ' unpaid') })).toBeVisible()
+
+    // Search finds a line; an old saved Bills screen opens Money Out.
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await page.getByLabel('Search money out').fill('zzz-nothing')
+    await expect(page.getByText('Nothing matches')).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 720 })
+    await expectNothingWiderThanScreen(page)
+    await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'bill'))
+    await page.reload()
+    await expect(page.getByTestId('money-out-total')).toBeVisible()
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

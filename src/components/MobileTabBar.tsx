@@ -124,7 +124,7 @@ export function MobileTabBar({
     <nav aria-label="Main" className="leftly-tab-bar md:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-5 items-end">
         <TabButton label="Overview" ariaLabel="Go to Overview" icon={icons.overview} isActive={activeTab === 'overview'} onClick={onOverview} />
-        <TabButton label="Transactions" ariaLabel="Go to Transactions" icon={icons.transactions} isActive={activeTab === 'activity'} onClick={onActivity} />
+        <TabButton label="Money Out" ariaLabel="Go to Money Out" icon={icons.transactions} isActive={activeTab === 'activity'} onClick={onActivity} />
         <div className="flex justify-center">
           <button
             type="button"

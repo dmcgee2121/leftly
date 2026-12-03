@@ -464,8 +464,13 @@ test.describe('phone', () => {
     await expect(page.getByTestId('next-paycheck-left-over')).not.toHaveText(leftBefore ?? '')
     await expectNothingWiderThanScreen(page)
 
+    const promised = await page.getByTestId('next-paycheck-left-over').textContent()
     await page.getByRole('button', { name: 'Review pay period' }).click()
     await page.getByRole('button', { name: 'Start new pay period' }).click()
+    // The preview promised exactly what the new paycheck shows.
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    const left = await page.locator('.leftly-hero dl > div', { hasText: 'Money left over' }).locator('dd').textContent()
+    expect(left).toBe(promised)
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
     // Unticked: not added. Old paid bills stay in History instead of being copied forward.
     await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)

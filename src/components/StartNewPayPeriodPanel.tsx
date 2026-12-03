@@ -73,6 +73,7 @@ export function StartNewPayPeriodPanel({
   currentReview,
   templates,
   subscriptions = [],
+  estimateLeftOver,
   categoryTargetCount,
   isOpen,
   defaultPayCadence,
@@ -84,6 +85,8 @@ export function StartNewPayPeriodPanel({
   currentReview: CurrentPayPeriodReview | null
   templates: RecurringItemTemplate[]
   subscriptions?: Subscription[]
+  /** Money left over the next pay period would start with, worked out exactly as starting it would. */
+  estimateLeftOver?: (period: BudgetPeriod, options: { generateRecurring: boolean; carryoverBills: Bill[]; skipKeys: string[] }) => number
   categoryTargetCount: number
   isOpen: boolean
   defaultPayCadence: PayCadence
@@ -138,15 +141,8 @@ export function StartNewPayPeriodPanel({
   }, [draft, templates])
 
   const isTicked = (item: RecurringPreviewItem) => !skippedKeys.includes(previewItemKey(item))
-  const preview = {
-    bills: fullPreview.bills.filter(isTicked),
-    setAsides: fullPreview.setAsides.filter(isTicked),
-    plannedExpenses: fullPreview.plannedExpenses.filter(isTicked),
-    total: 0,
-  }
-  preview.total = preview.bills.length + preview.setAsides.length + preview.plannedExpenses.length
   const hasValidDates = Boolean(draft.startDate && draft.endDate && draft.endDate >= draft.startDate)
-  // Unpaid bills: one-time bills already dated in the next pay period move with it; the rest are only offered.
+  // Unpaid bills: those already dated in the next pay period move with it; the rest are only offered.
   const { movesByDate, offerToCarry } = useMemo(
     () =>
       hasValidDates
@@ -154,6 +150,16 @@ export function StartNewPayPeriodPanel({
         : { movesByDate: [] as Bill[], offerToCarry: currentReview?.unpaidBills ?? [] },
     [currentReview, draft.endDate, draft.startDate, hasValidDates],
   )
+  // A Bill Plan bill that moves by date stands in for its own occurrence, so that occurrence is not listed twice.
+  const movedOccurrences = new Set(movesByDate.filter((bill) => bill.templateId).map((bill) => `${bill.templateId}:${bill.dueDate}`))
+  const comingInBills = fullPreview.bills.filter((item) => !movedOccurrences.has(`${item.templateId}:${item.dateLabel}`))
+  const preview = {
+    bills: comingInBills.filter(isTicked),
+    setAsides: fullPreview.setAsides.filter(isTicked),
+    plannedExpenses: fullPreview.plannedExpenses.filter(isTicked),
+    total: 0,
+  }
+  preview.total = preview.bills.length + preview.setAsides.length + preview.plannedExpenses.length
   const renewals = useMemo(
     () => (hasValidDates ? subscriptionChargesInPeriod(subscriptions, { startDate: draft.startDate, endDate: draft.endDate }) : []),
     [draft.endDate, draft.startDate, hasValidDates, subscriptions],
@@ -220,6 +226,13 @@ export function StartNewPayPeriodPanel({
     : 0
   const rolloverAmount = applyRollover ? rolloverAvailable : 0
   const nextIncome = roundCurrencyAmount(Number(draft.income) + rolloverAmount)
+  // Worked out the same way as starting the pay period, so money saved up for a bill is counted the same way.
+  const startingLeftOver = hasValidDates && estimateLeftOver
+    ? estimateLeftOver(
+        { cadence: draft.cadence, income: nextIncome || 0, startDate: draft.startDate, endDate: draft.endDate },
+        { generateRecurring: draft.generateRecurring, carryoverBills: selectedCarryoverBills, skipKeys: skippedKeys },
+      )
+    : roundCurrencyAmount((nextIncome || 0) - estimatedSafeToSpendImpact - movesByDateAmount - renewalsAmount - selectedCarryoverUniqueAmount)
   const hasRolloverAvailable = rolloverAvailable > 0
   const hasUnpaidBills = unpaidBills.length > 0
   const baseIncome = Number(draft.income)
@@ -606,13 +619,13 @@ export function StartNewPayPeriodPanel({
             </div>
             {hasValidDates ? (
               <div className="grid gap-3">
-                <ComingInGroup title="Bills" items={fullPreview.bills} isTicked={isTicked} onToggle={toggleItem} />
+                <ComingInGroup title="Bills" items={comingInBills} isTicked={isTicked} onToggle={toggleItem} />
                 <ComingInGroup title="Saving up each paycheck" items={fullPreview.setAsides} isTicked={isTicked} onToggle={toggleItem} />
                 <ComingInGroup title="Planned spending" items={fullPreview.plannedExpenses} isTicked={isTicked} onToggle={toggleItem} />
                 {movesByDate.length > 0 ? (
                   <ReadOnlyGroup
                     title="Already entered for these dates"
-                    note="Unpaid one-time bills dated in this paycheck move with it."
+                    note="Unpaid bills already dated in this paycheck move with it."
                     rows={movesByDate.map((bill) => ({ key: bill.id, name: bill.name, date: bill.dueDate, amount: bill.amount }))}
                   />
                 ) : null}
@@ -623,13 +636,13 @@ export function StartNewPayPeriodPanel({
                     rows={renewals.map((charge) => ({ key: `${charge.subscriptionId}:${charge.date}`, name: charge.name, date: charge.date, amount: charge.amount }))}
                   />
                 ) : null}
-                {fullPreview.total === 0 && movesByDate.length === 0 && renewals.length === 0 ? (
+                {comingInBills.length + fullPreview.setAsides.length + fullPreview.plannedExpenses.length === 0 && movesByDate.length === 0 && renewals.length === 0 ? (
                   <EmptyNotice message="Nothing repeating lands in these dates. You can add bills and spending after you start." />
                 ) : null}
                 <div className="leftly-shell-faint px-3 py-3">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Money left over to start</p>
                   <p className="mt-1 text-sm font-semibold text-white" data-testid="next-paycheck-left-over">
-                    {formatCurrency(roundCurrencyAmount((nextIncome || 0) - estimatedSafeToSpendImpact - movesByDateAmount - renewalsAmount - selectedCarryoverUniqueAmount))}
+                    {formatCurrency(startingLeftOver)}
                   </p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-300">
                     {formatCurrency(nextIncome || 0)} in, minus what is ticked{selectedCarryoverUniqueAmount > 0 ? ', bills you carry over' : ''}

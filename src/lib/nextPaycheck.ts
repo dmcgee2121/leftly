@@ -1,4 +1,6 @@
-import type { Bill, PayCadence } from '../types/budget'
+import type { Bill, BudgetPeriod, Expense, PayCadence, RecurringItemTemplate } from '../types/budget'
+import { generateRecurringItems, getRecurringPeriodKey } from './recurring'
+import { closeSetAsideReserves } from './setAside'
 
 // Starting the next paycheck (Proposal 03, release 3). Nothing is copied blindly: repeating items land by their
 // date, one-time items never repeat, and unpaid bills are only offered to carry over.
@@ -38,17 +40,106 @@ export function suggestNextPeriodDates(period: { cadence: PayCadence; endDate: s
 
 /**
  * Sorts this paycheck's unpaid bills for the next one.
- * - A one-time bill already dated inside the next pay period simply moves there (it was entered early).
- * - A Bill Plan bill dated inside the next pay period is left out: the Bill Plan adds it again by its date.
+ * - A bill already dated inside the next pay period moves there (entered early, or its date was changed).
+ *   A Bill Plan bill keeps its link, so the Bill Plan does not add a second copy for the same date.
  * - Every other unpaid bill is only offered to carry over.
  */
 export function sortUnpaidForNextPeriod(unpaidBills: readonly Bill[], next: { startDate: string; endDate: string }) {
   const movesByDate: Bill[] = []
   const offerToCarry: Bill[] = []
   for (const bill of unpaidBills) {
-    const inNext = bill.dueDate >= next.startDate && bill.dueDate <= next.endDate
-    if (!inNext) offerToCarry.push(bill)
-    else if (bill.source !== 'recurring') movesByDate.push(bill)
+    if (bill.dueDate >= next.startDate && bill.dueDate <= next.endDate) movesByDate.push(bill)
+    else offerToCarry.push(bill)
   }
   return { movesByDate, offerToCarry }
+}
+
+function getBillDedupKey(bill: Bill) {
+  const templateKey = bill.templateId ? `template:${bill.templateId}` : `name:${bill.name.trim().toLowerCase()}`
+  const amountKey = `amount:${bill.amount.toFixed(2)}`
+  const categoryKey = `category:${bill.category}`
+  const dueDateKey = `due:${bill.dueDate || ''}`
+  return [templateKey, amountKey, categoryKey, dueDateKey].join('|')
+}
+
+function cloneBillForCarryover(bill: Bill, sourcePayPeriodId: string): Bill {
+  return {
+    ...bill,
+    id: crypto.randomUUID(),
+    isPaid: false,
+    paidDate: null,
+    carriedOverFromPayPeriodId: sourcePayPeriodId,
+    notes: 'Carried over from previous pay period',
+  }
+}
+
+function mergeBillsForNewPeriod(existingBills: Bill[], carriedBills: Bill[]) {
+  const merged: Bill[] = []
+  const seen = new Set<string>()
+
+  for (const bill of existingBills) {
+    const key = getBillDedupKey(bill)
+    if (seen.has(key)) {
+      continue
+    }
+
+    seen.add(key)
+    merged.push(bill)
+  }
+
+  for (const bill of carriedBills) {
+    const key = getBillDedupKey(bill)
+    if (seen.has(key)) {
+      continue
+    }
+
+    seen.add(key)
+    merged.push(bill)
+  }
+
+  return merged
+}
+
+/**
+ * What the next pay period starts with (Proposal 03, release 3). Used both to start it and to preview its
+ * money left over, so the preview always matches. Nothing is copied blindly: paid bills stay with the closed
+ * pay period, unpaid bills dated inside the next one move there, and others come only if chosen to carry over.
+ */
+export function buildNextPeriodItems(params: {
+  bills: Bill[]
+  expenses: Expense[]
+  templates: RecurringItemTemplate[]
+  period: BudgetPeriod
+  sourcePeriodKey: string
+  carryoverBills: Bill[]
+  generateRecurring: boolean
+  skipKeys?: string[]
+}) {
+  const periodKey = getRecurringPeriodKey(params.period)
+  const { movesByDate } = sortUnpaidForNextPeriod(params.bills.filter((bill) => !bill.isPaid), params.period)
+  // A Bill Plan bill that moves keeps its link and now belongs to the new pay period, so the Bill Plan
+  // does not add a second copy for the same date.
+  const moved = movesByDate.map((bill) => (bill.source === 'recurring' && bill.templateId ? { ...bill, generatedForPeriodId: periodKey } : bill))
+  const carriedBills = params.carryoverBills.map((bill) => cloneBillForCarryover(bill, params.sourcePeriodKey))
+  // Set-aside money left after this pay period's bills moves on with each Bill Plan item. Bills that move on
+  // unpaid (carried over, or dated in the new pay period) did not use it.
+  const unpaidMovingIds = new Set([...params.carryoverBills.map((bill) => bill.id), ...movesByDate.map((bill) => bill.id)])
+  const closedTemplates = closeSetAsideReserves(params.templates, params.bills, params.expenses, unpaidMovingIds)
+
+  if (!params.generateRecurring) {
+    return { bills: mergeBillsForNewPeriod(moved, carriedBills), expenses: [] as Expense[], templates: closedTemplates }
+  }
+
+  const generated = generateRecurringItems({
+    templates: closedTemplates,
+    period: params.period,
+    existingBills: moved,
+    existingExpenses: [],
+    skip: new Set(params.skipKeys ?? []),
+  })
+  return {
+    bills: mergeBillsForNewPeriod([...moved, ...carriedBills], generated.bills.slice(moved.length)),
+    expenses: generated.expenses,
+    templates: generated.templates,
+  }
 }

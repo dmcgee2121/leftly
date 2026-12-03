@@ -327,18 +327,12 @@ const categoryOrderOptions: Array<{ value: CategoryOrderMode; label: string }> =
   { value: 'custom', label: 'Custom order' },
 ]
 
-const tabLabels: Array<{ key: TabKey; label: string }> = [
+// The computer gets the phone's tabs (Proposal 03, release 2); everything else lives under More.
+const tabLabels: Array<{ key: MainTabKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
-  { key: 'quick-add', label: 'Quick Add' },
   { key: 'activity', label: 'Money Out' },
   { key: 'plans', label: 'Plans' },
-  { key: 'income', label: 'Paycheck' },
-  { key: 'accounts', label: 'Accounts' },
-  { key: 'categories', label: 'Categories' },
-  { key: 'recurring', label: 'Bill Plan' },
-  { key: 'history', label: 'History' },
   { key: 'more', label: 'More' },
-  { key: 'data', label: 'Data & backup' },
 ]
 
 // Keep this order explicit so a future preference can reorder More without changing the screen model.
@@ -3504,7 +3498,6 @@ function App() {
 
   // The More menu is grouped so fifteen screens are easy to scan. On a computer the top bar already
   // holds some of them, so those are hidden from the menu there (they still show on a phone).
-  const desktopBarKeys = new Set<string>(tabLabels.map((tab) => tab.key))
   const moreMenuGroups: Array<{ title: string; keys: MoreMenuKey[] }> = [
     { title: 'This pay period', keys: ['income', 'categories', 'recurring', 'import'] },
     { title: 'Your money', keys: ['accounts', 'goals', 'debt', 'subscriptions'] },
@@ -3517,9 +3510,8 @@ function App() {
       {moreMenuGroups.map((group) => {
         const items = group.keys.map((key) => moreMenuItems.find((item) => item.key === key)).filter((item): item is (typeof moreMenuItems)[number] => Boolean(item))
         if (items.length === 0) return null
-        const allOnDesktopBar = items.every((item) => desktopBarKeys.has(item.key))
         return (
-          <section key={group.title} aria-label={group.title} className={allOnDesktopBar ? 'md:hidden' : undefined}>
+          <section key={group.title} aria-label={group.title}>
             <h3 className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">{group.title}</h3>
             <div className="grid gap-3">
               {items.map((item) => {
@@ -3531,7 +3523,7 @@ function App() {
                     ref={isFirst ? moreFirstItemRef : undefined}
                     type="button"
                     onClick={() => openMoreScreen(item.key)}
-                    className={`leftly-more-menu-card ${desktopBarKeys.has(item.key) ? 'md:hidden' : ''}`}
+                    className="leftly-more-menu-card"
                   >
                     <div className="min-w-0">
                       <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
@@ -3564,34 +3556,27 @@ function App() {
             </div>
           </header>
 
-        <div className="mt-4 hidden flex-col gap-3 sm:mt-5 sm:gap-3 md:flex">
-          <div className="no-scrollbar -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0">
-            <div className="flex min-w-max flex-nowrap gap-2 sm:min-w-0 sm:flex-wrap">
+        <nav aria-label="Main" className="mx-auto mt-4 hidden w-full max-w-5xl items-center justify-between gap-3 sm:mt-5 md:flex">
+          <div className="flex flex-wrap gap-2">
             {tabLabels.map((tab) => (
               <TabButton
                 key={tab.key}
                 label={tab.label}
-                active={tab.key === 'quick-add' ? activeOverlay === 'quick-add' : tab.key === 'more' ? activeOverlay === 'more' : activeTab === tab.key}
-                disabled={tab.key === 'quick-add' && !payPeriod}
+                active={activeBottomNavTab === tab.key}
                 onClick={() => {
-                  if (tab.key === 'quick-add') {
-                    openQuickAddExpense()
-                    return
-                  }
-
                   if (tab.key === 'more') {
                     openMoreMenu()
                     return
                   }
-
-                  setActiveTab(tab.key)
+                  if (tab.key !== 'quick-add') setActiveTab(tab.key)
                 }}
               />
             ))}
-            </div>
           </div>
-
-        </div>
+          <button type="button" onClick={openQuickAddExpense} disabled={!payPeriod} className="button-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-50">
+            + Add expense
+          </button>
+        </nav>
 
         <section className={`mx-auto w-full max-w-5xl ${isFirstRun ? 'mt-2 sm:mt-3' : 'mt-4 sm:mt-5'}`}>
           <div className={`leftly-screen-stage leftly-screen-stage-${screenTransitionPhase}`}>

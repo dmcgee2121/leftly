@@ -16,14 +16,8 @@ test.beforeEach(async ({ page }) => {
 
 async function loadDemo(page: Page) {
   await page.goto('/')
-  const onPhone = (page.viewportSize()?.width ?? 0) < 768
-  if (onPhone) {
-    await openMore(page)
-    await clickMenu(page, 'Data & backup')
-  } else {
-    // On a computer the top bar already holds Data & backup.
-    await page.getByRole('button', { name: 'Data & backup', exact: true }).first().click()
-  }
+  await openMore(page)
+  await clickMenu(page, 'Data & backup')
   await page.getByRole('button', { name: 'Load demo data' }).click()
   await page.getByRole('button', { name: 'Load demo and replace local data' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -470,11 +464,28 @@ test.describe('short desktop window', () => {
 
   test('savings goal form buttons stay reachable', async ({ page }) => {
     await loadDemo(page)
-    await page.getByRole('button', { name: 'More', exact: true }).first().click()
+    await openMore(page)
     await clickMenu(page, 'Savings goals')
     await page.getByRole('button', { name: 'Add goal' }).first().click()
     await expectDialogFitsScreen(page)
     await expectReachable(page, 'Cancel')
     await expectReachable(page, 'Add goal')
+  })
+
+  test('the computer has the same four tabs as the phone, and More holds the rest', async ({ page }) => {
+    await loadDemo(page)
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
+    await expect(nav.getByRole('button')).toHaveText(['Overview', 'Money Out', 'Plans', 'More', '+ Add expense'])
+    await nav.getByRole('button', { name: 'Money Out' }).click()
+    await expect(page.getByTestId('money-out-total')).toBeVisible()
+    await expect(nav.getByRole('button', { name: 'Money Out' })).toHaveAttribute('aria-pressed', 'true')
+    await nav.getByRole('button', { name: 'More' }).click()
+    for (const item of ['Paycheck', 'Bill Plan', 'Categories', 'Accounts', 'History', 'Data & backup']) {
+      await expect(page.locator('.leftly-more-menu-card:visible', { hasText: item }).first()).toBeVisible()
+    }
+    await clickMenu(page, 'Bill Plan')
+    // A screen opened from More keeps More highlighted.
+    await expect(nav.getByRole('button', { name: 'More' })).toHaveAttribute('aria-pressed', 'true')
+    await expectNoSideScroll(page)
   })
 })

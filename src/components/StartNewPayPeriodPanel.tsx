@@ -160,11 +160,6 @@ export function StartNewPayPeriodPanel({
     total: 0,
   }
   preview.total = preview.bills.length + preview.setAsides.length + preview.plannedExpenses.length
-  const renewals = useMemo(
-    () => (hasValidDates ? subscriptionChargesInPeriod(subscriptions, { startDate: draft.startDate, endDate: draft.endDate }) : []),
-    [draft.endDate, draft.startDate, hasValidDates, subscriptions],
-  )
-  const renewalsAmount = roundCurrencyAmount(renewals.reduce((sum, charge) => sum + charge.amount, 0))
   const movesByDateAmount = roundCurrencyAmount(movesByDate.reduce((sum, bill) => sum + bill.amount, 0))
 
   function toggleItem(item: RecurringPreviewItem) {
@@ -191,6 +186,7 @@ export function StartNewPayPeriodPanel({
     const selectedIds = new Set(selectedCarryoverBillIds)
     return offerToCarry.filter((bill) => selectedIds.has(bill.id))
   }, [carryoverMode, currentReview, offerToCarry, selectedCarryoverBillIds])
+
 
   const selectedCarryoverAmount = selectedCarryoverBills.reduce((sum, bill) => sum + bill.amount, 0)
 
@@ -221,6 +217,18 @@ export function StartNewPayPeriodPanel({
         .reduce((sum, bill) => sum + Math.max(0, bill.amount - (coverage[bill.id] ?? 0)), 0),
     )
   }, [currentReview, draft.endDate, draft.startDate, hasValidDates])
+  // A renewal already coming in as a bill or planned spending (ticked, moving by date or carried over) is the
+  // same charge, so it is listed once, matched the same way as when the paycheck is running.
+  const renewals = hasValidDates
+    ? subscriptionChargesInPeriod(subscriptions, { startDate: draft.startDate, endDate: draft.endDate }, [
+        ...preview.bills,
+        ...preview.plannedExpenses,
+        ...movesByDate,
+        ...selectedCarryoverBills,
+      ])
+    : []
+  const renewalsAmount = roundCurrencyAmount(renewals.reduce((sum, charge) => sum + charge.amount, 0))
+
   const rolloverAvailable = currentReview
     ? calculateRolloverAvailable(currentReview.leftover, roundCurrencyAmount(selectedCarryoverUniqueAmount + datedInNextAmount))
     : 0

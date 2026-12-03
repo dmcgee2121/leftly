@@ -24,7 +24,7 @@ const frequencyOptions: Array<{ value: RecurringFrequency; label: string }> = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'weekly', label: 'Weekly' },
   { value: 'biweekly', label: 'Biweekly' },
-  { value: 'every-pay-period', label: 'Every pay period' },
+  { value: 'every-pay-period', label: 'Every paycheck (a share, like $525 of rent)' },
   { value: 'one-time', label: 'One-time' },
 ]
 

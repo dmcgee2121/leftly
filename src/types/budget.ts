@@ -47,6 +47,8 @@ export type PayPeriodTotals = {
   totalSetAsides: number
   /** Part of the bills paid from money set aside (in this or earlier pay periods). Missing on older History. */
   coveredBySetAside?: number
+  /** Subscription renewals inside the pay period (they come out of the paycheck too). Missing on older History. */
+  subscriptionCharges?: number
   safeToSpend: number
   leftover: number
 }

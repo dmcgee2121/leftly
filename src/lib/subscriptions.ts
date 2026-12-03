@@ -192,3 +192,48 @@ export function detectSubscriptionCandidates(expenses: Expense[], existing: Subs
   }
   return candidates.sort((a, b) => b.amount - a.amount).slice(0, 8)
 }
+
+export type SubscriptionCharge = { subscriptionId: string; name: string; amount: number; date: string }
+
+function nameKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/**
+ * Subscription renewals inside a pay period: they come out of that paycheck like any bill (Proposal 03).
+ * Counts forward from the saved renewal date. A renewal already entered as a bill or an expense is left out so it
+ * is never counted twice: each entered item covers at most ONE renewal, and only when it is the same name, or a
+ * name that contains the other at the same price (to the dollar). "Apple" never covers "Apple TV" at another price.
+ */
+export function subscriptionChargesInPeriod(
+  subscriptions: readonly Subscription[],
+  period: { startDate: string; endDate: string } | null,
+  entered: ReadonlyArray<{ name: string; amount?: number }> = [],
+): SubscriptionCharge[] {
+  if (!period) return []
+  const renewals: SubscriptionCharge[] = []
+  for (const subscription of subscriptions) {
+    if (!subscription.active || !(subscription.amount > 0)) continue
+    for (let count = 0; count < 1200; count += 1) {
+      const date = addCycles(subscription.renewsOn, subscription.cycle, count)
+      if (!date || date > period.endDate) break
+      if (date >= period.startDate) renewals.push({ subscriptionId: subscription.id, name: subscription.name, amount: subscription.amount, date })
+    }
+  }
+  renewals.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name))
+
+  const available = entered.map((item) => ({ key: nameKey(item.name), amount: item.amount, used: false }))
+  const covers = (item: (typeof available)[number], renewal: SubscriptionCharge) => {
+    const key = nameKey(renewal.name)
+    if (item.used || key.length < 3 || item.key.length < 3) return false
+    if (item.key === key) return true
+    const samePrice = typeof item.amount === 'number' && Math.abs(item.amount - renewal.amount) < 1
+    return samePrice && (item.key.includes(key) || key.includes(item.key))
+  }
+  return renewals.filter((renewal) => {
+    const match = available.find((item) => covers(item, renewal))
+    if (!match) return true
+    match.used = true
+    return false
+  })
+}

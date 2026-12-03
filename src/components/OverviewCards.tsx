@@ -26,8 +26,16 @@ export function FinancialPulseHero({
         ? 'Fully allocated'
         : 'Available after bills and spending'
   const rangeLabel = payPeriod ? formatDateRangeLabel(payPeriod.startDate, payPeriod.endDate) : 'No active pay period'
+  // The math, line by line like a paycheck sheet: Money in minus each group equals what is left (Proposal 03).
   // A bill paid from money set aside is not charged again: the set-aside lines already counted it.
-  const committed = totals.totalPlannedBills + totals.totalExpenses - totals.coveredBySetAside
+  const billsFromThisPaycheck = totals.totalPlannedBills - totals.coveredBySetAside
+  const spending = totals.totalExpenses - totals.totalSetAside
+  const lines: Array<{ label: string; amount: number }> = [
+    { label: 'Bills', amount: billsFromThisPaycheck },
+    ...(totals.totalSetAside > 0 ? [{ label: 'Set aside', amount: totals.totalSetAside }] : []),
+    { label: 'Spending', amount: spending },
+    ...(totals.subscriptionCharges > 0 ? [{ label: 'Subscriptions', amount: totals.subscriptionCharges }] : []),
+  ]
 
   return (
     <section className="leftly-hero" aria-labelledby="financial-pulse-title">
@@ -40,12 +48,18 @@ export function FinancialPulseHero({
       </div>
       <dl className="relative z-10 mt-4 grid gap-1 rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5 text-sm">
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-cyan-100/75">Income</dt>
+          <dt className="text-cyan-100/75">Money in</dt>
           <dd className="font-semibold text-white">{formatCurrency(totals.income)}</dd>
         </div>
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-cyan-100/75">Committed (bills + spending)</dt>
-          <dd className="font-semibold text-white">&minus; {formatCurrency(committed)}</dd>
+        {lines.map((line) => (
+          <div key={line.label} className="flex items-baseline justify-between gap-3">
+            <dt className="text-cyan-100/75">{line.label}</dt>
+            <dd className="font-semibold text-white">&minus; {formatCurrency(line.amount)}</dd>
+          </div>
+        ))}
+        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-cyan-200/10 pt-1.5">
+          <dt className="font-semibold text-white">Money left over</dt>
+          <dd className="font-bold text-white">{formatCurrency(totals.safeToSpend)}</dd>
         </div>
       </dl>
       {totals.coveredBySetAside > 0 ? (
@@ -206,9 +220,10 @@ export function PaycheckAllocation({
     { key: 'bills', label: 'Planned bills', amount: billsFromThisPaycheck, className: 'leftly-allocation-bills' },
     { key: 'set-asides', label: 'Set-asides', amount: totals.totalSetAside, className: 'leftly-allocation-setaside' },
     { key: 'expenses', label: 'Other expenses', amount: otherExpenses, className: 'leftly-allocation-expenses' },
+    { key: 'subscriptions', label: 'Subscriptions', amount: totals.subscriptionCharges, className: 'leftly-allocation-expenses' },
     { key: 'remaining', label: 'Remaining', amount: remaining, className: 'leftly-allocation-remaining' },
   ].filter((bucket) => bucket.amount > 0)
-  const allocated = billsFromThisPaycheck + totals.totalSetAside + otherExpenses
+  const allocated = billsFromThisPaycheck + totals.totalSetAside + otherExpenses + totals.subscriptionCharges
   const visualTotal = Math.max(totals.income, allocated + remaining)
   const canShowBar = totals.income > 0 && visualTotal > 0
 

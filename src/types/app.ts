@@ -68,6 +68,8 @@ export type OverviewTotals = {
   totalSetAside: number
   /** Part of the bills paid from money set aside, in this or earlier pay periods. */
   coveredBySetAside: number
+  /** Subscription renewals inside the pay period (Proposal 03). */
+  subscriptionCharges: number
   leftover: number
   safeToSpend: number
 }

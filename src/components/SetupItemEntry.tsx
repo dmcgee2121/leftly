@@ -87,12 +87,14 @@ export function SetupItemEntry({
     // Keep what was typed when switching between Bill, Subscription and Other.
     const name = type === 'subscription' ? subscription.name : recurring.name
     const amount = type === 'subscription' ? subscription.amount : recurring.amount
+    // The item keeps its id when its type changes, so saving an edited item moves it instead of copying it.
+    const id = type === 'subscription' ? subscription.id : recurring.id
     if (next === 'subscription') {
-      setSubscription((current) => ({ ...current, name, amount }))
+      setSubscription((current) => ({ ...current, id, name, amount }))
     } else {
       const kind = next === 'bill' ? 'bill' : 'planned-expense'
       setRecurring((current) =>
-        current.kind === kind ? { ...current, name, amount } : { ...createEmptyRecurringDraft(kind, categories), id: current.id, name, amount },
+        current.kind === kind ? { ...current, id, name, amount } : { ...createEmptyRecurringDraft(kind, categories), id, name, amount },
       )
     }
     setType(next)

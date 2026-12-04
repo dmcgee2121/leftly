@@ -563,6 +563,19 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Remove this expense' }).click()
     await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
 
+    // Changing a saved item's type moves it; it is not saved twice.
+    await page.getByRole('button', { name: 'Edit Car Note' }).click()
+    await page.getByRole('radio', { name: 'Subscription' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
+    await expect(page.getByRole('region', { name: 'Subscriptions' })).toContainText('Car Note')
+    await expect(page.getByRole('region', { name: 'Bills' }).getByRole('button')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Edit Car Note' }).click()
+    await page.getByRole('radio', { name: 'Bill' }).click()
+    await page.getByLabel('Due day of the month').fill('21')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
+
     // A blank form can be left without saving anything.
     await page.getByRole('button', { name: '+ Add another item' }).click()
     await page.getByRole('button', { name: 'Save & finish' }).click()

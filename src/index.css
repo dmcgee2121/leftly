@@ -63,6 +63,9 @@
 
   .leftly-page {
     @apply relative min-h-screen overflow-x-hidden bg-[#061317] text-slate-100;
+    /* clip (not hidden) stops sideways scrolling without making this a scroll box, so sticky footers
+       (Save & add another, Start my first paycheck) stay at the bottom of the screen. hidden is the fallback. */
+    overflow-x: clip;
     /* A long unbroken bank description must wrap instead of stretching every screen wider than the phone. */
     overflow-wrap: anywhere;
     padding-top: env(safe-area-inset-top);
@@ -710,6 +713,7 @@
     background: #061317;
     color: #e2e8f0;
     overflow-x: hidden;
+    overflow-x: clip;
     font-family: "SF Pro Display", "SF Pro Text", "Avenir Next", "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   }
 
@@ -1022,5 +1026,33 @@
 
   .leftly-intro {
     transition-duration: 200ms;
+  }
+}
+
+/* Setup: one item at a time. Each fresh form slides in so it is clear the last one was saved. */
+.leftly-setup-entry {
+  animation: leftly-setup-entry-in 180ms ease-out;
+}
+
+.leftly-setup-saved {
+  @apply rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-sm font-semibold text-emerald-200;
+  animation: leftly-setup-entry-in 180ms ease-out;
+}
+
+@keyframes leftly-setup-entry-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leftly-setup-entry,
+  .leftly-setup-saved {
+    animation: none;
   }
 }

@@ -1,4 +1,4 @@
-import { sumCounts, type MoneyOutLine } from '../lib/moneyOut'
+import { sheetLineDateLabel, sumCounts, type MoneyOutLine } from '../lib/moneyOut'
 import { OverviewSectionHeader } from './OverviewCards'
 
 // The Overview, laid out like the paycheck spreadsheet: Money In, Money Out (every line), Money Left Over.
@@ -69,13 +69,12 @@ export function PaycheckSheet({
                   <ul className="m-0 list-none p-0">
                     {group.lines.map((line) => {
                       const covered = line.kind === 'bill' && line.covered > 0 ? line.covered : 0
-                      const paid = line.kind === 'bill' && line.item.isPaid
                       return (
                         <li key={line.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
                           <span className="min-w-0">
                             <span className="block truncate text-slate-100">{line.name}</span>
                             <span className="block truncate text-xs text-slate-500">
-                              {line.kind === 'subscription' ? 'Renews' : paid ? 'Paid' : line.kind === 'bill' ? 'Due' : ''} {formatDate(line.date)}
+                              {sheetLineDateLabel(line, formatDate)}
                               {covered > 0 ? ` · ${formatCurrency(covered)} from savings` : ''}
                             </span>
                           </span>

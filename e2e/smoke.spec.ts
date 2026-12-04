@@ -591,6 +591,45 @@ test.describe('phone', () => {
     await expect(page.getByText('Netflix').first()).toBeVisible()
   })
 
+  test('Overview reads like the paycheck sheet: money in, every line out, money left over', async ({ page }) => {
+    await loadDemo(page)
+    const sheet = page.getByTestId('paycheck-sheet')
+    await expect(sheet).toBeVisible()
+    const cents = async (id: string) => Math.round(Number((((await sheet.getByTestId(id).textContent()) ?? '').replace(/[^0-9.-]/g, ''))) * 100)
+    const moneyIn = await cents('sheet-money-in')
+    const moneyOut = await cents('sheet-money-out')
+    const left = await cents('sheet-money-left')
+    // In minus out is what is left, and the lines listed add up to Money out.
+    expect(moneyIn - moneyOut).toBe(left)
+    const lineAmounts = await sheet.locator('li > span:last-child').allTextContents()
+    expect(lineAmounts.length).toBeGreaterThan(0)
+    expect(lineAmounts.reduce((sum, text) => sum + Math.round(Number(text.replace(/[^0-9.-]/g, '')) * 100), 0)).toBe(moneyOut)
+    // It matches the top card and the Money Out tab.
+    const topLeft = await page.locator('.leftly-hero dl > div', { hasText: 'Money left over' }).locator('dd').textContent()
+    expect((topLeft ?? '').replace(/[^0-9.-]/g, '')).toBe(((await sheet.getByTestId('sheet-money-left').textContent()) ?? '').replace(/[^0-9.-]/g, ''))
+    await sheet.getByRole('button', { name: 'Open Money Out' }).click()
+    const tabTotal = Number(((await page.getByTestId('money-out-total').textContent()) ?? '').replace(/[^0-9.]/g, ''))
+    expect(Math.round(tabTotal * 100)).toBe(moneyOut)
+  })
+
+  test('the Overview paycheck sheet fits a 320px phone, even with a long name', async ({ page }) => {
+    await loadDemo(page)
+    await page.setViewportSize({ width: 320, height: 720 })
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('A very long bill name that keeps going and going past the edge of a small phone screen')
+    await dialog.getByLabel('Amount', { exact: true }).fill('1234.56')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByTestId('paycheck-sheet')).toBeVisible()
+    await expect(page.getByTestId('paycheck-sheet').getByText('A very long bill name')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

@@ -217,10 +217,12 @@ test.describe('phone', () => {
     await page.getByLabel('Paycheck amount').fill('2000')
     await page.getByRole('button', { name: 'Choose pay period dates' }).click()
     await page.getByRole('button', { name: 'Review regular bills' }).click()
-    await page.getByLabel('Add subscriptions now').check()
-    await page.getByLabel('Subscription name').fill('Netflix')
-    await page.getByLabel('Subscription amount').fill('15.49')
+    await page.getByRole('button', { name: '+ Add a bill or expense' }).click()
+    await page.getByRole('radio', { name: 'Subscription' }).click()
+    await page.getByLabel('Name', { exact: true }).fill('Netflix')
+    await page.getByLabel('Amount', { exact: true }).fill('15.49')
     await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Save & finish' }).click()
     await page.getByRole('button', { name: 'Start my first paycheck' }).click()
     await openMore(page)
     await clickMenu(page, 'Subscriptions')
@@ -364,14 +366,16 @@ test.describe('phone', () => {
     await page.getByLabel('Paycheck amount').fill('2000')
     await page.getByRole('button', { name: 'Choose pay period dates' }).click()
     await page.getByRole('button', { name: 'Review regular bills' }).click()
-    await page.getByLabel('Add regular bills now').check()
+    await page.getByRole('button', { name: '+ Add a bill or expense' }).click()
     await page.getByLabel('Name', { exact: true }).fill('Rent')
     await page.getByLabel('Full bill amount').fill('1050')
+    await page.getByRole('button', { name: /More options/ }).click()
     await page.getByLabel('Save up for this bill each paycheck').check()
     // The suggestion covers the bill on time; Donavan's own choice is $525.
     await expect(page.getByRole('button', { name: '$484.62' })).toBeVisible()
     await page.getByLabel('Set aside from each paycheck').fill('525')
     await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Save & finish' }).click()
     await page.getByRole('button', { name: 'Start my first paycheck' }).click()
     await openMore(page)
     await clickMenu(page, 'Bill Plan')
@@ -506,6 +510,85 @@ test.describe('phone', () => {
     // Unticked, the subscription is what comes out, so it shows.
     await comingIn.getByRole('checkbox', { name: 'Add Gas' }).uncheck()
     await expect(comingIn.getByText('Subscriptions renewing')).toBeVisible()
+  })
+
+  test('setup adds bills, subscriptions and other spending one at a time, then reviews them', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await page.getByLabel('Paycheck amount').fill('2200')
+    await page.getByRole('button', { name: 'Choose pay period dates' }).click()
+    await page.getByRole('button', { name: 'Review regular bills' }).click()
+    await page.getByRole('button', { name: '+ Add a bill or expense' }).click()
+
+    const summary = page.getByTestId('setup-items-summary')
+    await expect(summary).toHaveText('0 added · $0.00')
+    const items: Array<{ type: 'Bill' | 'Subscription' | 'Other'; name: string; amount: string }> = [
+      { type: 'Bill', name: 'Rent', amount: '1050' },
+      { type: 'Bill', name: 'Car Note', amount: '309.50' },
+      { type: 'Subscription', name: 'Netflix', amount: '15.49' },
+      { type: 'Other', name: 'Groceries', amount: '200' },
+    ]
+    for (const [index, item] of items.entries()) {
+      // Only one form is ever on screen, and the cursor is already in Name.
+      await expect(page.getByLabel('Name', { exact: true })).toHaveCount(1)
+      await expect(page.getByLabel('Name', { exact: true })).toBeFocused()
+      if (item.type !== 'Bill') await page.getByRole('radio', { name: item.type }).click()
+      await page.getByLabel('Name', { exact: true }).fill(item.name)
+      await page.getByLabel(item.type === 'Bill' ? 'Full bill amount' : 'Amount', { exact: true }).fill(item.amount)
+      if (item.name === 'Car Note') await page.getByLabel('Due day of the month').fill('21')
+      await page.getByRole('button', { name: index === items.length - 1 ? 'Save & finish' : '+ Save & add another' }).click()
+      if (index < items.length - 1) {
+        // A fresh, empty form right away, with the running count and total.
+        await expect(page.getByRole('status').filter({ hasText: /^Saved / })).toHaveText(new RegExp(`Saved ${item.name}`))
+        await expect(page.getByLabel('Name', { exact: true })).toHaveValue('')
+        await expect(summary).toHaveText(new RegExp(`^${index + 1} added`))
+        await expectNothingWiderThanScreen(page)
+      }
+    }
+
+    // The review list: grouped, with the count and total.
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/4 items added\s*\$1,574\.99/)
+    await expect(page.getByRole('region', { name: 'Bills' }).getByRole('button')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Edit Car Note' })).toContainText('Monthly, due the 21st')
+    await expect(page.getByRole('region', { name: 'Subscriptions' })).toContainText('Netflix')
+    await expect(page.getByRole('region', { name: 'Other spending' })).toContainText('Groceries')
+    await expectNothingWiderThanScreen(page)
+
+    // Edit one, remove one.
+    await page.getByRole('button', { name: 'Edit Rent' }).click()
+    await page.getByLabel('Full bill amount').fill('1100')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('button', { name: 'Edit Rent' })).toContainText('$1,100.00')
+    await page.getByRole('button', { name: 'Edit Groceries' }).click()
+    await page.getByRole('button', { name: 'Remove this expense' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
+
+    // Changing a saved item's type moves it; it is not saved twice.
+    await page.getByRole('button', { name: 'Edit Car Note' }).click()
+    await page.getByRole('radio', { name: 'Subscription' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
+    await expect(page.getByRole('region', { name: 'Subscriptions' })).toContainText('Car Note')
+    await expect(page.getByRole('region', { name: 'Bills' }).getByRole('button')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Edit Car Note' }).click()
+    await page.getByRole('radio', { name: 'Bill' }).click()
+    await page.getByLabel('Due day of the month').fill('21')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added\s*\$1,424\.99/)
+
+    // A blank form can be left without saving anything.
+    await page.getByRole('button', { name: '+ Add another item' }).click()
+    await page.getByRole('button', { name: 'Save & finish' }).click()
+    await expect(page.getByTestId('setup-items-total')).toHaveText(/3 items added/)
+
+    await page.getByRole('button', { name: 'Start my first paycheck' }).click()
+    await openMore(page)
+    await clickMenu(page, 'Bill Plan')
+    await expect(page.getByText('Car Note').first()).toBeVisible()
+    await expect(page.getByText('Rent').first()).toBeVisible()
+    await openMore(page)
+    await clickMenu(page, 'Subscriptions')
+    await expect(page.getByText('Netflix').first()).toBeVisible()
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

@@ -739,6 +739,12 @@ test.describe('phone', () => {
     await next.click()
     await page.getByRole('button', { name: 'Start new pay period' }).click()
     await expect(page.getByText('New pay period started')).toBeVisible()
+    // Before any reload: the Paycheck form already shows the new dates and income, not the old ones.
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
+    await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
+    expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
     // The new paycheck has exactly the dates and income that were set in step 1 (reloaded, so it is what was saved).
     await page.reload()
     await openMore(page)

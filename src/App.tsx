@@ -2528,6 +2528,7 @@ function App() {
     const carriedOverCount = mergedBills.filter((bill) => bill.carriedOverFromPayPeriodId === sourcePeriodKey).length
 
     setPayPeriod(period)
+    setPayPeriodDraft(getDraftFromPeriod(period)) // keep the Paycheck form in step with the new period
     setCategoryTargets(options.carryCategoryTargets ? categoryTargets : {})
     setIsStartNewPayPeriodOpen(false)
     setStartNewPayPeriodInitialDraft(null)

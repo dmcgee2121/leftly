@@ -19,6 +19,10 @@ export function reportSaveResult(key: string, ok: boolean) {
   if (wasFailed !== failedKeys.size > 0) emit()
 }
 
+export function isKeyFailed(key: string) {
+  return failedKeys.has(key)
+}
+
 export function getSaveFailed() {
   return failedKeys.size > 0
 }

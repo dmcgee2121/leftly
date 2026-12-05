@@ -2,6 +2,37 @@ import { buildLeftlyBackup, loadAccounts, loadActiveBudgetPeriod, loadBills, loa
 import { localToday } from './accounts'
 import { downloadTextFile } from './native'
 
+// Every saved key is either JSON text or intentionally plain text. Only JSON keys are checked for damage.
+// tests/reliability.test.ts fails if a new 'leftly.*' key in src/ is not listed in one of these.
+export const PLAIN_TEXT_KEYS: readonly string[] = [
+  'leftly.activeTab',
+  'leftly.backupReminderSnoozedUntil',
+  'leftly.offlineReadyNoticeSeen',
+  'leftly.storageProbe',
+]
+export const JSON_KEYS: readonly string[] = [
+  'leftly.activeBudgetPeriod',
+  'leftly.bills',
+  'leftly.expenses',
+  'leftly.accounts',
+  'leftly.merchantRules',
+  'leftly.subscriptions',
+  'leftly.goals',
+  'leftly.debts',
+  'leftly.lastExpenseAccountId',
+  'leftly.recurringTemplates',
+  'leftly.payPeriodHistory',
+  'leftly.sortMode',
+  'leftly.categoryOrder',
+  'leftly.categoryOrder.mode',
+  'leftly.categoryTargets',
+  'leftly.customCategories',
+  'leftly.preferences',
+  'leftly.setupDraft',
+  'leftly.dataSafetyMeta',
+  'leftly.durableSnapshot.v1',
+]
+
 export type EmergencyBackupFile = { filename: string; content: string; damagedKeys: string[] }
 
 /** Every leftly.* value exactly as stored (text), plus the names of any that are not readable JSON. Read-only. */
@@ -20,10 +51,12 @@ export function readRawLeftlyData() {
         const value = storage.getItem(key)
         if (value === null) continue
         entries[key] = value
-        try {
-          JSON.parse(value)
-        } catch {
-          damagedKeys.push(key)
+        if (!PLAIN_TEXT_KEYS.includes(key)) {
+          try {
+            JSON.parse(value)
+          } catch {
+            damagedKeys.push(key)
+          }
         }
       } catch {
         damagedKeys.push(key)

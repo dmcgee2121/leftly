@@ -25,7 +25,7 @@ import type {
   SortMode,
 } from '../types/budget'
 import { scheduleDurableSave } from './durableStore'
-import { reportSaveResult } from './saveStatus'
+import { isKeyFailed, reportSaveResult } from './saveStatus'
 
 const ACTIVE_BUDGET_KEY = 'leftly.activeBudgetPeriod'
 const BILLS_KEY = 'leftly.bills'
@@ -566,6 +566,9 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
     return { ok: false, error: 'Restore could not start because browser storage could not be read. Keep the original JSON or cloud backup.' }
   }
 
+  // Remember which keys were already flagged as unsaved, so a clean rollback puts the warning back exactly as it was.
+  const failedBeforeRestore = new Set(RESTORE_STORAGE_KEYS.filter((key) => isKeyFailed(key)))
+
   const rollback = () => {
     const rollbackFailedKeys: string[] = []
     for (const key of RESTORE_STORAGE_KEYS) {
@@ -573,9 +576,15 @@ export function restoreLeftlyBackup(backup: LeftlyBackup): RestoreResult {
         const previous = previousValues.get(key) ?? null
         if (previous === null) window.localStorage.removeItem(key)
         else window.localStorage.setItem(key, previous)
-        if (window.localStorage.getItem(key) !== previous) rollbackFailedKeys.push(key)
+        if (window.localStorage.getItem(key) !== previous) {
+          rollbackFailedKeys.push(key)
+          reportSaveResult(key, false)
+        } else {
+          reportSaveResult(key, !failedBeforeRestore.has(key))
+        }
       } catch {
         rollbackFailedKeys.push(key)
+        reportSaveResult(key, false)
       }
     }
     scheduleDurableSave()

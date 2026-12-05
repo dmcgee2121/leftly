@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSaveFailed, reportSaveResult, resetSaveStatusForTests, subscribeSaveStatus } from '../src/lib/saveStatus'
 import { msUntilNextLocalDay } from '../src/hooks/useLocalToday'
 import { localToday } from '../src/lib/accounts'
-import { clearSetupDraft, saveBills, saveExpenses, saveSetupDraft } from '../src/lib/storage'
-import { buildEmergencyBackupFile } from '../src/lib/emergencyBackup'
+import { buildLeftlyBackup, clearSetupDraft, restoreLeftlyBackup, saveBills, saveExpenses, saveSetupDraft } from '../src/lib/storage'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { JSON_KEYS, PLAIN_TEXT_KEYS, buildEmergencyBackupFile } from '../src/lib/emergencyBackup'
 import { parseLeftlyBackupJson } from '../src/lib/storage'
 
 class FakeStorage {
@@ -134,5 +136,85 @@ describe('emergency backup', () => {
     expect(file.damagedKeys).toEqual([])
     expect(parsed.emergencyRaw.entries['leftly.bills']).toBe('[]')
     expect(parseLeftlyBackupJson(file.content).ok).toBe(true)
+  })
+})
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    return statSync(path).isDirectory() ? sourceFiles(path) : /\.(ts|tsx)$/.test(name) ? [path] : []
+  })
+}
+
+describe('saved key classification', () => {
+  it('every leftly.* key used in src is classified as JSON or plain text', () => {
+    const found = new Set<string>()
+    for (const file of sourceFiles('src')) {
+      for (const match of readFileSync(file, 'utf8').matchAll(/'(leftly\.[A-Za-z0-9.]+)'/g)) found.add(match[1])
+    }
+    // The category order mode key is built as CATEGORY_ORDER_KEY + '.mode'.
+    found.add('leftly.categoryOrder.mode')
+    const known = new Set([...JSON_KEYS, ...PLAIN_TEXT_KEYS])
+    expect(Array.from(found).filter((key) => !known.has(key))).toEqual([])
+  })
+
+  it('plain text keys are not reported as damaged', () => {
+    const storage = new FakeStorage()
+    Object.assign(globalThis, { window: { localStorage: storage } })
+    storage.values.set('leftly.activeTab', 'overview')
+    storage.values.set('leftly.backupReminderSnoozedUntil', '2026-12-05T00:00:00.000Z')
+    const file = buildEmergencyBackupFile(new Date(2026, 11, 5))
+    expect(file.damagedKeys).toEqual([])
+    expect(JSON.parse(file.content).emergencyRaw.entries['leftly.activeTab']).toBe('overview')
+  })
+})
+
+describe('restore rollback and save status', () => {
+  const backup = () => buildLeftlyBackup({ activeBudgetPeriod: null, bills: [], expenses: [], recurringTemplates: [], payPeriodHistory: [] })
+
+  beforeEach(() => resetSaveStatusForTests())
+
+  it('a clean rollback puts the warning back to what it was before the import', () => {
+    const storage = new FakeStorage()
+    Object.assign(globalThis, { window: { localStorage: storage } })
+    storage.values.set('leftly.bills', '[]')
+    // Fail the import partway through, but allow the rollback to work.
+    let writes = 0
+    const realSet = storage.setItem.bind(storage)
+    storage.setItem = (key: string, value: string) => {
+      writes += 1
+      if (writes === 3) throw new DOMException('full', 'QuotaExceededError')
+      realSet(key, value)
+    }
+    const result = restoreLeftlyBackup(backup())
+    expect(result.ok).toBe(false)
+    expect(storage.values.get('leftly.bills')).toBe('[]')
+    expect(getSaveFailed()).toBe(false)
+  })
+
+  it('a key that was already unsaved before the import stays flagged after a clean rollback', () => {
+    const storage = new FakeStorage()
+    Object.assign(globalThis, { window: { localStorage: storage } })
+    storage.values.set('leftly.bills', '[]')
+    reportSaveResult('leftly.bills', false)
+    let writes = 0
+    const realSet = storage.setItem.bind(storage)
+    storage.setItem = (key: string, value: string) => {
+      writes += 1
+      if (writes === 3) throw new DOMException('full', 'QuotaExceededError')
+      realSet(key, value)
+    }
+    expect(restoreLeftlyBackup(backup()).ok).toBe(false)
+    expect(getSaveFailed()).toBe(true)
+  })
+
+  it('keys whose rollback fails stay flagged', () => {
+    const storage = new FakeStorage()
+    Object.assign(globalThis, { window: { localStorage: storage } })
+    storage.values.set('leftly.bills', '[]')
+    storage.failWrites = true
+    const result = restoreLeftlyBackup(backup())
+    expect(result.ok).toBe(false)
+    expect(getSaveFailed()).toBe(true)
   })
 })

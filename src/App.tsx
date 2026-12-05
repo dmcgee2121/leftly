@@ -1179,15 +1179,18 @@ function App() {
       ),
     [bills, expenses, recurringTemplates],
   )
+  // A group that no longer exists (or has no active items) must not silently hide everything.
+  const effectivePlanningPlanFilter: PlanningPlanFilter =
+    planningPlanFilter === 'all' || (planningPlanNames.length > 1 && planningPlanNames.includes(planningPlanFilter)) ? planningPlanFilter : 'all'
   const planningHorizon = useMemo(
     () => buildPlanningHorizon({
       activePayPeriod: payPeriod,
       templates: recurringTemplates,
       horizonLength: planningHorizonLength,
-      planFilter: planningPlanFilter,
+      planFilter: effectivePlanningPlanFilter,
       startingReserves: closingReserves,
     }),
-    [closingReserves, payPeriod, planningHorizonLength, planningPlanFilter, recurringTemplates],
+    [closingReserves, effectivePlanningPlanFilter, payPeriod, planningHorizonLength, recurringTemplates],
   )
 
   const recentActivity = useMemo(() => buildRecentActivity(bills, expenses), [bills, expenses])
@@ -4731,7 +4734,7 @@ function App() {
         <PlanningHorizonDetail
           horizon={planningHorizon}
           planNames={planningPlanNames}
-          planFilter={planningPlanFilter}
+          planFilter={effectivePlanningPlanFilter}
           horizonLength={planningHorizonLength}
           formatCurrency={formatCurrency}
           onPlanFilterChange={setPlanningPlanFilter}

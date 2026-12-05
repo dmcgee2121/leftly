@@ -166,6 +166,8 @@ export function RecurringSection({
 
   // Groups are only shown once someone actually has more than the default one (older data or backups may).
   const hasCustomGroups = planNames.length > 1
+  // Ignore a chosen group that is hidden or no longer exists, so items never vanish behind a filter nobody can see.
+  const activePlanFilter = hasCustomGroups && planNames.includes(planFilter) ? planFilter : 'all'
 
   const filteredTemplates = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -185,11 +187,11 @@ export function RecurringSection({
         (statusFilter === 'inactive' && !template.isActive) ||
         (statusFilter === 'set-asides' && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0)
 
-      const matchesPlan = planFilter === 'all' || templatePlanName === planFilter
+      const matchesPlan = activePlanFilter === 'all' || templatePlanName === activePlanFilter
 
       return matchesSearch && matchesStatus && matchesPlan
     })
-  }, [planFilter, searchQuery, sortedTemplates, statusFilter])
+  }, [activePlanFilter, searchQuery, sortedTemplates, statusFilter])
 
   const groupedTemplates = useMemo(() => {
     const order = [...categories, 'Other']
@@ -520,7 +522,7 @@ export function RecurringSection({
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
             {hasCustomGroups ? (
               <Field label="Group">
-                <select value={planFilter} onChange={(event) => setPlanFilter(event.target.value)}>
+                <select value={activePlanFilter} onChange={(event) => setPlanFilter(event.target.value)}>
                   <option value="all">All groups</option>
                   {planNames.map((planName) => (
                     <option key={planName} value={planName}>
@@ -561,7 +563,7 @@ export function RecurringSection({
             ))}
           </div>
           <p className="text-sm leading-6 text-slate-400">
-            Showing: <span className="font-medium text-white">{planFilter === 'all' || !hasCustomGroups ? 'All groups' : formatRecurringGroupLabel(planFilter)}</span>
+            Showing: <span className="font-medium text-white">{activePlanFilter === 'all' ? 'All groups' : formatRecurringGroupLabel(activePlanFilter)}</span>
           </p>
         </div>
       </div>
@@ -988,6 +990,7 @@ export function RecurringSection({
               onAction={() => {
                 setSearchQuery('')
                 setStatusFilter('all')
+                setPlanFilter('all')
               }}
             />
           ) : (

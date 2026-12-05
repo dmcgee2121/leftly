@@ -14,6 +14,11 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+/** The Group picker on the Repeating items screen (its label text also contains the option names, so find it by its title). */
+function groupSelect(page: Page) {
+  return page.locator('label.leftly-field').filter({ has: page.locator('span', { hasText: /^Group$/ }) }).locator('select')
+}
+
 async function loadDemo(page: Page) {
   await page.goto('/')
   await openMore(page)
@@ -872,14 +877,44 @@ test.describe('phone', () => {
     await clickMenu(page, 'Repeating items')
     await expect(page.getByText('Bill Plan')).toHaveCount(0)
     await expect(page.getByText('Main Bill Plan')).toHaveCount(0)
-    await expect(page.getByLabel('Group', { exact: true })).toHaveCount(0)
+    await expect(groupSelect(page)).toHaveCount(0)
     await expectNothingWiderThanScreen(page)
     await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel('Name', { exact: true })).toBeVisible()
     await expect(dialog.getByLabel('Plan name')).toHaveCount(0)
-    await expect(dialog.getByLabel('Group name')).toHaveCount(0)
+    await expect(dialog.getByPlaceholder('Main list')).toHaveCount(0)
     await expect(dialog.getByText('Main Bill Plan')).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('an old group filter never hides items once the group is gone', async ({ page }) => {
+    await loadDemo(page)
+    // Older data can hold a second group: put one demo item in a group called Home.
+    const movedName = await page.evaluate(() => (JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')[0].name as string))
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('grouped')) return
+      sessionStorage.setItem('grouped', '1')
+      const list = JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')
+      list[0].planName = 'Home'
+      localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
+    })
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Repeating items')
+    const groupFilter = groupSelect(page)
+    await expect(groupFilter).toBeVisible()
+    await groupFilter.selectOption('Home')
+    await expect(page.getByText(movedName).first()).toBeVisible()
+    // Move the item back into the main list: the group picker goes away and everything shows again.
+    await page.getByRole('button', { name: `Edit ${movedName}` }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByPlaceholder('Main list').fill('')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(groupSelect(page)).toHaveCount(0)
+    await expect(page.getByText('Showing:').first()).toContainText('All groups')
+    await expect(page.getByText(movedName).first()).toBeVisible()
+    await expect(page.getByText('No Repeating items match this filter')).toHaveCount(0)
     await expectNothingWiderThanScreen(page)
   })
 

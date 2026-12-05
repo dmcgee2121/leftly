@@ -457,6 +457,7 @@ test.describe('phone', () => {
     }, endDate)
     await expect(page.getByLabel('Start date').first()).toHaveValue(dayAfter)
 
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
     const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
     await expect(comingIn).toBeVisible()
     const boxes = comingIn.getByRole('checkbox')
@@ -468,8 +469,10 @@ test.describe('phone', () => {
     await expect(page.getByTestId('next-paycheck-left-over')).not.toHaveText(leftBefore ?? '')
     await expectNothingWiderThanScreen(page)
 
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    // The last step shows the same money left over that the paycheck will start with.
     const promised = await page.getByTestId('next-paycheck-left-over').textContent()
-    await page.getByRole('button', { name: 'Review pay period' }).click()
     await page.getByRole('button', { name: 'Start new pay period' }).click()
     // The preview promised exactly what the new paycheck shows.
     await page.getByRole('button', { name: 'Go to Overview' }).click()
@@ -504,6 +507,7 @@ test.describe('phone', () => {
     await openMore(page)
     await clickMenu(page, 'Paycheck')
     await page.getByRole('button', { name: 'Start next pay period' }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
     const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
     await expect(comingIn.getByRole('checkbox', { name: 'Add Gas' })).toBeVisible()
     await expect(comingIn.getByText('Subscriptions renewing')).toHaveCount(0)
@@ -658,6 +662,92 @@ test.describe('phone', () => {
     await expect(page.getByTestId('money-out-total')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit bill Water renamed' })).toBeVisible()
     await expectNothingWiderThanScreen(page)
+  })
+
+  test('starting the next paycheck is one small step at a time, with Back, Next and a pinned footer', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+    await page.setViewportSize({ width: 320, height: 800 })
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    const back = page.getByRole('button', { name: 'Back', exact: true })
+
+    // 1 Dates: only the dates and income, no Back yet.
+    await expect(page.getByText('Step 1 of 4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Dates' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Coming in to this paycheck' })).toHaveCount(0)
+    await expect(back).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+    // A wrong amount stops here with a plain message.
+    const income = page.getByLabel('Income amount').first()
+    const incomeBefore = await income.inputValue()
+    await income.fill('0')
+    await next.click()
+    await expect(page.getByRole('alert')).toContainText('greater than $0')
+    await expect(page.getByText('Step 1 of 4')).toBeVisible()
+    await income.fill(incomeBefore)
+    await next.click()
+
+    // 2 Coming in, with ticks.
+    await expect(page.getByText('Step 2 of 4')).toBeVisible()
+    const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
+    await expect(comingIn.getByRole('checkbox').first()).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await next.click()
+
+    // 3 What carries over.
+    await expect(page.getByText('Step 3 of 4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What carries over' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /Carry category targets/ })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await back.click()
+    await expect(page.getByText('Step 2 of 4')).toBeVisible()
+    await next.click()
+    await next.click()
+
+    // 4 Review and start: a clear summary, and the footer stays in view without scrolling to the bottom.
+    await expect(page.getByText('Step 4 of 4')).toBeVisible()
+    await expect(page.getByText('Next income total')).toBeVisible()
+    await expect(page.getByText('After you confirm')).toBeVisible()
+    const start = page.getByRole('button', { name: 'Start new pay period' })
+    await expect(start).toBeInViewport()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Cancel' }).first().click()
+    // Cancel leaves everything as it was.
+    await expect(page.getByRole('button', { name: 'Start next pay period' })).toBeVisible()
+    await expect(page.getByLabel('End date').first()).toHaveValue(endDate)
+  })
+
+  test('starting from the steps makes the same paycheck as before: dates, income and what was ticked', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+    const startValue = await page.getByLabel('Start date').first().inputValue()
+    const endValue = await page.getByLabel('End date').first().inputValue()
+    const incomeValue = await page.getByLabel('Income amount').first().inputValue()
+    expect(startValue > endDate).toBe(true)
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    await next.click()
+    const first = page.getByRole('group', { name: 'Coming in to this paycheck' }).getByRole('checkbox').first()
+    const skipped = ((await first.getAttribute('aria-label')) ?? '').replace(/^Add /, '')
+    await first.uncheck()
+    await next.click()
+    await next.click()
+    await page.getByRole('button', { name: 'Start new pay period' }).click()
+    await expect(page.getByText('New pay period started')).toBeVisible()
+    // The new paycheck has exactly the dates and income that were set in step 1 (reloaded, so it is what was saved).
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
+    await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
+    expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

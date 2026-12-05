@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Bill, BudgetPeriod, PayCadence, RecurringItemTemplate } from '../types/budget'
 import { buildRecurringPreview, previewItemKey, type RecurringPreviewItem } from '../lib/recurring'
 import { sortUnpaidForNextPeriod } from '../lib/nextPaycheck'
@@ -7,6 +7,8 @@ import { subscriptionChargesInPeriod, type Subscription } from '../lib/subscript
 import { calculateRolloverAvailable } from '../lib/budgetMath'
 import { roundCurrencyAmount } from '../lib/appHelpers'
 import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
+
+import { startPaycheckDatesProblem, startPaycheckSteps } from '../lib/startPaycheckSteps'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -18,14 +20,6 @@ const cadenceOptions: Array<{ value: PayCadence; label: string }> = [
   { value: 'biweekly', label: 'Biweekly' },
   { value: 'monthly', label: 'Monthly' },
 ]
-
-const reviewSteps = [
-  'Review current period',
-  'Choose rollover',
-  'Handle unpaid bills',
-  'Start next period',
-] as const
-
 type StartNewPeriodDraft = {
   income: string
   cadence: PayCadence
@@ -50,7 +44,6 @@ type CurrentPayPeriodReview = {
   topCategory: { category: string; total: number } | null
 }
 
-type PanelMode = 'edit' | 'review'
 type CarryoverMode = 'all' | 'choose' | 'skip'
 
 function getBillDedupKey(bill: {
@@ -110,7 +103,9 @@ export function StartNewPayPeriodPanel({
     generateRecurring: templates.length > 0,
     carryCategoryTargets: true,
   }))
-  const [mode, setMode] = useState<PanelMode>('edit')
+  const [stepIndex, setStepIndex] = useState(0)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const hasMovedStep = useRef(false)
   const [error, setError] = useState('')
   const [applyRollover, setApplyRollover] = useState(false)
   const [carryoverMode, setCarryoverMode] = useState<CarryoverMode>('skip')
@@ -257,31 +252,34 @@ export function StartNewPayPeriodPanel({
           : 'No unpaid bills are selected to carry into the next pay period.'
         : 'No unpaid bills will be copied into the next pay period.'
 
-  function validateDraft() {
-    const income = Number(draft.income)
-    if (!Number.isFinite(income) || income <= 0) {
-      setError('Enter a paycheck amount greater than $0.')
-      return false
-    }
-    if (!draft.startDate || !draft.endDate) {
-      setError('Start date and end date are required.')
-      return false
-    }
-    if (draft.endDate < draft.startDate) {
-      setError('End date must be after the start date.')
-      return false
-    }
+  const lastStep = startPaycheckSteps.length - 1
+  const step = startPaycheckSteps[stepIndex]
 
-    setError('')
-    return true
-  }
-
-  function handleReview() {
-    if (!validateDraft()) {
+  // Each step starts at the top with the cursor on its title, so nothing is left scrolled away.
+  useEffect(() => {
+    if (!hasMovedStep.current) {
+      hasMovedStep.current = true
       return
     }
+    headingRef.current?.scrollIntoView?.({ block: 'start' })
+    headingRef.current?.focus({ preventScroll: true })
+  }, [stepIndex])
 
-    setMode('review')
+  function validateDraft() {
+    const problem = startPaycheckDatesProblem(draft.income, draft.startDate, draft.endDate)
+    setError(problem)
+    return problem === ''
+  }
+
+  function goNext() {
+    // The paycheck amount and dates are checked before moving past the first step.
+    if (stepIndex === 0 && !validateDraft()) return
+    setStepIndex((current) => Math.min(current + 1, lastStep))
+  }
+
+  function goBack() {
+    setError('')
+    setStepIndex((current) => Math.max(current - 1, 0))
   }
 
   function setCarryoverSelectionMode(nextMode: CarryoverMode) {
@@ -291,9 +289,7 @@ export function StartNewPayPeriodPanel({
     }
   }
 
-  function handleSubmit(event?: FormEvent<HTMLFormElement>) {
-    event?.preventDefault()
-
+  function handleSubmit() {
     if (isSubmitting || !validateDraft()) {
       return
     }
@@ -327,257 +323,68 @@ export function StartNewPayPeriodPanel({
     return null
   }
 
+  const leftOverBox = (
+    <div className="leftly-shell-faint px-3 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Money left over to start</p>
+      <p className="mt-1 text-sm font-semibold text-white" data-testid="next-paycheck-left-over">
+        {formatCurrency(startingLeftOver)}
+      </p>
+      <p className="mt-1 text-[11px] leading-5 text-slate-300">
+        {formatCurrency(nextIncome || 0)} in, minus what is ticked{selectedCarryoverUniqueAmount > 0 ? ', bills you carry over' : ''}
+        {renewals.length > 0 ? ' and subscriptions' : ''}.
+      </p>
+    </div>
+  )
+  const nothingComingIn =
+    comingInBills.length + fullPreview.setAsides.length + fullPreview.plannedExpenses.length === 0 && movesByDate.length === 0 && renewals.length === 0
+
   return (
-    <section className="leftly-shell leftly-shell-accent overflow-hidden p-4 sm:p-5">
-      <div className="flex flex-col gap-3 border-b border-slate-800/70 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+    <section className="leftly-shell leftly-shell-accent overflow-x-clip p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-800/70 pb-3">
+        <div className="min-w-0">
           <h3 className="text-lg font-semibold text-white">Start new pay period</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-400">
-            Review the current pay period, choose rollover and unpaid bill carryover, then start the next pay period.
-          </p>
+          <p className="mt-1 text-sm leading-6 text-slate-400">One small step at a time. Nothing changes until the last step.</p>
         </div>
-        <button type="button" onClick={onClose} className={buttonStyles.secondary}>
+        <button type="button" onClick={onClose} className="button-secondary shrink-0">
           Cancel
         </button>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {reviewSteps.map((step, index) => (
-          <div key={step} className="leftly-shell-soft flex items-center gap-3 px-3 py-3">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-400/25 bg-cyan-400/10 text-[11px] font-semibold text-cyan-100">
-              {index + 1}
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Step {index + 1}</p>
-              <p className="mt-1 text-sm font-medium text-white">{step}</p>
-            </div>
-          </div>
+      <ol className="mt-3 flex gap-1.5" aria-label="Steps">
+        {startPaycheckSteps.map((item, index) => (
+          <li
+            key={item.id}
+            aria-current={index === stepIndex ? 'step' : undefined}
+            className={`h-1.5 flex-1 rounded-full ${index <= stepIndex ? 'bg-cyan-400' : 'bg-slate-800'}`}
+          >
+            <span className="sr-only">{`Step ${index + 1}: ${item.title}`}</span>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      {mode === 'edit' ? (
-        <form className="mt-4 grid gap-4" onSubmit={(event) => event.preventDefault()}>
-          {currentReview ? (
-            <div className="leftly-panel-section">
-              <div className="grid gap-1">
-                <p className="leftly-panel-label">Review current period</p>
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm font-semibold text-white">What will be archived before the next paycheck starts</p>
-                  <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{currentReview.periodLabel}</p>
-                </div>
-                <p className="leftly-panel-copy">{archivedHistoryMessage}</p>
-              </div>
+      <form
+        className="mt-4 grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (stepIndex < lastStep) goNext()
+        }}
+      >
+        <div className="grid gap-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Step {stepIndex + 1} of {startPaycheckSteps.length}
+          </p>
+          <h4 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-white outline-none">
+            {step.title}
+          </h4>
+        </div>
 
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                <SummaryCard label="Date range" value={currentReview.periodLabel} />
-                <SummaryCard label="Income" value={formatCurrency(currentReview.income)} />
-                <SummaryCard label="Final Leftly" value={formatCurrency(currentReview.leftover)} detail="Available before any rollover choice" />
-                <SummaryCard
-                  label="Bills"
-                  value={formatCurrency(currentReview.totalBills)}
-                  detail={`${currentReview.paidBillsCount} paid / ${currentReview.unpaidBillsCount} unpaid`}
-                />
-                <SummaryCard label="Expenses" value={formatCurrency(currentReview.totalExpenses)} />
-                <SummaryCard label="Set-asides" value={formatCurrency(currentReview.totalSetAsides)} />
-                <SummaryCard label="Unpaid bills" value={`${currentReview.unpaidBillsCount}`} detail={formatCurrency(unpaidBillsAmount)} />
-                <SummaryCard
-                  label="Top spending category"
-                  value={currentReview.topCategory ? currentReview.topCategory.category : 'None yet'}
-                  detail={currentReview.topCategory ? formatCurrency(currentReview.topCategory.total) : 'No expenses logged'}
-                />
-              </div>
-
-              {hasRolloverAvailable ? (
-                <div className="mt-4 leftly-shell-soft border-emerald-500/20 bg-emerald-500/10 p-4">
-                  <div className="grid gap-1">
-                    <p className="leftly-panel-label text-emerald-200/80">Choose rollover</p>
-                    <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(rolloverAvailable)}</p>
-                    <p className="text-sm leading-6 text-emerald-50/80">
-                      If you apply rollover, Leftly adds this amount to the next pay period income. If you skip it, the next period starts with base income only.
-                      {selectedCarryoverUniqueAmount > 0
-                        ? ` This includes ${formatCurrency(selectedCarryoverUniqueAmount)} for the unpaid bills you are carrying over, because they count again next period.`
-                        : ''}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className={`leftly-selection-card ${!applyRollover ? 'leftly-selection-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="rollover"
-                        checked={!applyRollover}
-                        onChange={() => setApplyRollover(false)}
-                        className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                      />
-                      <span>
-                        <span className="block font-semibold">No, start fresh</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">The next pay period starts with base income only.</span>
-                      </span>
-                    </label>
-
-                    <label className={`leftly-selection-card ${applyRollover ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-50' : ''}`}>
-                      <input
-                        type="radio"
-                        name="rollover"
-                        checked={applyRollover}
-                        onChange={() => setApplyRollover(true)}
-                        className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                      />
-                      <span>
-                        <span className="block font-semibold">Yes, add as rollover income</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(rolloverAvailable)} to the next pay period total.</span>
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="mt-3 leftly-shell-faint px-3 py-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200/80">Next income preview</p>
-                    <p className="mt-1 text-sm font-semibold text-white">{formatCurrency(nextIncome || 0)}</p>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-300">
-                      {rolloverAmount > 0
-                        ? `${formatCurrency(baseIncome || 0)} base income + ${formatCurrency(rolloverAmount)} rollover`
-                        : `${formatCurrency(baseIncome || 0)} base income only`}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <EmptyNotice message="No leftover amount is available to roll into the next pay period." />
-              )}
-
-              {hasUnpaidBills ? (
-                <div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
-                  <div className="grid gap-1">
-                    <p className="leftly-panel-label text-amber-200/80">Handle unpaid bills</p>
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="text-sm font-semibold text-amber-100">Choose how unpaid bills move forward</p>
-                        <p className="mt-1 text-sm leading-6 text-amber-50/80">Copied bills stay unpaid and keep the existing carried-over metadata.</p>
-                      </div>
-                      <p className="text-xs uppercase tracking-[0.2em] text-amber-100/70">
-                        {unpaidBills.length} item{unpaidBills.length === 1 ? '' : 's'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 leftly-shell-faint px-3 py-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-200/80">Current unpaid total</p>
-                    <p className="mt-1 text-sm font-semibold text-white">{formatCurrency(unpaidBillsAmount)}</p>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-300">{carryoverModeSummary}</p>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <label className={`leftly-selection-card ${carryoverMode === 'all' ? 'leftly-selection-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="carryover"
-                        checked={carryoverMode === 'all'}
-                        onChange={() => setCarryoverSelectionMode('all')}
-                        className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                      />
-                      <span>
-                        <span className="block font-semibold">Carry all unpaid bills</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Every unpaid bill is copied into the next pay period.</span>
-                      </span>
-                    </label>
-
-                    <label className={`leftly-selection-card ${carryoverMode === 'choose' ? 'leftly-selection-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="carryover"
-                        checked={carryoverMode === 'choose'}
-                        onChange={() => setCarryoverSelectionMode('choose')}
-                        className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                      />
-                      <span>
-                        <span className="block font-semibold">Choose bills</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Select only the unpaid bills that should stay active.</span>
-                      </span>
-                    </label>
-
-                    <label className={`leftly-selection-card ${carryoverMode === 'skip' ? 'leftly-selection-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="carryover"
-                        checked={carryoverMode === 'skip'}
-                        onChange={() => setCarryoverSelectionMode('skip')}
-                        className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                      />
-                      <span>
-                        <span className="block font-semibold">Do not carry over</span>
-                        <span className="mt-1 block text-xs leading-5 text-slate-400">Leave unpaid bills in the archived period only.</span>
-                      </span>
-                    </label>
-                  </div>
-
-                  {carryoverMode === 'choose' ? (
-                    <div className="mt-4 leftly-shell-soft p-3">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-sm font-semibold text-white">Select bills to carry over</p>
-                        <p className="text-xs text-slate-400">
-                          {selectedCarryoverBills.length} selected
-                          {selectedCarryoverBills.length > 0 ? ` · ${formatCurrency(selectedCarryoverAmount)}` : ''}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 grid gap-2">
-                        {unpaidBills.map((bill) => {
-                          const checked = selectedCarryoverBillIds.includes(bill.id)
-                          return (
-                            <label key={bill.id} className={`leftly-selection-card ${checked ? 'leftly-selection-card-active' : ''}`}>
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(event) => {
-                                  const nextChecked = event.target.checked
-                                  setSelectedCarryoverBillIds((current) => {
-                                    if (nextChecked) {
-                                      return current.includes(bill.id) ? current : [...current, bill.id]
-                                    }
-
-                                    return current.filter((id) => id !== bill.id)
-                                  })
-                                }}
-                                className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="flex flex-wrap items-center gap-2">
-                                  <span className="font-semibold text-white">{bill.name}</span>
-                                  {bill.source === 'recurring' ? (
-                                    <span className="leftly-chip border-cyan-400/20 bg-cyan-400/10 px-2 py-0.5 text-[10px] text-cyan-100">
-                                      Repeating items
-                                    </span>
-                                  ) : null}
-                                </span>
-                                <span className="mt-1 block text-xs leading-5 text-slate-400">
-                                  {bill.category} · due {formatDateLabel(bill.dueDate)} · {formatCurrency(bill.amount)}
-                                </span>
-                              </span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <EmptyNotice message="No unpaid bills need a carryover decision for this closeout." />
-              )}
-
-              <div className="mt-4 leftly-shell-faint p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">History safety</p>
-                <p className="mt-1 text-sm leading-6 text-slate-300">
-                  Closing this pay period creates a History snapshot first. Archived unpaid bills stay archived exactly as they were, and any carried bills are copied forward as new unpaid items rather than changing the old snapshot.
-                </p>
-              </div>
-            </div>
-          ) : null}
-
+        {step.id === 'dates' ? (
           <div className="leftly-panel-section">
-            <div className="grid gap-1">
-              <p className="leftly-panel-label">Start next period</p>
-              <p className="leftly-panel-copy">Set the income and date range for the next pay period.</p>
-            </div>
-
+            <p className="leftly-panel-copy">
+              {currentReview
+                ? `${currentReview.periodLabel} will be saved to History exactly as it looks now. Set the income and dates for the next paycheck.`
+                : 'Set the income and dates for the next paycheck.'}
+            </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
                 <input
@@ -608,23 +415,16 @@ export function StartNewPayPeriodPanel({
                 <input type="date" value={draft.endDate} onChange={(event) => setDraft({ ...draft, endDate: event.target.value })} />
               </Field>
             </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <SummaryCard label="Base income" value={formatCurrency(baseIncome || 0)} detail="Before rollover" />
-              <SummaryCard label="Rollover" value={formatCurrency(rolloverAmount)} detail={rolloverAmount > 0 ? 'Will be added to next income' : 'Not applied'} />
-              <SummaryCard label="Next income total" value={formatCurrency(nextIncome || 0)} detail="What Leftly starts with" />
-            </div>
           </div>
+        ) : null}
 
+        {step.id === 'coming-in' ? (
           <div className="leftly-panel-section" aria-label="Coming in to this paycheck" role="group">
-            <div className="grid gap-1">
-              <p className="leftly-panel-label">Coming in to this paycheck</p>
-              <p className="leftly-panel-copy">
-                {hasValidDates
-                  ? `Each repeating item lands here only when its date falls between ${formatDateLabel(draft.startDate)} and ${formatDateLabel(draft.endDate)}. One-time items never repeat. Untick anything you don't want added.`
-                  : 'Set the dates above to see what lands in this paycheck.'}
-              </p>
-            </div>
+            <p className="leftly-panel-copy">
+              {hasValidDates
+                ? `Each repeating item lands here only when its date falls between ${formatDateLabel(draft.startDate)} and ${formatDateLabel(draft.endDate)}. One-time items never repeat. Untick anything you don't want added.`
+                : 'Go back and set the dates to see what lands in this paycheck.'}
+            </p>
             {hasValidDates ? (
               <div className="grid gap-3">
                 <ComingInGroup title="Bills" items={comingInBills} isTicked={isTicked} onToggle={toggleItem} />
@@ -644,153 +444,274 @@ export function StartNewPayPeriodPanel({
                     rows={renewals.map((charge) => ({ key: `${charge.subscriptionId}:${charge.date}`, name: charge.name, date: charge.date, amount: charge.amount }))}
                   />
                 ) : null}
-                {comingInBills.length + fullPreview.setAsides.length + fullPreview.plannedExpenses.length === 0 && movesByDate.length === 0 && renewals.length === 0 ? (
-                  <EmptyNotice message="Nothing repeating lands in these dates. You can add bills and spending after you start." />
-                ) : null}
-                <div className="leftly-shell-faint px-3 py-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Money left over to start</p>
-                  <p className="mt-1 text-sm font-semibold text-white" data-testid="next-paycheck-left-over">
-                    {formatCurrency(startingLeftOver)}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-5 text-slate-300">
-                    {formatCurrency(nextIncome || 0)} in, minus what is ticked{selectedCarryoverUniqueAmount > 0 ? ', bills you carry over' : ''}
-                    {renewals.length > 0 ? ' and subscriptions' : ''}.
-                  </p>
-                </div>
+                {nothingComingIn ? <EmptyNotice message="Nothing repeating lands in these dates. You can add bills and spending after you start." /> : null}
+                {leftOverBox}
               </div>
             ) : null}
           </div>
+        ) : null}
 
-          <label className="leftly-selection-card">
-            <input
-              type="checkbox"
-              checked={draft.carryCategoryTargets}
-              onChange={(event) => setDraft({ ...draft, carryCategoryTargets: event.target.checked })}
-              className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
-            />
-            <span>
-              <span className="block font-semibold">Carry category targets into the new pay period</span>
-              <span className="mt-1 block text-sm leading-6 text-slate-400">
-                {categoryTargetCount > 0
-                  ? `${categoryTargetCount} target${categoryTargetCount === 1 ? '' : 's'} will copy as planning amounts. Spending progress starts over with the new period.`
-                  : 'No category targets are set yet.'}
+        {step.id === 'carry-over' ? (
+          <div className="grid gap-4">
+            {hasRolloverAvailable ? (
+              <div className="leftly-shell-soft border-emerald-500/20 bg-emerald-500/10 p-4">
+                <div className="grid gap-1">
+                  <p className="leftly-panel-label text-emerald-200/80">Money left over from this paycheck</p>
+                  <p className="text-sm font-semibold text-emerald-100">You can roll over {formatCurrency(rolloverAvailable)}</p>
+                  <p className="text-sm leading-6 text-emerald-50/80">
+                    If you roll it over, Leftly adds this amount to the next paycheck. If you skip it, the next paycheck starts with its income only.
+                    {selectedCarryoverUniqueAmount > 0
+                      ? ` This includes ${formatCurrency(selectedCarryoverUniqueAmount)} for the unpaid bills you are carrying over, because they count again next paycheck.`
+                      : ''}
+                  </p>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className={`leftly-selection-card ${!applyRollover ? 'leftly-selection-card-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="rollover"
+                      checked={!applyRollover}
+                      onChange={() => setApplyRollover(false)}
+                      className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                    />
+                    <span>
+                      <span className="block font-semibold">No, start fresh</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">The next pay period starts with base income only.</span>
+                    </span>
+                  </label>
+
+                  <label className={`leftly-selection-card ${applyRollover ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-50' : ''}`}>
+                    <input
+                      type="radio"
+                      name="rollover"
+                      checked={applyRollover}
+                      onChange={() => setApplyRollover(true)}
+                      className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                    />
+                    <span>
+                      <span className="block font-semibold">Yes, add as rollover income</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">Adds {formatCurrency(rolloverAvailable)} to the next pay period total.</span>
+                    </span>
+                  </label>
+                </div>
+
+                <div className="mt-3 leftly-shell-faint px-3 py-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200/80">Next income preview</p>
+                  <p className="mt-1 text-sm font-semibold text-white">{formatCurrency(nextIncome || 0)}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-300">
+                    {rolloverAmount > 0
+                      ? `${formatCurrency(baseIncome || 0)} base income + ${formatCurrency(rolloverAmount)} rollover`
+                      : `${formatCurrency(baseIncome || 0)} base income only`}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <EmptyNotice message="No leftover amount is available to roll into the next pay period." />
+            )}
+
+            {hasUnpaidBills ? (
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
+                <div className="grid gap-1">
+                  <p className="leftly-panel-label text-amber-200/80">Unpaid bills</p>
+                  <p className="text-sm font-semibold text-amber-100">
+                    {unpaidBills.length} unpaid bill{unpaidBills.length === 1 ? '' : 's'} · {formatCurrency(unpaidBillsAmount)}
+                  </p>
+                  <p className="text-sm leading-6 text-amber-50/80">Copied bills stay unpaid and keep the existing carried-over metadata.</p>
+                  <p className="text-[11px] leading-5 text-slate-300">{carryoverModeSummary}</p>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className={`leftly-selection-card ${carryoverMode === 'all' ? 'leftly-selection-card-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="carryover"
+                      checked={carryoverMode === 'all'}
+                      onChange={() => setCarryoverSelectionMode('all')}
+                      className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                    />
+                    <span>
+                      <span className="block font-semibold">Carry all unpaid bills</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">Every unpaid bill is copied into the next pay period.</span>
+                    </span>
+                  </label>
+
+                  <label className={`leftly-selection-card ${carryoverMode === 'choose' ? 'leftly-selection-card-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="carryover"
+                      checked={carryoverMode === 'choose'}
+                      onChange={() => setCarryoverSelectionMode('choose')}
+                      className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                    />
+                    <span>
+                      <span className="block font-semibold">Choose bills</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">Select only the unpaid bills that should stay active.</span>
+                    </span>
+                  </label>
+
+                  <label className={`leftly-selection-card ${carryoverMode === 'skip' ? 'leftly-selection-card-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="carryover"
+                      checked={carryoverMode === 'skip'}
+                      onChange={() => setCarryoverSelectionMode('skip')}
+                      className="mt-1 h-4 w-4 border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                    />
+                    <span>
+                      <span className="block font-semibold">Do not carry over</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">Leave unpaid bills in the archived period only.</span>
+                    </span>
+                  </label>
+                </div>
+
+                {carryoverMode === 'choose' ? (
+                  <div className="mt-4 leftly-shell-soft p-3">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm font-semibold text-white">Select bills to carry over</p>
+                      <p className="text-xs text-slate-400">
+                        {selectedCarryoverBills.length} selected
+                        {selectedCarryoverBills.length > 0 ? ` · ${formatCurrency(selectedCarryoverAmount)}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 grid gap-2">
+                      {unpaidBills.map((bill) => {
+                        const checked = selectedCarryoverBillIds.includes(bill.id)
+                        return (
+                          <label key={bill.id} className={`leftly-selection-card ${checked ? 'leftly-selection-card-active' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(event) => {
+                                const nextChecked = event.target.checked
+                                setSelectedCarryoverBillIds((current) => {
+                                  if (nextChecked) {
+                                    return current.includes(bill.id) ? current : [...current, bill.id]
+                                  }
+
+                                  return current.filter((id) => id !== bill.id)
+                                })
+                              }}
+                              className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-white">{bill.name}</span>
+                                {bill.source === 'recurring' ? (
+                                  <span className="leftly-chip border-cyan-400/20 bg-cyan-400/10 px-2 py-0.5 text-[10px] text-cyan-100">
+                                    Repeating items
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="mt-1 block text-xs leading-5 text-slate-400">
+                                {bill.category} · due {formatDateLabel(bill.dueDate)} · {formatCurrency(bill.amount)}
+                              </span>
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <EmptyNotice message="No unpaid bills need a carryover decision for this closeout." />
+            )}
+
+            <label className="leftly-selection-card">
+              <input
+                type="checkbox"
+                checked={draft.carryCategoryTargets}
+                onChange={(event) => setDraft({ ...draft, carryCategoryTargets: event.target.checked })}
+                className="mt-1 h-4 w-4 rounded border-slate-700 text-cyan-400 focus:ring-cyan-400"
+              />
+              <span>
+                <span className="block font-semibold">Carry category targets into the new pay period</span>
+                <span className="mt-1 block text-sm leading-6 text-slate-400">
+                  {categoryTargetCount > 0
+                    ? `${categoryTargetCount} target${categoryTargetCount === 1 ? '' : 's'} will copy as planning amounts. Spending progress starts over with the new period.`
+                    : 'No category targets are set yet.'}
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
 
-          {error ? (
-            <p className="leftly-banner-danger" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="leftly-sheet-footer leftly-sheet-footer-sticky">
-            <div className="leftly-action-grid">
-              <button type="button" onClick={onClose} className={`${buttonStyles.secondary} w-full sm:w-auto`}>
-                Close
-              </button>
-              <button type="button" onClick={handleReview} className={`${buttonStyles.primary} w-full sm:w-auto`}>
-                Review pay period
-              </button>
+            <div className="leftly-shell-faint p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">History safety</p>
+              <p className="mt-1 text-sm leading-6 text-slate-300">
+                {archivedHistoryMessage} Archived unpaid bills stay archived exactly as they were, and any carried bills are copied forward as new unpaid items.
+              </p>
             </div>
           </div>
-        </form>
-      ) : (
-        <div className="mt-4 grid gap-4">
-          <div className="leftly-panel-section">
-            <div className="grid gap-1">
-              <p className="leftly-panel-label">Start next period</p>
-              <p className="text-sm font-semibold text-white">Final confirmation</p>
+        ) : null}
+
+        {step.id === 'review' ? (
+          <div className="grid gap-4">
+            <div className="leftly-panel-section">
               <p className="leftly-panel-copy">
                 This summary shows what will be saved, what will roll forward, and what the next pay period will start with.
               </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              <SummaryCard label="Closed period" value={currentReview?.periodLabel ?? 'Current period'} detail="Saved to History first" />
-              <SummaryCard label="Next pay period" value={formatDateRangeLabel(draft.startDate, draft.endDate)} detail={draft.cadence} />
-              <SummaryCard label="Base income" value={formatCurrency(baseIncome)} detail="Before rollover" />
-              <SummaryCard label="Rollover" value={formatCurrency(rolloverAmount)} detail={rolloverAmount > 0 ? 'Added to next income' : 'Not applied'} />
-              <SummaryCard label="Next income total" value={formatCurrency(nextIncome)} detail={rolloverAmount > 0 ? 'Base income + rollover' : 'Base income only'} />
-              <SummaryCard label="Bills carried over" value={`${selectedCarryoverBills.length}`} detail={selectedCarryoverBills.length > 0 ? formatCurrency(selectedCarryoverAmount) : 'None selected'} />
-              <SummaryCard label="Category targets" value={draft.carryCategoryTargets ? `${categoryTargetCount}` : '0'} detail={draft.carryCategoryTargets ? 'Copied as targets only' : 'Not copied'} />
-              <SummaryCard label="Estimated bills" value={formatCurrency(recurringBillsAmount + selectedCarryoverUniqueAmount + movesByDateAmount)} detail="Repeating, carried and already-entered bills" />
-              <SummaryCard label="Estimated expenses" value={formatCurrency(setAsidesAmount + plannedExpensesAmount)} detail="Repeating items expenses" />
-            </div>
-          </div>
-
-          <div className="leftly-shell-soft p-4">
-            <p className="text-sm font-semibold text-white">After you confirm</p>
-            <ul className="mt-2 space-y-2 text-sm leading-6 text-slate-300">
-              <li>Leftly saves the current pay period to History before opening the new one.</li>
-              <li>{rolloverAmount > 0 ? `${formatCurrency(rolloverAmount)} is added to the new pay period income.` : 'No rollover is applied to the new pay period income.'}</li>
-              <li>{carryoverModeSummary}</li>
-              <li>{draft.carryCategoryTargets ? 'Category target amounts copy forward; progress starts with new-period expenses.' : 'Category targets will be cleared for the new pay period.'}</li>
-              <li>You can go Back to edit or Cancel to leave without changing data.</li>
-            </ul>
-          </div>
-
-          <div className="leftly-shell-soft p-4">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-semibold text-white">Repeating items preview</p>
-              <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{preview.total} item{preview.total === 1 ? '' : 's'}</p>
-            </div>
-
-            {draft.generateRecurring ? (
-              <div className="mt-4 grid gap-4">
-                <SummaryStats
-                  billsCount={preview.bills.length}
-                  billsAmount={recurringBillsAmount}
-                  setAsidesCount={preview.setAsides.length}
-                  setAsidesAmount={setAsidesAmount}
-                  plannedCount={preview.plannedExpenses.length}
-                  plannedAmount={plannedExpensesAmount}
-                  safeToSpendImpact={estimatedSafeToSpendImpact}
-                />
-
-                {preview.total > 0 ? (
-                  <>
-                    <PreviewGroup
-                      title="Bills due this period"
-                      items={preview.bills}
-                      emptyLabel="No repeating bills fall inside this pay period."
-                    />
-                    <PreviewGroup
-                      title="Set-asides"
-                      items={preview.setAsides}
-                      emptyLabel="No set-asides are scheduled for this pay period."
-                    />
-                    <PreviewGroup
-                      title="Planned spending"
-                      items={preview.plannedExpenses}
-                      emptyLabel="No Repeating items planned expenses fall inside this pay period."
-                    />
-                  </>
-                ) : (
-                  <div className="leftly-empty">
-                    <p className="text-sm font-medium text-white">No Repeating items land in this pay period.</p>
-                  </div>
-                )}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <SummaryCard label="Closed period" value={currentReview?.periodLabel ?? 'Current period'} detail="Saved to History first" />
+                <SummaryCard label="Next pay period" value={formatDateRangeLabel(draft.startDate, draft.endDate)} detail={draft.cadence} />
+                <SummaryCard label="Base income" value={formatCurrency(baseIncome)} detail="Before rollover" />
+                <SummaryCard label="Rollover" value={formatCurrency(rolloverAmount)} detail={rolloverAmount > 0 ? 'Added to next income' : 'Not applied'} />
+                <SummaryCard label="Next income total" value={formatCurrency(nextIncome)} detail={rolloverAmount > 0 ? 'Base income + rollover' : 'Base income only'} />
+                <SummaryCard label="Bills carried over" value={`${selectedCarryoverBills.length}`} detail={selectedCarryoverBills.length > 0 ? formatCurrency(selectedCarryoverAmount) : 'None selected'} />
+                <SummaryCard label="Category targets" value={draft.carryCategoryTargets ? `${categoryTargetCount}` : '0'} detail={draft.carryCategoryTargets ? 'Copied as targets only' : 'Not copied'} />
+                <SummaryCard label="Estimated bills" value={formatCurrency(recurringBillsAmount + selectedCarryoverUniqueAmount + movesByDateAmount)} detail="Repeating, carried and already-entered bills" />
+                <SummaryCard label="Estimated expenses" value={formatCurrency(setAsidesAmount + plannedExpensesAmount)} detail="Repeating items expenses" />
               </div>
-            ) : (
-              <div className="mt-4 leftly-empty">
-                <p className="text-sm font-medium text-white">Repeating items preview is off for this pay period.</p>
-              </div>
-            )}
-          </div>
+              <SummaryCard
+                label="Repeating items coming in"
+                value={`${preview.total} item${preview.total === 1 ? '' : 's'}`}
+                detail={
+                  draft.generateRecurring
+                    ? `${preview.bills.length} bill${preview.bills.length === 1 ? '' : 's'}, ${preview.setAsides.length} saving up, ${preview.plannedExpenses.length} planned spending · ${formatCurrency(estimatedSafeToSpendImpact)}`
+                    : 'Repeating items are off for this pay period.'
+                }
+              />
+              {leftOverBox}
+            </div>
 
-          <div className="leftly-sheet-footer leftly-sheet-footer-sticky">
-            <div className="leftly-action-grid">
-              <button type="button" onClick={() => setMode('edit')} className={`${buttonStyles.secondary} w-full sm:w-auto`}>
-                Back to edit
+            <div className="leftly-shell-soft p-4">
+              <p className="text-sm font-semibold text-white">After you confirm</p>
+              <ul className="mt-2 space-y-2 text-sm leading-6 text-slate-300">
+                <li>Leftly saves the current pay period to History before opening the new one.</li>
+                <li>{rolloverAmount > 0 ? `${formatCurrency(rolloverAmount)} is added to the new pay period income.` : 'No rollover is applied to the new pay period income.'}</li>
+                <li>{carryoverModeSummary}</li>
+                <li>{draft.carryCategoryTargets ? 'Category target amounts copy forward; progress starts with new-period expenses.' : 'Category targets will be cleared for the new pay period.'}</li>
+                <li>You can go Back to change anything or Cancel to leave without changing data.</li>
+              </ul>
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <p className="leftly-banner-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <div className="leftly-sheet-footer leftly-sheet-footer-sticky">
+          <div className="leftly-action-grid">
+            {stepIndex > 0 ? (
+              <button type="button" onClick={goBack} disabled={isSubmitting} className={`${buttonStyles.secondary} w-full sm:w-auto`}>
+                Back
               </button>
+            ) : null}
+            {stepIndex < lastStep ? (
+              <button type="button" onClick={goNext} className={`${buttonStyles.primary} w-full sm:w-auto`}>
+                Next
+              </button>
+            ) : (
               <button type="button" onClick={() => handleSubmit()} disabled={isSubmitting} className={`${buttonStyles.primary} w-full sm:w-auto`}>
                 {isSubmitting ? 'Starting pay period…' : 'Start new pay period'}
               </button>
-            </div>
+            )}
           </div>
         </div>
-      )}
+      </form>
     </section>
   )
 }
@@ -814,95 +735,6 @@ function SummaryCard({ label, value, detail }: { label: string; value: string; d
     </div>
   )
 }
-
-function SummaryStats({
-  billsCount,
-  billsAmount,
-  setAsidesCount,
-  setAsidesAmount,
-  plannedCount,
-  plannedAmount,
-  safeToSpendImpact,
-}: {
-  billsCount: number
-  billsAmount: number
-  setAsidesCount: number
-  setAsidesAmount: number
-  plannedCount: number
-  plannedAmount: number
-  safeToSpendImpact: number
-}) {
-  return (
-    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-      <Stat label="repeating bills" value={`${billsCount}`} detail={formatCurrency(billsAmount)} />
-      <Stat label="Set-asides" value={`${setAsidesCount}`} detail={formatCurrency(setAsidesAmount)} />
-      <Stat label="Planned spending" value={`${plannedCount}`} detail={formatCurrency(plannedAmount)} />
-      <Stat label="Total items" value={`${billsCount + setAsidesCount + plannedCount}`} detail="preview only" />
-      <Stat label="Safe-to-spend impact" value={`-${formatCurrency(safeToSpendImpact)}`} detail="estimated" />
-    </div>
-  )
-}
-
-function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="leftly-shell-soft px-4 py-3.5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <p className="text-lg font-semibold tracking-[-0.03em] text-white">{value}</p>
-        <p className="text-xs text-slate-400">{detail}</p>
-      </div>
-    </div>
-  )
-}
-
-function PreviewGroup({
-  title,
-  items,
-  emptyLabel,
-}: {
-  title: string
-  items: Array<{
-    templateId: string
-    kind: 'bill' | 'planned-expense'
-    name: string
-    amount: number
-    category: string
-    dateLabel: string
-    frequency: string
-    isSetAside?: boolean
-  }>
-  emptyLabel: string
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-3">
-      <p className="text-sm font-semibold text-white">{title}</p>
-      {items.length > 0 ? (
-        <div className="mt-3 grid gap-2">
-          {items.map((item) => (
-            <div
-              key={`${item.templateId}:${item.dateLabel}:${item.kind}`}
-              className="flex flex-col gap-1 leftly-shell-soft px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate font-medium text-white">{item.name}</p>
-                  <Badge>{item.isSetAside ? 'Set-aside' : 'Repeating items'}</Badge>
-                </div>
-                <p className="text-xs text-slate-400">
-                  {item.category} · {formatDateLabel(item.dateLabel)} · {item.frequency} · {item.kind === 'bill' ? 'Due date' : 'Date'}
-                </p>
-              </div>
-              <p className="text-sm font-semibold text-white">{formatCurrency(item.amount)}</p>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm leading-6 text-slate-400">{emptyLabel}</p>
-      )}
-    </div>
-  )
-}
-
 function ComingInGroup({
   title,
   items,
@@ -971,14 +803,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
         {children}
       </span>
     </label>
-  )
-}
-
-function Badge({ children }: { children: ReactNode }) {
-  return (
-    <span className="leftly-chip border-cyan-400/20 bg-cyan-400/10 px-2.5 py-1 text-[11px] text-cyan-100">
-      {children}
-    </span>
   )
 }
 

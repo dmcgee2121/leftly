@@ -3844,7 +3844,7 @@ function App() {
           ) : null}
 
           {activeTab === 'income' ? (
-            <SectionShell title="Paycheck" description="Keep today’s pay period clear, then start the next paycheck when it arrives.">
+            <SectionShell title="Paycheck" description="Keep today’s pay period clear, then start the next paycheck when it arrives." allowStickyFooter>
               <MoreBackBar onBack={openMoreMenu} />
 
               {isStartNewPayPeriodOpen ? (

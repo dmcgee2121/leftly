@@ -115,3 +115,13 @@ export function groupMoneyOut(lines: readonly MoneyOutLine[]): MoneyOutGroup[] {
     .filter((group) => group.lines.length > 0)
     .map((group) => ({ ...group, total: sumCounts(group.lines) }))
 }
+
+/** The small date line under a name. A paid bill shows when it was paid (or just "Paid"), never its due date as if it were the paid date. */
+export function sheetLineDateLabel(line: MoneyOutLine, formatDate: (value: string) => string) {
+  if (line.kind === 'subscription') return `Renews ${formatDate(line.date)}`
+  if (line.kind === 'bill') {
+    if (line.item.isPaid) return line.item.paidDate ? `Paid ${formatDate(line.item.paidDate)}` : 'Paid'
+    return `Due ${formatDate(line.date)}`
+  }
+  return formatDate(line.date)
+}

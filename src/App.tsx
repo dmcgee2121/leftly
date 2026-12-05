@@ -155,6 +155,7 @@ import { CategoryCard } from './components/CategoryCards'
 import { HistoryInsightsSummaryCard, HistorySection, PayPeriodInsightsPanel } from './components/HistorySection'
 import { CategoryIcon } from './components/icons'
 import { icons } from './components/iconSet'
+import { PaycheckSheet } from './components/PaycheckSheet'
 import { SpendingBreakdownCard, type BreakdownSlice } from './components/OverviewCards'
 import { FinancialPulseHero, OverviewSectionHeader, OverviewActionCard, OverviewListRow, DueSoonStatusBadge, NextPaycheckForecastCard, BillPaymentProgress, PaycheckAllocation, BillPaymentSummaryBlock, ForecastDetail } from './components/OverviewCards'
 import { Field, FormMessage, EmptyState, TabButton, SectionShell, SuccessMessage, Badge, MoreBackBar } from './components/ui'
@@ -3607,6 +3608,19 @@ function App() {
                       formatCurrency={formatCurrency}
                     />
                   </div>
+
+                  {payPeriod ? (
+                    <div className="lg:col-span-2">
+                      <PaycheckSheet
+                        moneyIn={totals.income}
+                        moneyLeftOver={totals.safeToSpend}
+                        lines={moneyOutLines}
+                        formatCurrency={formatCurrency}
+                        formatDate={formatCompactDateLabel}
+                        onOpenMoneyOut={() => openMoneyOut('all')}
+                      />
+                    </div>
+                  ) : null}
 
                   <div className="lg:col-span-2">
                     {billStatus ? <div className="mb-3"><SuccessMessage>{billStatus}</SuccessMessage></div> : null}

@@ -346,7 +346,7 @@ const moreMenuItems: Array<{ key: MoreMenuKey; label: string; helper: string }> 
   },
   {
     key: 'recurring',
-    label: 'Bill Plan',
+    label: 'Repeating items',
     helper: 'Save recurring bills and planned items, then apply them to a pay period.',
   },
   {
@@ -421,7 +421,7 @@ const tabScreenLabels: Record<TabKey, string> = {
   upcoming: 'Upcoming',
   trends: 'Trends & habits',
   categories: 'Categories',
-  recurring: 'Bill Plan',
+  recurring: 'Repeating items',
   history: 'History',
   more: 'More',
   data: 'Data & backup',
@@ -589,6 +589,8 @@ function App() {
   const hasMountedScreenTransitionRef = useRef(false)
   const [activeTab, setActiveTab] = useState<ContentTabKey>(getInitialActiveTab)
   const [moneyOutFilter, setMoneyOutFilter] = useState<MoneyOutFilter>('all')
+  // A Money Out line opened its repeating item for editing (and Money Out is where to go back to afterwards).
+  const [repeatingEditId, setRepeatingEditId] = useState<string | null>(null)
   const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(null)
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -731,7 +733,7 @@ function App() {
     let removed = false
     let listener: { remove: () => Promise<void> } | null = null
     void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-      // Any open slide-up panel closes first, including ones a screen opens itself (Accounts, Bill Plan).
+      // Any open slide-up panel closes first, including ones a screen opens itself (Accounts, Repeating items).
       if (closeTopOverlay()) {
         return
       }
@@ -1159,7 +1161,7 @@ function App() {
     [recurringTemplates],
   )
   const planningPlanNames = useMemo(() => getPlanningPlanNames(recurringTemplates), [recurringTemplates])
-  // Set-aside money each Bill Plan item will have saved once this pay period's set-asides and bills are counted.
+  // Set-aside money each Repeating item will have saved once this pay period's set-asides and bills are counted.
   const closingReserves = useMemo(
     () => readSetAsideReserves(closeSetAsideReserves(recurringTemplates, bills, expenses)),
     [bills, expenses, recurringTemplates],
@@ -1363,7 +1365,7 @@ function App() {
   )
 
   // Overview "Coming up": besides this pay period's bills (listed with Mark paid), the payday, renewals,
-  // goal dates, and Bill Plan bills for the next paycheck that fall in the next 7 days.
+  // goal dates, and repeating bills for the next paycheck that fall in the next 7 days.
   const overviewUpcomingExtras = useMemo(
     () =>
       buildUpcoming({ bills, payPeriod, subscriptions, goals, windowDays: UPCOMING_CARD_DAYS, nextPaycheckBills: forecast.projectedBills }).filter(
@@ -1628,7 +1630,7 @@ function App() {
     setIsSetupOpen(false)
     if (setupTemplates.length > 0) {
       const setupTemplateIds = new Set(setupTemplates.map((template) => template.id))
-      const savedLabel = `${setupTemplates.length} Bill Plan item${setupTemplates.length === 1 ? '' : 's'}`
+      const savedLabel = `${setupTemplates.length} Repeating item${setupTemplates.length === 1 ? '' : 's'}`
       const savedVerb = setupTemplates.length === 1 ? 'was' : 'were'
       const billAddedCount = generated.bills.filter((bill) => bill.templateId && setupTemplateIds.has(bill.templateId)).length
       const setAsideAddedCount = generated.expenses.filter(
@@ -1665,10 +1667,10 @@ function App() {
     const addedExpenses = result.expenses.length - expenses.length
     if (addedBills > 0 || addedExpenses > 0) {
       setBillPlanMessage(
-        `Bill Plan applied. Added ${addedBills} bill${addedBills === 1 ? '' : 's'} and ${addedExpenses} expense${addedExpenses === 1 ? '' : 's'} to this pay period.`,
+        `Repeating items applied. Added ${addedBills} bill${addedBills === 1 ? '' : 's'} and ${addedExpenses} expense${addedExpenses === 1 ? '' : 's'} to this pay period.`,
       )
     } else {
-      setBillPlanMessage('Bill Plan reviewed. No new items were added to this pay period.')
+      setBillPlanMessage('Repeating items reviewed. No new items were added to this pay period.')
     }
   }
 
@@ -2383,8 +2385,8 @@ function App() {
     setBillStatus(`Marked paid: ${formatCurrency(amount)}.`)
   }
 
-  // Bill Plan items that are added or edited count in the running pay period straight away (LFT-058).
-  // Before, they only reached this pay period after "Apply Bill Plan", so a bill due this period was missing.
+  // Repeating items that are added or edited count in the running pay period straight away (LFT-058).
+  // Before, they only reached this pay period after "Apply repeating items", so a bill due this period was missing.
   function syncTemplatesIntoCurrentPeriod(templates: RecurringItemTemplate[], replaceUnpaid: boolean) {
     if (!payPeriod) return templates
     let nextBills = bills
@@ -2439,7 +2441,7 @@ function App() {
     const index = recurringTemplates.findIndex((item) => item.id === template.id)
     if (index === -1) return
     setRecurringTemplates((current) => current.filter((item) => item.id !== template.id))
-    offerUndo(`Deleted “${template.name}” from Bill Plan.`, () => {
+    offerUndo(`Deleted “${template.name}” from Repeating items.`, () => {
       setRecurringTemplates((current) => reinsertAt(current, template, index))
     })
   }
@@ -2578,7 +2580,7 @@ function App() {
       title: 'Load demo and replace local data',
       description: 'Current local data will be replaced with the existing Leftly demo dataset.',
       details: [
-        { label: 'Demo includes', value: 'A sample pay period, bills, expenses, Bill Plan items, and example categories.' },
+        { label: 'Demo includes', value: 'A sample pay period, bills, expenses, Repeating items, and example categories.' },
         { label: 'Before loading', value: 'Export a JSON backup first if you may want to restore your current data.' },
       ],
       confirmLabel: 'Load demo and replace local data',
@@ -3045,6 +3047,19 @@ function App() {
     setEditingItem({ kind: 'bill', item: bill })
   }
 
+  const editingRepeatingTemplateId = editingItem
+    ? editingItem.kind === 'bill'
+      ? editingItem.item.source === 'recurring' ? editingItem.item.templateId : undefined
+      : editingItem.item.setAsideForTemplateId ?? (editingItem.item.source === 'recurring' ? editingItem.item.templateId : undefined)
+    : undefined
+  const editingRepeatingTemplate = editingRepeatingTemplateId ? recurringTemplates.find((template) => template.id === editingRepeatingTemplateId) : undefined
+
+  function editRepeatingItem(templateId: string) {
+    setEditingItem(null)
+    setRepeatingEditId(templateId)
+    setActiveTab('recurring')
+  }
+
   function startEditExpense(expense: Expense) {
     setEditingItem({ kind: 'expense', item: expense })
   }
@@ -3095,7 +3110,7 @@ function App() {
       title: 'Reset local data',
       description: 'This will clear Leftly data saved on this device. Export a JSON backup first if you may need to restore it.',
       details: [
-        { label: 'Will be cleared', value: 'Active pay period, bills, expenses, set-asides, Bill Plan, History, categories, targets, preferences, and setup draft' },
+        { label: 'Will be cleared', value: 'Active pay period, bills, expenses, set-asides, Repeating items, History, categories, targets, preferences, and setup draft' },
         { label: 'Separate backups', value: 'Exported JSON and optional cloud backups are not deleted.' },
       ],
       confirmLabel: 'Reset local data',
@@ -3801,9 +3816,9 @@ function App() {
                     </section>
 
                     <section className="leftly-overview-section leftly-overview-section-quiet lg:col-span-2">
-                      <OverviewSectionHeader title="Bill Plan" description={upcomingRecurringBills.length > 0 ? `${upcomingRecurringBills.length} upcoming ${upcomingRecurringBills.length === 1 ? 'item' : 'items'}` : 'Nothing waiting'} />
+                      <OverviewSectionHeader title="Repeating items" description={upcomingRecurringBills.length > 0 ? `${upcomingRecurringBills.length} upcoming ${upcomingRecurringBills.length === 1 ? 'item' : 'items'}` : 'Nothing waiting'} />
                       {upcomingRecurringBills[0] ? <p className="mt-2 text-sm text-slate-400">Next: {upcomingRecurringBills[0].name} · {formatCurrency(upcomingRecurringBills[0].amount)} · {formatPlanSchedule(upcomingRecurringBills[0])}</p> : null}
-                      <button type="button" onClick={payPeriod && hasActiveBillPlanItems ? openBillPlanApply : () => setActiveTab('recurring')} className="mt-3 button-secondary w-full sm:w-auto">Review Bill Plan</button>
+                      <button type="button" onClick={payPeriod && hasActiveBillPlanItems ? openBillPlanApply : () => setActiveTab('recurring')} className="mt-3 button-secondary w-full sm:w-auto">Review repeating items</button>
                     </section>
 
                     {payPeriod ? (
@@ -3822,7 +3837,7 @@ function App() {
               ) : (
                   <EmptyState
                     title="No budget data yet"
-                    text="Start setup to set income and your pay period, then add regular bills in Bill Plan and log spending with Quick Add."
+                    text="Start setup to set income and your pay period, then add regular bills in Repeating items and log spending with Quick Add."
                   />
               )}
             </SectionShell>
@@ -3900,7 +3915,7 @@ function App() {
 
                 {payPeriod ? (
                   <section className="order-1 leftly-shell leftly-shell-accent flex flex-col p-4 sm:p-5 xl:order-2">
-                    <div className="grid gap-1"><p className="leftly-panel-label">Next pay period</p><h3 className="text-xl font-semibold text-white">Ready for the next paycheck?</h3><p className="leftly-panel-copy">Starting the next period saves the current period to History. The wizard handles rollover, unpaid-bill carryover, Bill Plan generation, and category-target carryover.</p></div>
+                    <div className="grid gap-1"><p className="leftly-panel-label">Next pay period</p><h3 className="text-xl font-semibold text-white">Ready for the next paycheck?</h3><p className="leftly-panel-copy">Starting the next period saves the current period to History. The wizard handles rollover, unpaid-bill carryover, Repeating items generation, and category-target carryover.</p></div>
                     <div className="mt-5 flex-1" />
                     <button type="button" onClick={() => openStartNewPayPeriod(payPeriod ? { ...payPeriodDraft, income: String(payPeriod.baseIncome ?? payPeriodDraft.income), ...suggestNextPeriodDates(payPeriod) } : payPeriodDraft)} className="button-primary w-full">Start next pay period</button>
                     <p className="mt-2 text-xs leading-5 text-slate-400">This is the primary action for moving to a new pay period. It creates exactly one History snapshot before rollover.</p>
@@ -4245,7 +4260,7 @@ function App() {
                   {customCategories.length === 0 ? (
                     <EmptyState
                       title="No custom categories yet"
-                      text="Create one here and it will show up in bills, expenses, Quick Add, Bill Plan, setup, and preferences."
+                      text="Create one here and it will show up in bills, expenses, Quick Add, Repeating items, setup, and preferences."
                       compact
                     />
                   ) : (
@@ -4359,7 +4374,7 @@ function App() {
                       <div className="grid grid-cols-1 gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
                         <p>Active bills: {deleteCategoryCounts.activeBills}</p>
                         <p>Active expenses: {deleteCategoryCounts.activeExpenses}</p>
-                        <p>Bill Plan items: {deleteCategoryCounts.recurringTemplates}</p>
+                        <p>Repeating items: {deleteCategoryCounts.recurringTemplates}</p>
                         <p>Preferences / setup: {deleteCategoryCounts.preferences + deleteCategoryCounts.setupDraft}</p>
                         <p>History bills: {deleteCategoryCounts.historyBills}</p>
                         <p>History expenses: {deleteCategoryCounts.historyExpenses}</p>
@@ -4405,7 +4420,7 @@ function App() {
 
           {activeTab === 'recurring' ? (
             <SectionShell
-              title="Bill Plan"
+              title="Repeating items"
               description="Save recurring bills and planned items here. Apply them to a pay period when you need them."
             >
               <MoreBackBar onBack={openMoreMenu} />
@@ -4418,7 +4433,7 @@ function App() {
                     </p>
                   </div>
                   <button type="button" onClick={openBillPlanApply} className="button-secondary w-full sm:w-auto">
-                    Apply Bill Plan to this pay period
+                    Apply repeating items to this pay period
                   </button>
                 </div>
               ) : null}
@@ -4427,7 +4442,7 @@ function App() {
                 <div className="mb-4 leftly-shell-soft p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">Bills in this pay period from Bill Plan</p>
+                      <p className="text-sm font-semibold text-white">Bills in this pay period from Repeating items</p>
                       <p className="mt-1 text-sm leading-6 text-slate-400">
                         Tap ✓ to mark a bill paid, or tap the bill to edit it.
                       </p>
@@ -4441,7 +4456,7 @@ function App() {
                   </div>
 
                   <div className="mt-4">
-                    <BillPaymentSummaryBlock summary={recurringBillSummary} formatCurrency={formatCurrency} label="Bill Plan bills paid" />
+                    <BillPaymentSummaryBlock summary={recurringBillSummary} formatCurrency={formatCurrency} label="repeating bills paid" />
                   </div>
 
                   {recurringBills.length > 0 ? (
@@ -4463,8 +4478,8 @@ function App() {
                   ) : (
                     <div className="mt-4">
                       <EmptyState
-                        title="No Bill Plan bills in this period"
-                        text="Apply Bill Plan to this pay period to bring recurring bills here, then mark them paid as they are completed."
+                        title="No repeating bills in this period"
+                        text="Apply repeating items to this pay period to bring recurring bills here, then mark them paid as they are completed."
                         compact
                       />
                     </div>
@@ -4480,6 +4495,11 @@ function App() {
                 categories={allCategories}
                 templates={recurringTemplates}
                 payCadence={payPeriod?.cadence ?? null}
+                openTemplateId={repeatingEditId}
+                onFormClosed={() => {
+                  setRepeatingEditId(null)
+                  setActiveTab('activity')
+                }}
                 onAddTemplate={addRecurringTemplate}
                 onAddTemplates={addRecurringTemplates}
                 onUpdateTemplate={updateRecurringTemplate}
@@ -4573,6 +4593,8 @@ function App() {
               onSaveBill={saveEditedBill}
               onSaveExpense={saveEditedExpense}
               onDelete={(target) => (target.kind === 'bill' ? deleteBill(target.item.id) : deleteExpense(target.item.id))}
+              repeatingItemName={editingRepeatingTemplate?.name}
+              onEditRepeatingItem={editingRepeatingTemplate ? () => editRepeatingItem(editingRepeatingTemplate.id) : undefined}
             />
           ) : null}
           <ApplyBillPlanPanel
@@ -4671,7 +4693,7 @@ function App() {
         id="leftly-planning-horizon-overlay"
         isOpen={activeOverlay === 'planning-horizon'}
         title="Planning horizon"
-        description="Projected occurrences from active Bill Plan items across future estimated pay periods."
+        description="Projected occurrences from active Repeating items across future estimated pay periods."
         desktopPresentation="dialog"
         desktopSize="wide"
         closeLabel="Close planning horizon"
@@ -4691,7 +4713,7 @@ function App() {
         id="leftly-forecast-overlay"
         isOpen={activeOverlay === 'forecast'}
         title="Next paycheck forecast"
-        description="An estimate based on your current pay-period cadence and enabled Bill Plan items."
+        description="An estimate based on your current pay-period cadence and enabled Repeating items."
         desktopPresentation="dialog"
         desktopSize="wide"
         closeLabel="Close next paycheck forecast"

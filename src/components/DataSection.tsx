@@ -123,7 +123,7 @@ export function DataSection({
           <li>On the old device, open More &gt; Data &amp; backup and export a JSON backup.</li>
           <li>Save or transfer the JSON file somewhere outside the browser.</li>
           <li>On the new device, open More &gt; Data &amp; backup, choose Import JSON backup, review the summary, and confirm.</li>
-          <li>Verify the active pay period, Bill Plan, and History.</li>
+          <li>Verify the active pay period, Repeating items, and History.</li>
         </ol>
         {cloudConfig.enabled ? (
           <p className="text-sm leading-6 text-slate-400">Optional cloud backup is an alternative when already configured. It is manual and stores one latest snapshot; it is not sync.</p>
@@ -154,7 +154,7 @@ export function DataSection({
             <p className="leftly-data-stat-value">{backupSummary.expenseCount}</p>
           </div>
           <div className="leftly-data-stat">
-            <p className="leftly-data-stat-label">Bill Plan items</p>
+            <p className="leftly-data-stat-label">Repeating items</p>
             <p className="leftly-data-stat-value">{backupSummary.recurringTemplateCount}</p>
           </div>
           <div className="leftly-data-stat">
@@ -192,7 +192,7 @@ export function DataSection({
         <div className="leftly-shell-faint grid gap-2 p-3">
           <p className="text-sm font-medium text-white">What a JSON backup includes</p>
           <p className="text-sm leading-6 text-slate-400">
-            A JSON backup includes your pay period, bills, expenses, Bill Plan, category targets, saved history,
+            A JSON backup includes your pay period, bills, expenses, Repeating items, category targets, saved history,
             categories, display settings, and preferences. Older Leftly backups can still be imported.
           </p>
         </div>

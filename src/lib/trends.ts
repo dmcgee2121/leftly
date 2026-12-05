@@ -107,7 +107,7 @@ export function buildTrends(snapshots: PayPeriodSnapshot[], currentExpenses: Exp
     categoryMoves.sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
   }
 
-  // Habits: purchases that actually happened (planned allocations from Bill Plan are left out),
+  // Habits: purchases that actually happened (planned allocations from Repeating items are left out),
   // from the archived periods plus the current one.
   const habitExpenses = [...ordered.flatMap((snapshot) => realSpending(snapshot.expenses)), ...realSpending(currentExpenses)].filter((expense) => !expense.isPlanned)
   const weekdayTotals = WEEKDAY_LABELS.map((label, weekday) => ({ weekday, label, total: 0, count: 0 }))

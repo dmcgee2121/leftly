@@ -27,7 +27,7 @@ export function PlanningHorizonSummary({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 id="planning-horizon-summary-title" className="text-sm font-semibold text-white">Planning horizon</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-400">Projected from active Bill Plan items across future estimated pay periods. Viewing this does not add anything to your data.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-400">Projected from active Repeating items across future estimated pay periods. Viewing this does not add anything to your data.</p>
         </div>
         <button type="button" onClick={onView} className="button-secondary w-full shrink-0 sm:w-auto">View planning horizon</button>
       </div>
@@ -39,13 +39,13 @@ export function PlanningHorizonSummary({
         </div>
       ) : horizon.emptyReason ? (
         <div className="leftly-empty-compact">
-          <p className="text-sm font-medium text-white">No active Bill Plan items</p>
+          <p className="text-sm font-medium text-white">No active Repeating items</p>
           <p className="mt-1 text-sm leading-6 text-slate-400">Add or activate recurring items to see projected schedules here.</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <SummaryStat label={horizon.horizonLabel} value={`${horizon.activeTemplateCount} active template${horizon.activeTemplateCount === 1 ? '' : 's'}`} />
-          <SummaryStat label="Scheduled from Bill Plan" value={formatCurrency(horizon.totalProjectedAmount)} />
+          <SummaryStat label="Scheduled from Repeating items" value={formatCurrency(horizon.totalProjectedAmount)} />
           <SummaryStat label="Projected bills" value={formatCurrency(horizon.billsTotal)} />
           <SummaryStat label="Planned expenses" value={formatCurrency(horizon.plannedExpensesTotal)} />
           <SummaryStat label="Set-asides" value={formatCurrency(horizon.setAsidesTotal)} />
@@ -89,7 +89,7 @@ export function PlanningHorizonDetail({
         </label>
         {planNames.length > 1 ? (
           <label className="leftly-field">
-            <span>Bill Plan filter</span>
+            <span>Repeating items filter</span>
             <select value={planFilter} onChange={(event) => onPlanFilterChange(event.target.value)} className="leftly-input-shell">
               <option value="all">All plans</option>
               {planNames.map((planName) => <option key={planName} value={planName}>{planName}</option>)}
@@ -100,13 +100,13 @@ export function PlanningHorizonDetail({
 
       {!horizon.available || horizon.emptyReason ? (
         <div className="leftly-empty">
-          <p className="text-sm font-semibold text-white">{horizon.emptyReason ? 'No active Bill Plan items' : 'Planning horizon unavailable'}</p>
+          <p className="text-sm font-semibold text-white">{horizon.emptyReason ? 'No active Repeating items' : 'Planning horizon unavailable'}</p>
           <p className="mt-1 text-sm leading-6 text-slate-400">{horizon.emptyReason ? 'The horizon will appear after active recurring items are added.' : horizon.unavailableReason}</p>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            <SummaryStat label="Scheduled from Bill Plan" value={formatCurrency(horizon.totalProjectedAmount)} />
+            <SummaryStat label="Scheduled from Repeating items" value={formatCurrency(horizon.totalProjectedAmount)} />
             <SummaryStat label="Bills total" value={formatCurrency(horizon.billsTotal)} />
             <SummaryStat label="Planned expenses total" value={formatCurrency(horizon.plannedExpensesTotal)} />
             <SummaryStat label="Set-asides total" value={formatCurrency(horizon.setAsidesTotal)} />
@@ -126,8 +126,8 @@ export function PlanningHorizonDetail({
           ) : null}
 
           <div className="leftly-shell-faint grid gap-2 p-3 text-sm leading-6 text-slate-400">
-            <p><strong className="text-slate-200">Projected occurrence:</strong> a schedule generated from an active Bill Plan template for an estimated future period.</p>
-            <p>This view excludes manual one-time bills not in Bill Plan, future manual spending, income changes, unpaid carryover, bank activity, and items added later. Phase 7 separately handles expected next-paycheck income and optional current unpaid carryover.</p>
+            <p><strong className="text-slate-200">Projected occurrence:</strong> a schedule generated from an active Repeating items template for an estimated future period.</p>
+            <p>This view excludes manual one-time bills not in Repeating items, future manual spending, income changes, unpaid carryover, bank activity, and items added later. Phase 7 separately handles expected next-paycheck income and optional current unpaid carryover.</p>
           </div>
 
           <div className="grid gap-4">
@@ -140,7 +140,7 @@ export function PlanningHorizonDetail({
                   </div>
                   <div className="text-left sm:text-right">
                     <p className="text-sm font-semibold text-white">{formatCurrency(period.total)}</p>
-                    <p className="mt-1 text-xs text-slate-500">Projected Bill Plan total for this period.</p>
+                    <p className="mt-1 text-xs text-slate-500">Projected Repeating items total for this period.</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-4">
@@ -178,7 +178,7 @@ function OccurrenceRow({ occurrence, formatCurrency }: { occurrence: PlanningOcc
           <span className="leftly-chip leftly-chip-muted px-2.5 py-1 text-[10px]">{occurrenceTypeLabel(occurrence.type)}</span>
         </div>
         <p className="mt-1 break-words text-xs leading-5 text-slate-400">{formatDate(occurrence.projectedDate)} · {occurrence.category} · {occurrence.planName}</p>
-        <p className="mt-1 break-words text-xs leading-5 text-slate-500">{occurrence.scheduleLabel} · Projected from Bill Plan</p>
+        <p className="mt-1 break-words text-xs leading-5 text-slate-500">{occurrence.scheduleLabel} · Projected from Repeating items</p>
       </div>
       <p className="shrink-0 text-sm font-semibold text-white">{formatCurrency(occurrence.amount)}</p>
     </article>

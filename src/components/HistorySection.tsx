@@ -174,13 +174,13 @@ export function HistorySection({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-medium text-white">{bill.name}</p>
-                        {bill.source === 'recurring' ? <Badge muted>Bill Plan</Badge> : null}
+                        {bill.source === 'recurring' ? <Badge muted>Repeating items</Badge> : null}
                         {bill.carriedOverFromPayPeriodId ? <Badge muted>Carried over</Badge> : null}
                         {bill.isPaid ? <Badge success>Paid</Badge> : <Badge muted>Unpaid</Badge>}
                       </div>
                       <p className="mt-1 text-[11px] leading-5 text-slate-400 sm:text-xs">
                         {bill.category} · Due {formatDateLabel(bill.dueDate)}
-                        {bill.source === 'recurring' ? ' · generated from Bill Plan' : ''}
+                        {bill.source === 'recurring' ? ' · generated from Repeating items' : ''}
                       </p>
                     </div>
                     <p className="text-sm font-semibold text-white sm:text-base">{formatCurrency(bill.amount)}</p>
@@ -205,7 +205,7 @@ export function HistorySection({
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-medium text-white">{expense.name}</p>
                         {expense.source === 'recurring' ? (
-                          <Badge muted>{expense.setAsideForTemplateId ? 'Set-aside' : expense.isPlanned ? 'Planned spending' : 'Bill Plan'}</Badge>
+                          <Badge muted>{expense.setAsideForTemplateId ? 'Set-aside' : expense.isPlanned ? 'Planned spending' : 'Repeating items'}</Badge>
                         ) : null}
                       </div>
                       <p className="mt-1 text-[11px] leading-5 text-slate-400 sm:text-xs">

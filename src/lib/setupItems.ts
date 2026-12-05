@@ -19,10 +19,10 @@ export type SetupRecurringDraft = {
   frequency: RecurringFrequency
   monthlyDueDay: string
   anchorDate: string
-  /** Save up for this bill a little from every paycheck (LFT-060, same as in Bill Plan). */
+  /** Save up for this bill a little from every paycheck (LFT-060, same as in Repeating items). */
   setAsideEnabled: boolean
   setAsideAmount: string
-  /** Power, water: the amount changes each time (same as in Bill Plan). */
+  /** Power, water: the amount changes each time (same as in Repeating items). */
   amountVaries: boolean
 }
 

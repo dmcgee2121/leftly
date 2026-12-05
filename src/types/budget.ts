@@ -80,7 +80,7 @@ export type Bill = {
   generatedForPeriodId?: string
   carriedOverFromPayPeriodId?: string
   notes?: string
-  /** The amount is an estimate from a Bill Plan item whose amount changes; marking it paid asks for the real one. */
+  /** The amount is an estimate from a Repeating item whose amount changes; marking it paid asks for the real one. */
   isEstimate?: boolean
   /** The account the bill was paid from (see Accounts). */
   accountId?: string

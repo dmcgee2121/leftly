@@ -138,7 +138,7 @@ export function buildPlanningHorizon(params: {
   templates: RecurringItemTemplate[]
   horizonLength?: PlanningHorizonLength
   planFilter?: PlanningPlanFilter
-  /** Set-aside money each Bill Plan item will have saved when the current pay period ends (dollars, by item id). */
+  /** Set-aside money each Repeating item will have saved when the current pay period ends (dollars, by item id). */
   startingReserves?: Record<string, number>
 }): PlanningHorizon {
   const horizonLength = params.horizonLength ?? 3
@@ -149,7 +149,7 @@ export function buildPlanningHorizon(params: {
   if (!params.activePayPeriod) return createUnavailable(horizonLength, 'An active pay period is needed to estimate future ranges.')
   if (activeTemplates.length === 0) {
     return {
-      ...createUnavailable(horizonLength, 'No active Bill Plan items are available for this plan.'),
+      ...createUnavailable(horizonLength, 'No active Repeating items are available for this plan.'),
       available: true,
       unavailableReason: undefined,
       emptyReason: 'no-active-templates',
@@ -166,7 +166,7 @@ export function buildPlanningHorizon(params: {
     ranges.push(next)
   }
 
-  // Set-aside money builds up per Bill Plan item and pays that item's bills first (see setAside.ts), so a
+  // Set-aside money builds up per Repeating item and pays that item's bills first (see setAside.ts), so a
   // bill is not counted on top of the set-asides that already saved for it.
   const reserves = new Map(Object.entries(params.startingReserves ?? {}).map(([id, value]) => [id, cents(value)]))
   const coveredByPlan = new Map<string, number>()

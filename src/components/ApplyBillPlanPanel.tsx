@@ -239,12 +239,12 @@ export function ApplyBillPlanPanel({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-3 sm:items-center sm:p-4">
-      <button type="button" aria-label="Close bill plan review" className="absolute inset-0 cursor-default" onClick={onClose} />
+      <button type="button" aria-label="Close repeating items review" className="absolute inset-0 cursor-default" onClick={onClose} />
       <section className="leftly-sheet max-w-3xl">
         <div className="flex flex-col gap-3 border-b border-slate-800/70 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.22em] text-slate-500">Bill Plan</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">Apply Bill Plan</h3>
+            <p className="text-xs uppercase tracking-[0.22em] text-slate-500">Repeating items</p>
+            <h3 className="mt-1 text-lg font-semibold text-white">Apply repeating items</h3>
             <p className="mt-1 max-w-xl text-sm leading-6 text-slate-400">
               Review what Leftly will add to this pay period, then confirm only the ready items.
             </p>
@@ -257,7 +257,7 @@ export function ApplyBillPlanPanel({
         <div className="leftly-shell-soft mt-4 grid gap-3 p-3 sm:p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <ContextCard label="Pay period" value={formatDateRangeLabel(preview.summary.startDate, preview.summary.endDate)} />
-            <ContextCard label="Bill Plan" value={planContext} />
+            <ContextCard label="Repeating items" value={planContext} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <ContextStat label="Ready to add" value={String(readyToAddCount)} tone="ready" />
@@ -272,11 +272,11 @@ export function ApplyBillPlanPanel({
         {!hasAnythingToAdd && !hasAnythingAlreadyAdded ? (
           <div className="leftly-empty mt-4 grid gap-2">
             <p className="text-sm font-semibold text-white">
-              {preview.hasTemplates ? 'Nothing from this plan lands in the current pay period.' : 'No Bill Plan items yet.'}
+              {preview.hasTemplates ? 'Nothing from this plan lands in the current pay period.' : 'No Repeating items yet.'}
             </p>
             <p className="text-sm leading-6 text-slate-400">
               {preview.hasTemplates
-                ? 'That can happen when the schedule does not fall inside this date range yet. The items stay saved in Bill Plan for later.'
+                ? 'That can happen when the schedule does not fall inside this date range yet. The items stay saved in Repeating items for later.'
                 : 'Save a bill or planned item first, then Leftly can apply it to the current pay period.'}
             </p>
           </div>
@@ -286,7 +286,7 @@ export function ApplyBillPlanPanel({
           <div className="leftly-empty mt-4 grid gap-2">
             <p className="text-sm font-semibold text-white">Everything for this pay period is already in place.</p>
             <p className="text-sm leading-6 text-slate-400">
-              Leftly found matching Bill Plan items, but they were already added to this pay period so nothing new will be duplicated.
+              Leftly found matching Repeating items, but they were already added to this pay period so nothing new will be duplicated.
             </p>
           </div>
         ) : null}

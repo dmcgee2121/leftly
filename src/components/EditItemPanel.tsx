@@ -38,6 +38,8 @@ export function EditItemPanel({
   onSaveBill,
   onSaveExpense,
   onDelete,
+  repeatingItemName,
+  onEditRepeatingItem,
 }: {
   target: EditTarget | null
   categories: BudgetCategory[]
@@ -47,6 +49,9 @@ export function EditItemPanel({
   onSaveBill: (bill: Bill) => void
   onSaveExpense: (expense: Expense) => void
   onDelete?: (target: EditTarget) => void
+  /** Set when this line comes from a repeating item: its name, and how to open it for editing. */
+  repeatingItemName?: string
+  onEditRepeatingItem?: () => void
 }) {
   const initialDraft: EditDraft = target
     ? target.kind === 'bill'
@@ -169,9 +174,9 @@ export function EditItemPanel({
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Badge>{target.kind === 'bill' ? 'Bill' : 'Expense'}</Badge>
-              {target.kind === 'bill' && target.item.source === 'recurring' ? <Badge muted>Bill Plan</Badge> : null}
+              {target.kind === 'bill' && target.item.source === 'recurring' ? <Badge muted>Repeating items</Badge> : null}
               {target.kind === 'expense' && target.item.source === 'recurring' ? (
-                <Badge muted>{target.item.setAsideForTemplateId ? 'Set-aside' : target.item.isPlanned ? 'Planned spending' : 'Bill Plan'}</Badge>
+                <Badge muted>{target.item.setAsideForTemplateId ? 'Set-aside' : target.item.isPlanned ? 'Planned spending' : 'Repeating items'}</Badge>
               ) : null}
             </div>
           </div>
@@ -179,6 +184,17 @@ export function EditItemPanel({
             Cancel
           </button>
         </div>
+
+        {repeatingItemName && onEditRepeatingItem ? (
+          <div className="mt-4 rounded-2xl border border-slate-800/80 bg-slate-950/55 p-3">
+            <p className="text-sm text-slate-300">
+              This line comes from the repeating item <strong className="text-white">{repeatingItemName}</strong>. Change its name, amount, day or skip it there.
+            </p>
+            <button type="button" onClick={onEditRepeatingItem} className={`${buttonStyles.secondary} mt-2 w-full sm:w-auto`}>
+              Edit repeating item
+            </button>
+          </div>
+        ) : null}
 
         <form className="mt-4 grid gap-4" onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

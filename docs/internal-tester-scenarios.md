@@ -22,7 +22,7 @@ How to use this guide:
 - Add one-time bill.
 - Add manual expense.
 - Quick Add.
-- Bill Plan.
+- Repeating items.
 - Close current pay period.
 - Start from history.
 - JSON export/import.
@@ -56,7 +56,7 @@ How to use this guide:
   - Where to add repeating bills versus one-time spending.
 - What might be confusing:
   - Whether variable income should be entered as a new paycheck or edited in the current period.
-  - The difference between Bill Plan items and one-time bills.
+  - The difference between Repeating items and one-time bills.
 - Expected result:
   - The weekly setup completes.
   - The current pay period shows a useful leftover amount.
@@ -80,17 +80,17 @@ How to use this guide:
   - Use the landing screen and choose local budgeting.
   - Set a biweekly pay period.
   - Add recurring bills that should show up every period.
-  - Use Bill Plan to preview what gets carried forward.
+  - Use Repeating items to preview what gets carried forward.
 - What should feel clear:
   - That recurring bills can be prepared once and reused.
   - That the user can stay local without signing in.
   - That current period totals and categories are understandable.
 - What might be confusing:
-  - Whether a recurring bill should be entered as a Bill Plan item or as a one-time bill.
+  - Whether a recurring bill should be entered as a Repeating item or as a one-time bill.
   - The meaning of any rollover or unpaid carryover language.
 - Expected result:
   - The pay period opens with the expected recurring items.
-  - The user can review and apply Bill Plan items without needing cloud features.
+  - The user can review and apply Repeating items without needing cloud features.
 - Notes:
   - Findings:
   - Follow-up:
@@ -287,7 +287,7 @@ If time is limited, test in this order:
 3. JSON export/import.
 4. Setup flow.
 5. Add recurring bill and one-time bill.
-6. Quick Add and Bill Plan.
+6. Quick Add and Repeating items.
 7. Close current pay period and start from history.
 8. Optional cloud backup upload/restore.
 9. Reset to empty.

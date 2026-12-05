@@ -18,7 +18,7 @@ describe('setup items, one at a time', () => {
     expect([other.kind, other.frequency, other.category]).toEqual(['planned-expense', 'every-pay-period', 'Food'])
   })
 
-  it('a bill becomes a Bill Plan bill, with save up and changing amount kept', () => {
+  it('a bill becomes a Repeating items bill, with save up and changing amount kept', () => {
     const result = validateRecurringDraft({
       ...createEmptyRecurringDraft('bill', categories),
       name: ' Rent ',

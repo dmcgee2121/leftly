@@ -115,7 +115,7 @@ describe('looking ahead with set-asides', () => {
     expect(forecast.projectedLeft).toBe(1400)
   })
 
-  it('a paused Bill Plan item sets nothing aside, now or in the forecast', () => {
+  it('a paused Repeating items item sets nothing aside, now or in the forecast', () => {
     const paused = { ...rent, isActive: false }
     const generated = generateRecurringItems({ templates: [paused], period: { ...active, income: 2000 } })
     expect(generated.expenses).toEqual([])

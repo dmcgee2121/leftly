@@ -70,13 +70,13 @@ describe('what the next paycheck starts with', () => {
     expect(carried.bills.map((item) => item.name).sort()).toEqual(['Car Note', 'Phone', 'Rent share'])
   })
 
-  it('a Bill Plan bill whose date was changed into the next paycheck is not lost', () => {
-    // Utilities is due the 12th, but this one bill was moved to Dec 22. The Bill Plan adds nothing for it in Dec 18–31.
+  it('a Repeating items bill whose date was changed into the next paycheck is not lost', () => {
+    // Utilities is due the 12th, but this one bill was moved to Dec 22. The Repeating items adds nothing for it in Dec 18–31.
     const moved = bill({ id: 'u', name: 'Utilities', amount: 80, dueDate: '2026-12-22', source: 'recurring', templateId: 'utilities', generatedForPeriodId: 'old' })
     expect(start([moved]).bills.map((item) => [item.name, item.dueDate])).toContainEqual(['Utilities', '2026-12-22'])
   })
 
-  it('a Bill Plan bill already dated in the next paycheck is not added twice', () => {
+  it('a Repeating items bill already dated in the next paycheck is not added twice', () => {
     const early = bill({ id: 'c', name: 'Car Note', amount: 309.5, dueDate: '2026-12-21', source: 'recurring', templateId: 'car', generatedForPeriodId: 'old' })
     const cars = start([early]).bills.filter((item) => item.templateId === 'car')
     expect(cars.map((item) => item.id)).toEqual(['c'])

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const nativeState = { isNative: false }
 vi.mock('../src/lib/native', () => ({ isNativePlatform: () => nativeState.isNative }))
 
-import { getLeftlyCloudConfig } from '../src/lib/cloudConfig'
+import { getLeftlyCloudConfig, getStorageChipLabel } from '../src/lib/cloudConfig'
 
 function setCloudEnv(values: Record<string, string>) {
   vi.stubEnv('VITE_LEFTLY_CLOUD_ENABLED', values.enabled ?? '')
@@ -38,5 +38,24 @@ describe('cloud backup launch switch', () => {
   it('is off everywhere when the main flag is off', () => {
     setCloudEnv({ enabled: '' })
     expect(getLeftlyCloudConfig().enabled).toBe(false)
+  })
+})
+
+describe('top-of-app storage chip', () => {
+  it('says Local only when cloud backup is off or hidden', () => {
+    setCloudEnv({ enabled: '' })
+    expect(getStorageChipLabel(getLeftlyCloudConfig())).toBe('Local only')
+    nativeState.isNative = true
+    setCloudEnv({ enabled: 'true' })
+    expect(getStorageChipLabel(getLeftlyCloudConfig())).toBe('Local only')
+  })
+
+  it('says cloud backup is optional when the website offers it', () => {
+    setCloudEnv({ enabled: 'true' })
+    expect(getStorageChipLabel(getLeftlyCloudConfig())).toBe('Cloud backup optional')
+  })
+
+  it('stays Local only when cloud is on but not set up', () => {
+    expect(getStorageChipLabel({ enabled: true, mode: 'missing-config' })).toBe('Local only')
   })
 })

@@ -8,7 +8,7 @@ import type { SavingsGoal } from './goals'
 import { isGoalReached } from './goals'
 import type { Bill, BudgetPeriod } from '../types/budget'
 
-/** 'next-bill' is a repeating bill due after this pay period: shown ahead of time, not counted in Safe to spend yet. */
+/** 'next-bill' is a repeating bill due after this pay period: shown ahead of time, not counted in Money left over yet. */
 export type UpcomingKind = 'bill' | 'next-bill' | 'payday' | 'subscription' | 'goal'
 
 export type UpcomingItem = {

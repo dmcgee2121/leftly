@@ -9,7 +9,7 @@ const period: BudgetPeriod = { cadence: 'biweekly', startDate: '2026-12-04', end
 const utilities = template({ id: 'util', name: 'Utilities', amount: 145, category: 'Utilities', frequency: 'monthly', scheduleType: 'monthly', dueDay: 12 })
 
 describe('a Bill Plan item counts in the running pay period right away', () => {
-  it('adding an item due this pay period adds its bill and lowers Safe to spend', () => {
+  it('adding an item due this pay period adds its bill and lowers Money left over', () => {
     const manual = bill({ id: 'm', amount: 100, dueDate: '2026-12-06' })
     const synced = syncTemplateIntoPeriod({ template: utilities, period, bills: [manual], expenses: [] })
     expect(synced.bills.map((item) => [item.name, item.dueDate, item.amount])).toContainEqual(['Utilities', '2026-12-12', 145])

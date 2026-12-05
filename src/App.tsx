@@ -114,6 +114,8 @@ import { UndoSnackbar, type UndoAction } from './components/UndoSnackbar'
 import { reinsertAt } from './lib/undo'
 import { closeTopOverlay } from './lib/overlayStack'
 import { localToday } from './lib/accounts'
+import { useLocalToday } from './hooks/useLocalToday'
+import { SaveFailureBanner } from './components/SaveFailureBanner'
 import { AccountsSection } from './components/AccountsSection'
 import { MoneyOutSection } from './components/MoneyOutSection'
 import { buildMoneyOutLines, type MoneyOutFilter } from './lib/moneyOut'
@@ -1192,13 +1194,14 @@ function App() {
   const recurringBills = useMemo(() => bills.filter((bill) => bill.source === 'recurring'), [bills])
   const recurringBillSummary = useMemo(() => summarizeBillPayments(recurringBills), [recurringBills])
   const billPaymentSummary = useMemo(() => summarizeBillPayments(bills), [bills])
+  // Re-read at midnight and when the app returns to the foreground, so overdue / due-today stay right.
+  const today = useLocalToday()
   const dueSoonBills = useMemo<DueSoonBillRow[]>(() => {
     if (!payPeriod) {
       return []
     }
 
-    const today = new Date()
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const todayStart = parseLocalDate(today)
     const soonEnd = addDays(todayStart, 7)
     const currentPeriodKey = getRecurringPeriodKey(payPeriod)
     const dueSoonOrder: Record<DueSoonBillRow['status'], number> = {
@@ -1251,7 +1254,7 @@ function App() {
           parseLocalDate(left.bill.dueDate).getTime() - parseLocalDate(right.bill.dueDate).getTime() ||
           left.bill.name.localeCompare(right.bill.name),
       )
-  }, [bills, payPeriod, recurringTemplateById])
+  }, [bills, payPeriod, recurringTemplateById, today])
 
   const spendingBreakdown = useMemo<{ slices: BreakdownSlice[]; total: number }>(() => {
     if (!payPeriod || expenses.length === 0) {
@@ -3531,6 +3534,10 @@ function App() {
               <span className="leftly-chip leftly-chip-muted px-2 py-0.5 text-[9px] tracking-[0.18em]">Local only</span>
             </div>
           </header>
+
+        <div className="mx-auto w-full max-w-5xl">
+          <SaveFailureBanner onOpenBackup={() => setActiveTab('data')} />
+        </div>
 
         <nav aria-label="Main" className="mx-auto mt-4 hidden w-full max-w-5xl items-center justify-between gap-3 sm:mt-5 md:flex">
           <div className="flex flex-wrap gap-2">

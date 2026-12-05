@@ -802,6 +802,70 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Add subscription' })).toBeVisible()
   })
 
+  test('a failed save shows a plain banner that points to Data & backup and clears after a good save', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await loadDemo(page)
+    const banner = page.getByRole('alert').filter({ hasText: "couldn't save your last change" })
+    await expect(banner).toHaveCount(0)
+    // Make the phone refuse saves (test only), then add a bill.
+    await page.evaluate(() => {
+      const w = window as unknown as { __realSetItem?: typeof Storage.prototype.setItem; __failSaves?: boolean }
+      w.__realSetItem = Storage.prototype.setItem
+      w.__failSaves = true
+      Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+        if (w.__failSaves) throw new DOMException('full', 'QuotaExceededError')
+        return w.__realSetItem!.call(this, key, value)
+      }
+    })
+    const addBill = async (name: string) => {
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await page.getByRole('button', { name: 'One-time bill' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill(name)
+      await dialog.getByLabel('Amount', { exact: true }).fill('12')
+      await dialog.getByLabel('Due date').fill('2099-12-05')
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await addBill('Fail bill')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText('Export a backup now')
+    await expectNothingWiderThanScreen(page)
+    await banner.getByRole('button', { name: /Data & backup/ }).click()
+    await expect(page.getByRole('heading', { name: 'Data & backup' }).first()).toBeVisible()
+    // Saving works again, so the banner goes away after the next successful save.
+    await page.evaluate(() => {
+      ;(window as unknown as { __failSaves?: boolean }).__failSaves = false
+    })
+    await addBill('Works bill')
+    await expect(banner).toHaveCount(0)
+  })
+
+  test('a crash while drawing shows a friendly screen with a backup button and keeps saved data', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await loadDemo(page)
+    const savedBefore = await page.evaluate(() => localStorage.getItem('leftly.bills'))
+    expect(savedBefore).toBeTruthy()
+    // Test-only: break money formatting so the next screen draw throws.
+    await page.evaluate(() => {
+      Object.defineProperty(Intl.NumberFormat.prototype, 'format', {
+        configurable: true,
+        get() {
+          throw new Error('test crash')
+        },
+      })
+    })
+    await openMore(page)
+    await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a backup file' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(/^leftly-backup-\d{4}-\d{2}-\d{2}\.json$/)
+    expect(await page.evaluate(() => localStorage.getItem('leftly.bills'))).toBe(savedBefore)
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

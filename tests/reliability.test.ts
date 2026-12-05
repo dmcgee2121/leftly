@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSaveFailed, reportSaveResult, resetSaveStatusForTests, subscribeSaveStatus } from '../src/lib/saveStatus'
 import { msUntilNextLocalDay } from '../src/hooks/useLocalToday'
 import { localToday } from '../src/lib/accounts'
-import { saveBills, saveExpenses } from '../src/lib/storage'
+import { clearSetupDraft, saveBills, saveExpenses, saveSetupDraft } from '../src/lib/storage'
 import { buildEmergencyBackupFile } from '../src/lib/emergencyBackup'
 import { parseLeftlyBackupJson } from '../src/lib/storage'
 
@@ -70,6 +70,25 @@ describe('save failure status', () => {
 
     saveBills([])
     expect(getSaveFailed()).toBe(false)
+  })
+
+  it('clears a failed key when that key is deleted, but stays failed if the delete fails', () => {
+    storage.failWrites = true
+    saveSetupDraft({ a: 1 })
+    expect(getSaveFailed()).toBe(true)
+
+    storage.failWrites = false
+    clearSetupDraft()
+    expect(getSaveFailed()).toBe(false)
+
+    storage.failWrites = true
+    saveSetupDraft({ a: 2 })
+    expect(getSaveFailed()).toBe(true)
+    storage.removeItem = () => {
+      throw new Error('cannot remove')
+    }
+    clearSetupDraft()
+    expect(getSaveFailed()).toBe(true)
   })
 
   it('reportSaveResult is a no-op when nothing changes', () => {

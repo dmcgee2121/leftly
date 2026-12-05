@@ -393,6 +393,18 @@ function isLeftlyPreferences(value: unknown): value is LeftlyPreferences {
   )
 }
 
+/** Removes a saved key and tells the save tracker, so a deleted key can't leave a stale "couldn't save" warning. */
+function removeKey(key: string) {
+  try {
+    window.localStorage.removeItem(key)
+    reportSaveResult(key, true)
+    return true
+  } catch {
+    reportSaveResult(key, false)
+    return false
+  }
+}
+
 function writeJson(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value))
@@ -824,11 +836,7 @@ export function loadRawSetupDraft(activeBudgetPeriod: BudgetPeriod | null): unkn
 }
 
 export function clearSetupDraft() {
-  try {
-    window.localStorage.removeItem(SETUP_DRAFT_KEY)
-  } catch {
-    // Ignore storage failures so the app keeps running.
-  }
+  removeKey(SETUP_DRAFT_KEY)
   scheduleDurableSave({ immediate: true })
 }
 
@@ -875,29 +883,25 @@ export function saveCategoryOrderMode(mode: CategoryOrderMode) {
 }
 
 export function clearAllAppData() {
-  try {
-    window.localStorage.removeItem(ACTIVE_BUDGET_KEY)
-    window.localStorage.removeItem(BILLS_KEY)
-    window.localStorage.removeItem(EXPENSES_KEY)
-    window.localStorage.removeItem(ACCOUNTS_KEY)
-    window.localStorage.removeItem(MERCHANT_RULES_KEY)
-    window.localStorage.removeItem(SUBSCRIPTIONS_KEY)
-    window.localStorage.removeItem(GOALS_KEY)
-    window.localStorage.removeItem(DEBTS_KEY)
-    window.localStorage.removeItem(LAST_EXPENSE_ACCOUNT_KEY)
-    window.localStorage.removeItem(RECURRING_TEMPLATES_KEY)
-    window.localStorage.removeItem(PAY_PERIOD_HISTORY_KEY)
-    window.localStorage.removeItem(SORT_MODE_KEY)
-    window.localStorage.removeItem(CATEGORY_ORDER_KEY)
-    window.localStorage.removeItem(CATEGORY_TARGETS_KEY)
-    window.localStorage.removeItem(CUSTOM_CATEGORIES_KEY)
-    window.localStorage.removeItem(CATEGORY_ORDER_KEY + '.mode')
-    window.localStorage.removeItem(PREFERENCES_KEY)
-    window.localStorage.removeItem(ACTIVE_TAB_KEY)
-    window.localStorage.removeItem(SETUP_DRAFT_KEY)
-    window.localStorage.removeItem(DATA_SAFETY_META_KEY)
-  } catch {
-    // Ignore storage failures so the app keeps running.
-  }
+  removeKey(ACTIVE_BUDGET_KEY)
+  removeKey(BILLS_KEY)
+  removeKey(EXPENSES_KEY)
+  removeKey(ACCOUNTS_KEY)
+  removeKey(MERCHANT_RULES_KEY)
+  removeKey(SUBSCRIPTIONS_KEY)
+  removeKey(GOALS_KEY)
+  removeKey(DEBTS_KEY)
+  removeKey(LAST_EXPENSE_ACCOUNT_KEY)
+  removeKey(RECURRING_TEMPLATES_KEY)
+  removeKey(PAY_PERIOD_HISTORY_KEY)
+  removeKey(SORT_MODE_KEY)
+  removeKey(CATEGORY_ORDER_KEY)
+  removeKey(CATEGORY_TARGETS_KEY)
+  removeKey(CUSTOM_CATEGORIES_KEY)
+  removeKey(CATEGORY_ORDER_KEY + '.mode')
+  removeKey(PREFERENCES_KEY)
+  removeKey(ACTIVE_TAB_KEY)
+  removeKey(SETUP_DRAFT_KEY)
+  removeKey(DATA_SAFETY_META_KEY)
   scheduleDurableSave({ immediate: true })
 }

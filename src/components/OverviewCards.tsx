@@ -181,9 +181,9 @@ export function ForecastDetail({
       </div>
 
       <section aria-labelledby="forecast-bills-title">
-        <h3 id="forecast-bills-title" className="text-base font-semibold text-white">Scheduled Bill Plan items</h3>
-        {forecast.projectedBills.length === 0 ? <p className="mt-2 text-sm leading-6 text-slate-400">No scheduled Bill Plan items fall in this estimated period.</p> : (
-          <ul className="mt-3 grid gap-2" aria-label="Projected Bill Plan bills">
+        <h3 id="forecast-bills-title" className="text-base font-semibold text-white">Scheduled Repeating items</h3>
+        {forecast.projectedBills.length === 0 ? <p className="mt-2 text-sm leading-6 text-slate-400">No scheduled Repeating items fall in this estimated period.</p> : (
+          <ul className="mt-3 grid gap-2" aria-label="Projected repeating bills">
             {forecast.projectedBills.map((bill) => <li key={`${bill.templateId}:${bill.dueDate}`} className="leftly-compact-list-card"><div className="min-w-0"><p className="break-words text-sm font-semibold text-white">{bill.name}</p><p className="mt-1 text-xs text-slate-400">{formatDateLabel(bill.dueDate)} · {bill.category}</p></div><p className="shrink-0 text-sm font-semibold text-white">{formatCurrency(bill.amount)}</p></li>)}
           </ul>
         )}
@@ -197,7 +197,7 @@ export function ForecastDetail({
             {forecast.coveredBySetAside > 0 ? ` and leave out ${formatCurrency(forecast.coveredBySetAside)} paid from money already set aside` : ''}.
           </p>
         ) : null}
-        <p><strong className="text-slate-200">Assumptions:</strong> current-period income, the current period&apos;s inclusive date length, enabled Bill Plan bills in this range, and potential unpaid carryover only when enabled.</p>
+        <p><strong className="text-slate-200">Assumptions:</strong> current-period income, the current period&apos;s inclusive date length, enabled repeating bills in this range, and potential unpaid carryover only when enabled.</p>
         <p><strong className="text-slate-200">Not included:</strong> unplanned spending, new bills, unentered income changes, bank balances, pending transactions, or a guaranteed future result.</p>
       </div>
     </div>

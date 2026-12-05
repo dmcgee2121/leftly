@@ -1,6 +1,6 @@
 // Bills whose amount changes each time, like power or water (LFT-057, "estimate, then confirm").
 //
-// A Bill Plan item can say its amount varies. Each time it is added to a pay period it uses an estimate:
+// A Repeating item can say its amount varies. Each time it is added to a pay period it uses an estimate:
 // the average of the last few real amounts, or the usual amount typed in until there are any. The bill is
 // marked as an estimate, and marking it paid asks for the real amount, which the next estimate learns from.
 
@@ -19,7 +19,7 @@ export function estimateBillAmount(template: Pick<RecurringItemTemplate, 'amount
   return roundCents(recent.reduce((sum, value) => sum + value, 0) / recent.length)
 }
 
-/** The Bill Plan item after a real amount came in: it keeps the last few, newest last. */
+/** The Repeating item after a real amount came in: it keeps the last few, newest last. */
 export function learnBillAmount(template: RecurringItemTemplate, amount: number): RecurringItemTemplate {
   if (!template.amountVaries || !Number.isFinite(amount) || amount <= 0) return template
   const recentAmounts = [...(template.recentAmounts ?? []), roundCents(amount)].slice(-RECENT_AMOUNTS_KEPT)

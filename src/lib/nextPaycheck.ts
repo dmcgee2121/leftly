@@ -41,7 +41,7 @@ export function suggestNextPeriodDates(period: { cadence: PayCadence; endDate: s
 /**
  * Sorts this paycheck's unpaid bills for the next one.
  * - A bill already dated inside the next pay period moves there (entered early, or its date was changed).
- *   A Bill Plan bill keeps its link, so the Bill Plan does not add a second copy for the same date.
+ *   A repeating bill keeps its link, so Repeating items does not add a second copy for the same date.
  * - Every other unpaid bill is only offered to carry over.
  */
 export function sortUnpaidForNextPeriod(unpaidBills: readonly Bill[], next: { startDate: string; endDate: string }) {
@@ -117,11 +117,11 @@ export function buildNextPeriodItems(params: {
 }) {
   const periodKey = getRecurringPeriodKey(params.period)
   const { movesByDate } = sortUnpaidForNextPeriod(params.bills.filter((bill) => !bill.isPaid), params.period)
-  // A Bill Plan bill that moves keeps its link and now belongs to the new pay period, so the Bill Plan
+  // A repeating bill that moves keeps its link and now belongs to the new pay period, so Repeating items
   // does not add a second copy for the same date.
   const moved = movesByDate.map((bill) => (bill.source === 'recurring' && bill.templateId ? { ...bill, generatedForPeriodId: periodKey } : bill))
   const carriedBills = params.carryoverBills.map((bill) => cloneBillForCarryover(bill, params.sourcePeriodKey))
-  // Set-aside money left after this pay period's bills moves on with each Bill Plan item. Bills that move on
+  // Set-aside money left after this pay period's bills moves on with each Repeating item. Bills that move on
   // unpaid (carried over, or dated in the new pay period) did not use it.
   const unpaidMovingIds = new Set([...params.carryoverBills.map((bill) => bill.id), ...movesByDate.map((bill) => bill.id)])
   const closedTemplates = closeSetAsideReserves(params.templates, params.bills, params.expenses, unpaidMovingIds)

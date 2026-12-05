@@ -418,7 +418,7 @@ function CloudBackupShell({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Stat label="Local bills" value={`${backupSummary.billCount}`} />
         <Stat label="Local expenses" value={`${backupSummary.expenseCount}`} />
-        <Stat label="Bill Plan items" value={`${backupSummary.recurringTemplateCount}`} />
+        <Stat label="Repeating items" value={`${backupSummary.recurringTemplateCount}`} />
         <Stat label="History snapshots" value={`${backupSummary.historySnapshotCount}`} />
       </div>
 

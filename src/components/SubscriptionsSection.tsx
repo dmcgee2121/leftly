@@ -204,7 +204,7 @@ export function SubscriptionsSection({
       ) : null}
 
       <button type="button" onClick={onOpenBillPlan} className="button-secondary w-full sm:w-auto sm:justify-self-start">
-        Open Bill Plan
+        Open Repeating items
       </button>
 
       <AppOverlay

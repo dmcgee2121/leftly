@@ -42,7 +42,7 @@ export function UpcomingSection({ items, formatCurrency }: { items: UpcomingItem
       <section className="leftly-glass p-4" aria-label="Next 30 days">
         <h3 className="text-base font-semibold text-white">Next 30 days</h3>
         <p className="mt-1 text-xs leading-5 text-slate-400">
-          Unpaid bills, Bill Plan bills for your next paycheck (not counted in Safe to spend until that pay period starts), your next payday, subscription renewals and savings goal dates, all in one list. This is a look ahead inside the app; it does not send notifications.
+          Unpaid bills, repeating bills for your next paycheck (not counted in Safe to spend until that pay period starts), your next payday, subscription renewals and savings goal dates, all in one list. This is a look ahead inside the app; it does not send notifications.
         </p>
         <div className="mt-4">
           {items.length === 0 ? (

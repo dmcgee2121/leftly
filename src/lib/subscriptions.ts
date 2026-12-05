@@ -1,5 +1,5 @@
 // Subscriptions tracker (LFT-029). A simple list of recurring charges (streaming, apps, memberships)
-// so the monthly and yearly cost is visible. It does not change the budget; Bill Plan does that.
+// so the monthly and yearly cost is visible. It does not change the budget; Repeating items does that.
 
 import { localToday } from './accounts'
 import { matchText } from './csvImport'

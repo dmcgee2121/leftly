@@ -79,11 +79,17 @@ export function RecurringSection({
   onUpdateTemplate,
   onDeleteTemplate,
   payCadence = null,
+  openTemplateId = null,
+  onFormClosed,
 }: {
   categories: BudgetCategory[]
   /** How often the person is paid, for the suggested set-aside amount. */
   payCadence?: PayCadence | null
   templates: RecurringItemTemplate[]
+  /** Open this repeating item for editing as soon as the screen shows (from a Money Out line). */
+  openTemplateId?: string | null
+  /** The edit form was closed or saved. */
+  onFormClosed?: () => void
   onAddTemplate: (template: RecurringItemTemplate) => void
   /** Several at once (Add multiple bills), so they all reach the pay period together. */
   onAddTemplates?: (templates: RecurringItemTemplate[]) => void
@@ -106,6 +112,8 @@ export function RecurringSection({
   })
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [cameFromMoneyOut, setCameFromMoneyOut] = useState(false)
+  const [handledOpenId, setHandledOpenId] = useState<string | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isBulkOpen, setIsBulkOpen] = useState(false)
   const [bulkRows, setBulkRows] = useState<BulkRecurringDraft[]>(() => createBulkRows())
@@ -196,6 +204,10 @@ export function RecurringSection({
   }, [categories, filteredTemplates])
 
   function resetForm() {
+    if (cameFromMoneyOut) {
+      setCameFromMoneyOut(false)
+      onFormClosed?.()
+    }
     setIsFormOpen(false)
     setEditingTemplateId(null)
     setDraft({
@@ -276,6 +288,16 @@ export function RecurringSection({
     setIsFormOpen(true)
   }
 
+  // Opened from a Money Out line: show that repeating item's edit form right away (once per request).
+  if (openTemplateId && openTemplateId !== handledOpenId) {
+    setHandledOpenId(openTemplateId)
+    const template = templates.find((item) => item.id === openTemplateId)
+    if (template) {
+      setCameFromMoneyOut(true)
+      startEdit(template)
+    }
+  }
+
   const editingTemplate = editingTemplateId ? templates.find((template) => template.id === editingTemplateId) ?? null : null
   const suggestion = suggestedSetAside(Number(draft.amount), draft.scheduleType, payCadence)
 
@@ -286,7 +308,7 @@ export function RecurringSection({
     const parsedSetAsideAmount = draft.setAsideAmount.trim() === '' ? undefined : Number(draft.setAsideAmount)
     const setAsideAmount = Number.isFinite(parsedSetAsideAmount) ? parsedSetAsideAmount : undefined
     if (!draft.name.trim()) {
-      setError('Bill Plan item name is required.')
+      setError('Repeating item name is required.')
       return
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -433,7 +455,7 @@ export function RecurringSection({
 
     if (onAddTemplates) onAddTemplates(nextTemplates)
     else nextTemplates.forEach((template) => onAddTemplate(template))
-    setBulkSuccess(`${nextTemplates.length} bills added to Bill Plan.`)
+    setBulkSuccess(`${nextTemplates.length} bills added to Repeating items.`)
     setBulkReminder(true)
     setIsBulkOpen(false)
     setBulkRows(createBulkRows())
@@ -464,14 +486,14 @@ export function RecurringSection({
       <div className="leftly-shell grid gap-3 p-3 sm:p-4">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-white">Bill Plan manager</p>
+            <p className="text-sm font-semibold text-white">Repeating items manager</p>
             <p className="mt-1 text-sm leading-6 text-slate-400">
               Save recurring bills and planned items here. Anything due in your current pay period is added to it right away.
             </p>
           </div>
           <div className="grid gap-2 sm:flex sm:shrink-0">
             <button type="button" onClick={openNewForm} className={buttonStyles.primary + ' w-full sm:w-auto'}>
-              Add Bill Plan item
+              Add Repeating item
             </button>
             <button type="button" onClick={openBulkPanel} className={buttonStyles.secondary + ' w-full sm:w-auto'}>
               Add multiple bills
@@ -535,7 +557,7 @@ export function RecurringSection({
 
       {bulkReminder ? (
         <p className="rounded-[1.1rem] border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100">
-          Want these included in your current pay period? Use Apply Bill Plan to this pay period.
+          Want these included in your current pay period? Use Apply repeating items to this pay period.
         </p>
       ) : null}
 
@@ -644,10 +666,10 @@ export function RecurringSection({
       <AppOverlay
         id="leftly-bill-plan-item-overlay"
         isOpen={isFormOpen}
-        title={editingTemplateId ? 'Edit Bill Plan item' : 'Add Bill Plan item'}
+        title={editingTemplateId ? 'Edit Repeating item' : 'Add Repeating item'}
         description="Saved bills and planned items that Leftly can add to each new pay period."
         desktopPresentation="dialog"
-        closeLabel="Close Bill Plan item"
+        closeLabel="Close Repeating item"
         onClose={resetForm}
       >
           <form id="bill-plan-item-form" className="grid gap-4" onSubmit={handleSubmit}>
@@ -913,7 +935,7 @@ export function RecurringSection({
                 Cancel
               </button>
               <button type="submit" className={buttonStyles.primary + ' w-full sm:w-auto'}>
-                {editingTemplateId ? 'Save changes' : 'Save Bill Plan item'}
+                {editingTemplateId ? 'Save changes' : 'Save Repeating item'}
               </button>
             </div>
           </div>
@@ -928,7 +950,7 @@ export function RecurringSection({
       <div className="grid gap-5">
 
         <Panel
-          title="Saved Bill Plan items"
+          title="Saved Repeating items"
           action={`${filteredTemplates.length} shown`}
           helper="Tap an item to edit, deactivate or delete it."
         >
@@ -936,12 +958,12 @@ export function RecurringSection({
             <EmptyState
               title="No regular bills yet"
               text="Add a regular bill once and Leftly can bring it into future paychecks."
-              actionLabel="Add Bill Plan item"
+              actionLabel="Add Repeating item"
               onAction={openNewForm}
             />
           ) : filteredTemplates.length === 0 ? (
             <EmptyState
-              title="No Bill Plan items match this filter"
+              title="No Repeating items match this filter"
               text="Clear the search or reset the chips to show your saved items again."
               actionLabel="Clear filters"
               onAction={() => {

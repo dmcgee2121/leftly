@@ -161,10 +161,10 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
   })
 
-  test('a Bill Plan item can change how often it repeats, including every pay period', async ({ page }) => {
+  test('a Repeating item can change how often it repeats, including every pay period', async ({ page }) => {
     await loadDemo(page)
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
 
     // A monthly bill becomes biweekly.
     await page.getByText('Phone', { exact: true }).first().click()
@@ -182,12 +182,12 @@ test.describe('phone', () => {
     await expect(page.getByText('15th of each month').first()).toBeVisible()
   })
 
-  test('rent paid from set-aside money is not counted twice, and the Bill Plan form suggests an amount', async ({ page }) => {
+  test('rent paid from set-aside money is not counted twice, and Repeating items form suggests an amount', async ({ page }) => {
     await loadDemo(page)
     // The demo sets aside $600 for a $1,200 rent that is due this pay period.
     await expect(page.getByText(/of bills is paid from money you set aside/)).toBeVisible()
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
     await page.getByText('Rent', { exact: true }).last().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel('Save up for this bill each paycheck')).toBeChecked()
@@ -229,19 +229,19 @@ test.describe('phone', () => {
     await expect(page.getByText('Netflix').first()).toBeVisible()
   })
 
-  test('a Bill Plan bill due this pay period counts right away', async ({ page }) => {
+  test('a repeating bill due this pay period counts right away', async ({ page }) => {
     await loadDemo(page)
     const dueDay = await page.evaluate(() => String(new Date().getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('Water test')
     await dialog.getByLabel('Amount', { exact: true }).fill('45')
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     await expect(page.getByText(/Added “Water test” to this pay period/)).toBeVisible()
-    // It is in this pay period's bills, without tapping Apply Bill Plan.
+    // It is in this pay period's bills, without tapping Apply repeating items.
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expect(page.getByText('Water test').first()).toBeVisible()
   })
@@ -250,16 +250,16 @@ test.describe('phone', () => {
     await loadDemo(page)
     await expect(page.getByText('Coming up', { exact: true })).toHaveCount(1)
     await expect(page.getByText('Due soon', { exact: true })).toHaveCount(0)
-    // A Bill Plan bill due 20 days from now falls in the next pay period (the demo period is 14 days).
+    // A repeating bill due 20 days from now falls in the next pay period (the demo period is 14 days).
     const dueDay = await page.evaluate(() => String(new Date(Date.now() + 20 * 86_400_000).getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('Water later')
     await dialog.getByLabel('Amount', { exact: true }).fill('45')
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await page.getByRole('button', { name: 'See all upcoming' }).click()
     // Listed ahead of time, marked as the next paycheck's.
@@ -285,14 +285,14 @@ test.describe('phone', () => {
     await loadDemo(page)
     const dueDay = await page.evaluate(() => String(new Date().getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('Power')
     await dialog.getByLabel('Amount', { exact: true }).fill('120')
     await dialog.getByLabel('Amount changes each time').check()
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     // It lands in this pay period by itself (LFT-058).
 
     await page.getByRole('button', { name: 'Go to Overview' }).click()
@@ -313,7 +313,7 @@ test.describe('phone', () => {
 
     // The next estimate learned from it.
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
     await page.getByRole('button', { name: 'Edit Power', exact: true }).click()
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$131\.10/)).toBeVisible()
   })
@@ -322,14 +322,14 @@ test.describe('phone', () => {
     await loadDemo(page)
     const dueDay = await page.evaluate(() => String(new Date().getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('Water')
     await dialog.getByLabel('Amount', { exact: true }).fill('40')
     await dialog.getByLabel('Amount changes each time').check()
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     // It lands in this pay period by itself (LFT-058).
     await page.getByRole('button', { name: /^Edit bill Water/ }).click()
     await page.getByRole('checkbox', { name: /^Paid/ }).check()
@@ -338,21 +338,21 @@ test.describe('phone', () => {
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
   })
 
-  test('editing a Bill Plan item right after deleting its bill does not let Undo add a second copy', async ({ page }) => {
+  test('editing a Repeating item right after deleting its bill does not let Undo add a second copy', async ({ page }) => {
     await loadDemo(page)
     const dueDay = await page.evaluate(() => String(new Date().getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('Gym')
     await dialog.getByLabel('Amount', { exact: true }).fill('30')
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     await page.getByRole('button', { name: /^Edit bill Gym/ }).click()
     await page.getByRole('button', { name: 'Delete bill' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
-    // Editing the Bill Plan item brings its bill back as it is now; the old Undo is withdrawn.
+    // Editing the Repeating item brings its bill back as it is now; the old Undo is withdrawn.
     await page.getByRole('button', { name: 'Edit Gym', exact: true }).click()
     await dialog.getByLabel('Amount', { exact: true }).fill('35')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
@@ -378,7 +378,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Save & finish' }).click()
     await page.getByRole('button', { name: 'Start my first paycheck' }).click()
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
     await expect(page.getByText(/Saving \$525\.00 each paycheck/).first()).toBeVisible()
   })
 
@@ -583,7 +583,7 @@ test.describe('phone', () => {
 
     await page.getByRole('button', { name: 'Start my first paycheck' }).click()
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
     await expect(page.getByText('Car Note').first()).toBeVisible()
     await expect(page.getByText('Rent').first()).toBeVisible()
     await openMore(page)
@@ -617,16 +617,46 @@ test.describe('phone', () => {
     await page.setViewportSize({ width: 320, height: 720 })
     const dueDay = await page.evaluate(() => String(new Date().getDate()))
     await openMore(page)
-    await clickMenu(page, 'Bill Plan')
-    await page.getByRole('button', { name: 'Add Bill Plan item' }).first().click()
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name', { exact: true }).fill('A very long bill name that keeps going and going past the edge of a small phone screen')
     await dialog.getByLabel('Amount', { exact: true }).fill('1234.56')
     await dialog.getByLabel('Due day').fill(dueDay)
-    await dialog.getByRole('button', { name: 'Save Bill Plan item' }).click()
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expect(page.getByTestId('paycheck-sheet')).toBeVisible()
     await expect(page.getByTestId('paycheck-sheet').getByText('A very long bill name')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('a Money Out line from a repeating item can be edited at its source, and you land back in Money Out', async ({ page }) => {
+    await loadDemo(page)
+    await page.setViewportSize({ width: 320, height: 720 })
+    const dueDay = await page.evaluate(() => String(new Date().getDate()))
+    await openMore(page)
+    await clickMenu(page, 'Repeating items')
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
+    let dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Water test')
+    await dialog.getByLabel('Amount', { exact: true }).fill('45')
+    await dialog.getByLabel('Due day').fill(dueDay)
+    await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
+    await expect(page.getByText(/Added “Water test” to this pay period/)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    await page.getByRole('button', { name: 'Edit bill Water test' }).click()
+    await expect(page.getByText('This line comes from the repeating item')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Edit repeating item' }).click()
+    dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Edit Repeating item' })).toBeVisible()
+    await dialog.getByLabel('Name', { exact: true }).fill('Water renamed')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+
+    // Back on Money Out, showing the renamed line.
+    await expect(page.getByTestId('money-out-total')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit bill Water renamed' })).toBeVisible()
     await expectNothingWiderThanScreen(page)
   })
 
@@ -672,10 +702,10 @@ test.describe('short desktop window', () => {
     await expect(page.getByTestId('money-out-total')).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Money Out' })).toHaveAttribute('aria-pressed', 'true')
     await nav.getByRole('button', { name: 'More' }).click()
-    for (const item of ['Paycheck', 'Bill Plan', 'Categories', 'Accounts', 'History', 'Data & backup']) {
+    for (const item of ['Paycheck', 'Repeating items', 'Categories', 'Accounts', 'History', 'Data & backup']) {
       await expect(page.locator('.leftly-more-menu-card:visible', { hasText: item }).first()).toBeVisible()
     }
-    await clickMenu(page, 'Bill Plan')
+    await clickMenu(page, 'Repeating items')
     // A screen opened from More keeps More highlighted.
     await expect(nav.getByRole('button', { name: 'More' })).toHaveAttribute('aria-pressed', 'true')
     await expectNoSideScroll(page)

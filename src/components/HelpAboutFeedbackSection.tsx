@@ -35,7 +35,7 @@ export function HelpAboutFeedbackSection({
         </div>
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-300">
           <li>Set the paycheck amount and the dates it needs to cover.</li>
-          <li>Add regular bills in Bill Plan, or add a one-time bill from Overview.</li>
+          <li>Add regular bills in Repeating items, or add a one-time bill from Overview.</li>
           <li>Log spending with Add expense and watch Safe to Spend update.</li>
           <li>When the next paycheck arrives, use Next paycheck. Leftly saves the old one in History.</li>
         </ol>

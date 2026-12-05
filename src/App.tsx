@@ -157,7 +157,7 @@ import { CategoryIcon } from './components/icons'
 import { icons } from './components/iconSet'
 import { PaycheckSheet } from './components/PaycheckSheet'
 import { SpendingBreakdownCard, type BreakdownSlice } from './components/OverviewCards'
-import { FinancialPulseHero, OverviewSectionHeader, OverviewActionCard, OverviewListRow, DueSoonStatusBadge, NextPaycheckForecastCard, BillPaymentProgress, PaycheckAllocation, BillPaymentSummaryBlock, ForecastDetail } from './components/OverviewCards'
+import { FinancialPulseHero, OverviewSectionHeader, OverviewActionCard, OverviewListRow, DueSoonStatusBadge, BillPaymentProgress, PaycheckAllocation, BillPaymentSummaryBlock, ForecastDetail } from './components/OverviewCards'
 import { Field, FormMessage, EmptyState, TabButton, SectionShell, SuccessMessage, Badge, MoreBackBar } from './components/ui'
 import { formatHistoryPeriodLabel, calculateCategoryTargetProgress } from './lib/appHelpers'
 import type { BillPaymentSummary, CategorySummary, BudgetItem, DueSoonBillRow } from './types/app'
@@ -591,6 +591,9 @@ function App() {
   const [moneyOutFilter, setMoneyOutFilter] = useState<MoneyOutFilter>('all')
   // A Money Out line opened its repeating item for editing (and Money Out is where to go back to afterwards).
   const [repeatingEditId, setRepeatingEditId] = useState<string | null>(null)
+  // Money Out's "Add repeating bill" and "Add subscription" open those add forms; 0 means no request.
+  const [repeatingAddRequest, setRepeatingAddRequest] = useState(0)
+  const [subscriptionAddRequest, setSubscriptionAddRequest] = useState(0)
   const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(null)
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -3556,7 +3559,7 @@ function App() {
           {activeTab === 'overview' ? (
             <SectionShell
               title="Overview"
-              description="A snapshot of the current pay period and recent activity."
+              description="Your paycheck at a glance: money in, money out, money left over."
               compact
               bare
             >
@@ -3652,8 +3655,8 @@ function App() {
                       />
                       <OverviewActionCard
                         eyebrow="Bill"
-                        title="Add bill"
-                        helper="One-time bill"
+                        title="One-time bill"
+                        helper="Due once"
                         icon={icons.receipt}
                         onClick={openQuickAddBill}
                         disabled={!payPeriod}
@@ -3662,7 +3665,7 @@ function App() {
                         <div className="col-span-2">
                           <OverviewActionCard
                             eyebrow="Paycheck"
-                            title="Next paycheck"
+                            title="Start next paycheck"
                             helper={`This one ends ${formatDateLabel(payPeriod.endDate)}`}
                             icon={icons.calendar}
                             onClick={openStartNewPayPeriod}
@@ -3750,90 +3753,6 @@ function App() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 lg:col-span-2 lg:grid-cols-2">
-                    <SpendingBreakdownCard
-                      slices={spendingBreakdown.slices}
-                      total={spendingBreakdown.total}
-                      formatCurrency={formatCurrency}
-                      onView={() => setActiveTab('categories')}
-                    />
-
-                    <NextPaycheckForecastCard forecast={forecast} formatCurrency={formatCurrency} onView={openForecast} />
-
-                    <BillPaymentProgress summary={billPaymentSummary} formatCurrency={formatCurrency} />
-
-                    {categoryTargetProgress.length > 0 ? (
-                      <section className="leftly-overview-section leftly-overview-section-quiet">
-                        <OverviewSectionHeader title="Category targets" description="This pay period" />
-                        <p className="mt-3 text-sm leading-6 text-slate-300">
-                          {categoryTargetProgress.filter((item) => item.status === 'On track').length} on track · {categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').length} close · {categoryTargetProgress.filter((item) => item.status === 'Over target').length} over
-                        </p>
-                        <button type="button" onClick={() => setActiveTab('categories')} className="mt-3 button-secondary w-full sm:w-auto">View targets</button>
-                      </section>
-                    ) : null}
-
-                    <section className="leftly-overview-section leftly-overview-section-quiet lg:col-span-2">
-                      <OverviewSectionHeader
-                        title="Recent activity"
-                        description="Latest bills and expenses"
-                        aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
-                      />
-                      {recentActivity.length > 0 ? (
-                        <div className="mt-3 space-y-2">
-                          {recentActivity.map((activity) => {
-                            if (activity.kind === 'bill') {
-                              const bill = activity.item
-                              return (
-                                <OverviewListRow
-                                  key={`bill:${bill.id}`}
-                                  icon={<CategoryIcon category={bill.category} />}
-                                  title={bill.name}
-                                  badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}{bill.isEstimate ? <Badge muted>Estimate</Badge> : null}</>}
-                                  meta={`Bill · ${bill.category} · due ${formatDateLabel(bill.dueDate)}`}
-                                  amount={formatCurrency(bill.amount)}
-                                  actions={<><button type="button" onClick={() => toggleBillPaid(bill.id)} className="leftly-overview-inline-button">{bill.isPaid ? 'Mark unpaid' : 'Mark paid'}</button><button type="button" onClick={() => startEditBill(bill)} className="leftly-overview-inline-button">Edit</button></>}
-                                />
-                              )
-                            }
-
-                            const expense = activity.item
-                            return (
-                              <OverviewListRow
-                                key={`expense:${expense.id}`}
-                                icon={<CategoryIcon category={expense.category} />}
-                                title={expense.name}
-                                badges={expense.setAsideForTemplateId ? <Badge muted>Set-aside</Badge> : undefined}
-                                meta={`Expense · ${expense.category} · ${formatDateLabel(expense.date)}`}
-                                amount={formatCurrency(expense.amount)}
-                                actions={<button type="button" onClick={() => startEditExpense(expense)} className="leftly-overview-inline-button">Edit</button>}
-                              />
-                            )
-                          })}
-                        </div>
-                      ) : <p className="mt-3 text-sm text-slate-400">Activity will appear after you add a bill or expense.</p>}
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => openMoneyOut('bills')} className="button-secondary w-full sm:w-auto">Review bills</button>
-                      </div>
-                    </section>
-
-                    <section className="leftly-overview-section leftly-overview-section-quiet lg:col-span-2">
-                      <OverviewSectionHeader title="Repeating items" description={upcomingRecurringBills.length > 0 ? `${upcomingRecurringBills.length} upcoming ${upcomingRecurringBills.length === 1 ? 'item' : 'items'}` : 'Nothing waiting'} />
-                      {upcomingRecurringBills[0] ? <p className="mt-2 text-sm text-slate-400">Next: {upcomingRecurringBills[0].name} · {formatCurrency(upcomingRecurringBills[0].amount)} · {formatPlanSchedule(upcomingRecurringBills[0])}</p> : null}
-                      <button type="button" onClick={payPeriod && hasActiveBillPlanItems ? openBillPlanApply : () => setActiveTab('recurring')} className="mt-3 button-secondary w-full sm:w-auto">Review repeating items</button>
-                    </section>
-
-                    {payPeriod ? (
-                      <div className="lg:col-span-2">
-                        <button type="button" className="button-secondary w-full sm:w-auto" aria-expanded={isOverviewCalendarOpen} aria-controls="overview-budget-details" onClick={() => setIsOverviewCalendarOpen((current) => !current)}>{isOverviewCalendarOpen ? 'Hide budget details' : 'View budget details'}</button>
-                        {isOverviewCalendarOpen ? (
-                          <div id="overview-budget-details" className="mt-3 grid gap-3">
-                            <PaycheckAllocation totals={totals} formatCurrency={formatCurrency} />
-                            <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
                 </div>
               ) : (
                   <EmptyState
@@ -3943,6 +3862,14 @@ function App() {
                 onOpenSubscriptions={() => setActiveTab('subscriptions')}
                 onAddExpense={openQuickAddExpense}
                 onAddBill={openQuickAddBill}
+                onAddRepeatingBill={() => {
+                  setRepeatingAddRequest((current) => current + 1)
+                  setActiveTab('recurring')
+                }}
+                onAddSubscription={() => {
+                  setSubscriptionAddRequest((current) => current + 1)
+                  setActiveTab('subscriptions')
+                }}
               />
             </SectionShell>
           ) : null}
@@ -3963,6 +3890,93 @@ function App() {
                 debtSummary={summarizeDebts(debts)}
                 onOpenDebt={() => setActiveTab('debt')}
               />
+              {!isFirstRun && hasAnyData ? (
+                <div className="mt-4 grid gap-3" aria-label="This paycheck in detail" role="group">
+                  <p className="leftly-section-label">This paycheck in detail</p>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="plans-paycheck-details">
+                <SpendingBreakdownCard
+                  slices={spendingBreakdown.slices}
+                  total={spendingBreakdown.total}
+                  formatCurrency={formatCurrency}
+                  onView={() => setActiveTab('categories')}
+                />
+
+                <BillPaymentProgress summary={billPaymentSummary} formatCurrency={formatCurrency} />
+
+                {categoryTargetProgress.length > 0 ? (
+                  <section className="leftly-overview-section leftly-overview-section-quiet">
+                    <OverviewSectionHeader title="Category targets" description="This pay period" />
+                    <p className="mt-3 text-sm leading-6 text-slate-300">
+                      {categoryTargetProgress.filter((item) => item.status === 'On track').length} on track · {categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').length} close · {categoryTargetProgress.filter((item) => item.status === 'Over target').length} over
+                    </p>
+                    <button type="button" onClick={() => setActiveTab('categories')} className="mt-3 button-secondary w-full sm:w-auto">View targets</button>
+                  </section>
+                ) : null}
+
+                <section className="leftly-overview-section leftly-overview-section-quiet">
+                  <OverviewSectionHeader
+                    title="Recent activity"
+                    description="Latest bills and expenses"
+                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
+                  />
+                  {recentActivity.length > 0 ? (
+                    <div className="mt-3 space-y-2">
+                      {recentActivity.map((activity) => {
+                        if (activity.kind === 'bill') {
+                          const bill = activity.item
+                          return (
+                            <OverviewListRow
+                              key={`bill:${bill.id}`}
+                              icon={<CategoryIcon category={bill.category} />}
+                              title={bill.name}
+                              badges={<><Badge muted>{bill.isPaid ? 'Paid' : 'Unpaid'}</Badge>{isCarriedOverBill(bill) ? <Badge muted>Carried over</Badge> : null}{bill.isEstimate ? <Badge muted>Estimate</Badge> : null}</>}
+                              meta={`Bill · ${bill.category} · due ${formatDateLabel(bill.dueDate)}`}
+                              amount={formatCurrency(bill.amount)}
+                              actions={<><button type="button" onClick={() => toggleBillPaid(bill.id)} className="leftly-overview-inline-button">{bill.isPaid ? 'Mark unpaid' : 'Mark paid'}</button><button type="button" onClick={() => startEditBill(bill)} className="leftly-overview-inline-button">Edit</button></>}
+                            />
+                          )
+                        }
+
+                        const expense = activity.item
+                        return (
+                          <OverviewListRow
+                            key={`expense:${expense.id}`}
+                            icon={<CategoryIcon category={expense.category} />}
+                            title={expense.name}
+                            badges={expense.setAsideForTemplateId ? <Badge muted>Set-aside</Badge> : undefined}
+                            meta={`Expense · ${expense.category} · ${formatDateLabel(expense.date)}`}
+                            amount={formatCurrency(expense.amount)}
+                            actions={<button type="button" onClick={() => startEditExpense(expense)} className="leftly-overview-inline-button">Edit</button>}
+                          />
+                        )
+                      })}
+                    </div>
+                  ) : <p className="mt-3 text-sm text-slate-400">Activity will appear after you add a bill or expense.</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => openMoneyOut('bills')} className="button-secondary w-full sm:w-auto">Review bills</button>
+                  </div>
+                </section>
+
+                <section className="leftly-overview-section leftly-overview-section-quiet">
+                  <OverviewSectionHeader title="Repeating items" description={upcomingRecurringBills.length > 0 ? `${upcomingRecurringBills.length} upcoming ${upcomingRecurringBills.length === 1 ? 'item' : 'items'}` : 'Nothing waiting'} />
+                  {upcomingRecurringBills[0] ? <p className="mt-2 text-sm text-slate-400">Next: {upcomingRecurringBills[0].name} · {formatCurrency(upcomingRecurringBills[0].amount)} · {formatPlanSchedule(upcomingRecurringBills[0])}</p> : null}
+                  <button type="button" onClick={payPeriod && hasActiveBillPlanItems ? openBillPlanApply : () => setActiveTab('recurring')} className="mt-3 button-secondary w-full sm:w-auto">Review repeating items</button>
+                </section>
+
+                {payPeriod ? (
+                  <div className="lg:col-span-2">
+                    <button type="button" className="button-secondary w-full sm:w-auto" aria-expanded={isOverviewCalendarOpen} aria-controls="overview-budget-details" onClick={() => setIsOverviewCalendarOpen((current) => !current)}>{isOverviewCalendarOpen ? 'Hide budget details' : 'View budget details'}</button>
+                    {isOverviewCalendarOpen ? (
+                      <div id="overview-budget-details" className="mt-3 grid gap-3">
+                        <PaycheckAllocation totals={totals} formatCurrency={formatCurrency} />
+                        <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+                </div>
+              ) : null}
             </SectionShell>
           ) : null}
 
@@ -4044,6 +4058,11 @@ function App() {
                 onUpdate={(subscription) => setSubscriptions((current) => current.map((item) => (item.id === subscription.id ? subscription : item)))}
                 onDelete={deleteSubscription}
                 onOpenBillPlan={() => setActiveTab('recurring')}
+                newItemRequest={subscriptionAddRequest}
+                onFormClosed={() => {
+                  setSubscriptionAddRequest(0)
+                  setActiveTab('activity')
+                }}
               />
             </SectionShell>
           ) : null}
@@ -4497,8 +4516,10 @@ function App() {
                 templates={recurringTemplates}
                 payCadence={payPeriod?.cadence ?? null}
                 openTemplateId={repeatingEditId}
+                newItemRequest={repeatingAddRequest}
                 onFormClosed={() => {
                   setRepeatingEditId(null)
+                  setRepeatingAddRequest(0)
                   setActiveTab('activity')
                 }}
                 onAddTemplate={addRecurringTemplate}
@@ -4664,11 +4685,11 @@ function App() {
       <AppOverlay
         id="leftly-quick-bill-overlay"
         isOpen={activeOverlay === 'quick-bill'}
-        title="Add bill"
+        title="One-time bill"
         description="Add a one-time bill to this pay period."
         desktopPresentation="dialog"
         initialFocusRef={quickBillNameInputRef}
-        closeLabel="Close Add bill"
+        closeLabel="Close One-time bill"
         onClose={closeQuickAddBill}
       >
         {quickBillOverlayContent}

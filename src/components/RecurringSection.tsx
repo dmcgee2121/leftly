@@ -80,6 +80,7 @@ export function RecurringSection({
   onDeleteTemplate,
   payCadence = null,
   openTemplateId = null,
+  newItemRequest = 0,
   onFormClosed,
 }: {
   categories: BudgetCategory[]
@@ -88,6 +89,8 @@ export function RecurringSection({
   templates: RecurringItemTemplate[]
   /** Open this repeating item for editing as soon as the screen shows (from a Money Out line). */
   openTemplateId?: string | null
+  /** Money Out asked for a blank add form (a number that goes up with each request, 0 for none). */
+  newItemRequest?: number
   /** The edit form was closed or saved. */
   onFormClosed?: () => void
   onAddTemplate: (template: RecurringItemTemplate) => void
@@ -114,6 +117,7 @@ export function RecurringSection({
   const [error, setError] = useState('')
   const [cameFromMoneyOut, setCameFromMoneyOut] = useState(false)
   const [handledOpenId, setHandledOpenId] = useState<string | null>(null)
+  const [handledNewRequest, setHandledNewRequest] = useState(0)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isBulkOpen, setIsBulkOpen] = useState(false)
   const [bulkRows, setBulkRows] = useState<BulkRecurringDraft[]>(() => createBulkRows())
@@ -296,6 +300,13 @@ export function RecurringSection({
       setCameFromMoneyOut(true)
       startEdit(template)
     }
+  }
+
+  // Opened from Money Out's "Add repeating bill": show the blank add form right away (once per request).
+  if (newItemRequest && newItemRequest !== handledNewRequest) {
+    setHandledNewRequest(newItemRequest)
+    openNewForm()
+    setCameFromMoneyOut(true)
   }
 
   const editingTemplate = editingTemplateId ? templates.find((template) => template.id === editingTemplateId) ?? null : null

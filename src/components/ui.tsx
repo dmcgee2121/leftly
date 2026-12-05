@@ -167,7 +167,7 @@ export function MiniTargetStat({ label, value }: { label: string; value: string 
 
 // ---- LFT-033 design system components ----
 
-/** Big gradient card used for the headline number on a screen (e.g. Safe to Spend). */
+/** Big gradient card used for the headline number on a screen (e.g. Money left over). */
 export function HeroCard({
   label,
   value,

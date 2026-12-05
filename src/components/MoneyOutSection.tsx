@@ -21,6 +21,8 @@ export function MoneyOutSection({
   onOpenSubscriptions,
   onAddExpense,
   onAddBill,
+  onAddRepeatingBill,
+  onAddSubscription,
 }: {
   lines: MoneyOutLine[]
   accounts: Account[]
@@ -36,6 +38,10 @@ export function MoneyOutSection({
   onOpenSubscriptions: () => void
   onAddExpense: () => void
   onAddBill: () => void
+  /** Opens the Repeating items add form (a bill or planned spending that comes back). */
+  onAddRepeatingBill: () => void
+  /** Opens the Subscriptions add form. */
+  onAddSubscription: () => void
 }) {
   const [query, setQuery] = useState('')
   const visible = useMemo(() => filterMoneyOut(lines, accounts, { filter, query }), [lines, accounts, filter, query])
@@ -134,7 +140,13 @@ export function MoneyOutSection({
           Add expense
         </button>
         <button type="button" onClick={onAddBill} disabled={!hasPayPeriod} className="button-secondary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
-          Add bill
+          One-time bill
+        </button>
+        <button type="button" onClick={onAddRepeatingBill} className="button-secondary w-full sm:w-auto">
+          Add repeating bill
+        </button>
+        <button type="button" onClick={onAddSubscription} className="button-secondary w-full sm:w-auto">
+          Add subscription
         </button>
       </div>
 

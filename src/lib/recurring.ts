@@ -93,6 +93,12 @@ export function normalizeRecurringPlanName(planName?: string) {
   return planName?.trim() || MAIN_BILL_PLAN
 }
 
+/** What a person sees for a group name. The stored default name never changes, so saved data and backups keep working. */
+export function formatRecurringGroupLabel(planName?: string) {
+  const name = normalizeRecurringPlanName(planName)
+  return name === MAIN_BILL_PLAN ? 'Main list' : name
+}
+
 const weekdayLabels = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 const shortWeekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 

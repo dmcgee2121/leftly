@@ -6,12 +6,15 @@ export function SectionShell({
   description,
   compact = false,
   bare = false,
+  allowStickyFooter = false,
   children,
 }: {
   title: string
   description: string
   compact?: boolean
   bare?: boolean
+  /** Clip only sideways (not hidden), so a pinned footer inside can follow the person down the page. */
+  allowStickyFooter?: boolean
   children: ReactNode
 }) {
   if (bare) {
@@ -23,7 +26,7 @@ export function SectionShell({
   }
 
   return (
-    <div className="leftly-shell overflow-hidden">
+    <div className={`leftly-shell ${allowStickyFooter ? 'overflow-x-clip' : 'overflow-hidden'}`}>
       <div className="border-b border-slate-800/70 px-4 py-4 sm:px-5 sm:py-5">
         <h2 className="leftly-section-title">{title}</h2>
         <p className="leftly-section-helper">{description}</p>
@@ -164,7 +167,7 @@ export function MiniTargetStat({ label, value }: { label: string; value: string 
 
 // ---- LFT-033 design system components ----
 
-/** Big gradient card used for the headline number on a screen (e.g. Safe to Spend). */
+/** Big gradient card used for the headline number on a screen (e.g. Money left over). */
 export function HeroCard({
   label,
   value,

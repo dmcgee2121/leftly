@@ -4,12 +4,12 @@ import { generateRecurringItems, syncTemplateIntoPeriod } from '../src/lib/recur
 import type { BudgetPeriod } from '../src/types/budget'
 import { bill, template } from './fixtures'
 
-// Donavan's case: pay period Dec 4–18, utilities added to Bill Plan due Dec 12.
+// Donavan's case: pay period Dec 4–18, utilities added to Repeating items due Dec 12.
 const period: BudgetPeriod = { cadence: 'biweekly', startDate: '2026-12-04', endDate: '2026-12-18', income: 2000 }
 const utilities = template({ id: 'util', name: 'Utilities', amount: 145, category: 'Utilities', frequency: 'monthly', scheduleType: 'monthly', dueDay: 12 })
 
-describe('a Bill Plan item counts in the running pay period right away', () => {
-  it('adding an item due this pay period adds its bill and lowers Safe to spend', () => {
+describe('a Repeating items item counts in the running pay period right away', () => {
+  it('adding an item due this pay period adds its bill and lowers Money left over', () => {
     const manual = bill({ id: 'm', amount: 100, dueDate: '2026-12-06' })
     const synced = syncTemplateIntoPeriod({ template: utilities, period, bills: [manual], expenses: [] })
     expect(synced.bills.map((item) => [item.name, item.dueDate, item.amount])).toContainEqual(['Utilities', '2026-12-12', 145])
@@ -41,7 +41,7 @@ describe('a Bill Plan item counts in the running pay period right away', () => {
     const first = syncTemplateIntoPeriod({ template: utilities, period, bills: [], expenses: [] })
     const again = syncTemplateIntoPeriod({ template: utilities, period, bills: first.bills, expenses: first.expenses })
     expect(again.bills).toHaveLength(1)
-    // And "Apply Bill Plan" afterwards still adds nothing new.
+    // And "Apply Repeating items" afterwards still adds nothing new.
     expect(generateRecurringItems({ templates: [utilities], period, existingBills: again.bills }).bills).toHaveLength(1)
   })
 

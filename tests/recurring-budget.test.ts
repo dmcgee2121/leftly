@@ -13,7 +13,7 @@ describe('active-period budget totals', () => {
   })
 })
 
-describe('recurring and Bill Plan rules', () => {
+describe('recurring and Repeating items rules', () => {
   it('excludes inactive templates and separates planned expenses and set-asides', () => {
     const result = buildRecurringPreview({
       period,

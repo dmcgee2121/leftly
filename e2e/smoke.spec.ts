@@ -14,6 +14,11 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+/** The Group picker on the Repeating items screen (its label text also contains the option names, so find it by its title). */
+function groupSelect(page: Page) {
+  return page.locator('label.leftly-field').filter({ has: page.locator('span', { hasText: /^Group$/ }) }).locator('select')
+}
+
 async function loadDemo(page: Page) {
   await page.goto('/')
   await openMore(page)
@@ -120,7 +125,7 @@ test.describe('phone', () => {
   test('bill form can be filled in and saved, and the notice clears itself', async ({ page }) => {
     await loadDemo(page)
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
-    await page.getByRole('button', { name: 'Add bill' }).first().click()
+    await page.getByRole('button', { name: 'One-time bill' }).first().click()
     const dialog = page.getByRole('dialog')
     await expectDialogFitsScreen(page)
     await dialog.getByLabel('Name', { exact: true }).fill('Smoke bill')
@@ -382,7 +387,7 @@ test.describe('phone', () => {
     await expect(page.getByText(/Saving \$525\.00 each paycheck/).first()).toBeVisible()
   })
 
-  test('Overview shows the math line by line and it adds up, subscriptions included', async ({ page }) => {
+  test('the Overview sheet shows the math line by line and it adds up, subscriptions included', async ({ page }) => {
     await loadDemo(page)
     // A subscription renewing tomorrow comes out of this paycheck.
     await openMore(page)
@@ -399,21 +404,15 @@ test.describe('phone', () => {
     await dialog.getByRole('button', { name: 'Add subscription' }).click()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
 
-    const rows = await page.locator('.leftly-hero dl > div').evaluateAll((nodes) =>
-      nodes.map((node) => [node.querySelector('dt')?.textContent ?? '', Number((node.querySelector('dd')?.textContent ?? '').replace(/[^0-9.]/g, ''))]),
-    )
-    const value = (label: string) => rows.find(([name]) => name === label)?.[1] as number
-    expect(value('Subscriptions')).toBe(9.99)
-    const out = rows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
-    expect(Math.round((value('Money in') - out) * 100) / 100).toBe(value('Money left over'))
+    const sheet = page.getByTestId('paycheck-sheet')
+    const cents = async (id: string) => Math.round(Number((((await sheet.getByTestId(id).textContent()) ?? '').replace(/[^0-9.-]/g, ''))) * 100)
+    await expect(sheet.getByRole('group', { name: 'Subscriptions' })).toContainText('9.99')
+    expect((await cents('sheet-money-in')) - (await cents('sheet-money-out'))).toBe(await cents('sheet-money-left'))
   })
 
   test('Money Out lists everything leaving the paycheck, adds up to the Overview, and filters', async ({ page }) => {
     await loadDemo(page)
-    const heroRows = await page.locator('.leftly-hero dl > div').evaluateAll((nodes) =>
-      nodes.map((node) => [node.querySelector('dt')?.textContent ?? '', Number((node.querySelector('dd')?.textContent ?? '').replace(/[^0-9.]/g, ''))]),
-    )
-    const heroOut = heroRows.filter(([name]) => name !== 'Money in' && name !== 'Money left over').reduce((sum, [, amount]) => sum + (amount as number), 0)
+    const heroOut = Math.round(Number(((await page.getByTestId('sheet-money-out').textContent()) ?? '').replace(/[^0-9.]/g, '')) * 100) / 100
 
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
     const total = Number(((await page.getByTestId('money-out-total').textContent()) ?? '').replace(/[^0-9.]/g, ''))
@@ -457,6 +456,7 @@ test.describe('phone', () => {
     }, endDate)
     await expect(page.getByLabel('Start date').first()).toHaveValue(dayAfter)
 
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
     const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
     await expect(comingIn).toBeVisible()
     const boxes = comingIn.getByRole('checkbox')
@@ -468,12 +468,14 @@ test.describe('phone', () => {
     await expect(page.getByTestId('next-paycheck-left-over')).not.toHaveText(leftBefore ?? '')
     await expectNothingWiderThanScreen(page)
 
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    // The last step shows the same money left over that the paycheck will start with.
     const promised = await page.getByTestId('next-paycheck-left-over').textContent()
-    await page.getByRole('button', { name: 'Review pay period' }).click()
     await page.getByRole('button', { name: 'Start new pay period' }).click()
     // The preview promised exactly what the new paycheck shows.
     await page.getByRole('button', { name: 'Go to Overview' }).click()
-    const left = await page.locator('.leftly-hero dl > div', { hasText: 'Money left over' }).locator('dd').textContent()
+    const left = await page.getByTestId('hero-money-left').textContent()
     expect(left).toBe(promised)
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
     // Unticked: not added. Old paid bills stay in History instead of being copied forward.
@@ -504,6 +506,7 @@ test.describe('phone', () => {
     await openMore(page)
     await clickMenu(page, 'Paycheck')
     await page.getByRole('button', { name: 'Start next pay period' }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
     const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
     await expect(comingIn.getByRole('checkbox', { name: 'Add Gas' })).toBeVisible()
     await expect(comingIn.getByText('Subscriptions renewing')).toHaveCount(0)
@@ -605,7 +608,7 @@ test.describe('phone', () => {
     expect(lineAmounts.length).toBeGreaterThan(0)
     expect(lineAmounts.reduce((sum, text) => sum + Math.round(Number(text.replace(/[^0-9.-]/g, '')) * 100), 0)).toBe(moneyOut)
     // It matches the top card and the Money Out tab.
-    const topLeft = await page.locator('.leftly-hero dl > div', { hasText: 'Money left over' }).locator('dd').textContent()
+    const topLeft = await page.getByTestId('hero-money-left').textContent()
     expect((topLeft ?? '').replace(/[^0-9.-]/g, '')).toBe(((await sheet.getByTestId('sheet-money-left').textContent()) ?? '').replace(/[^0-9.-]/g, ''))
     await sheet.getByRole('button', { name: 'Open Money Out' }).click()
     const tabTotal = Number(((await page.getByTestId('money-out-total').textContent()) ?? '').replace(/[^0-9.]/g, ''))
@@ -657,6 +660,267 @@ test.describe('phone', () => {
     // Back on Money Out, showing the renamed line.
     await expect(page.getByTestId('money-out-total')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit bill Water renamed' })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('starting the next paycheck is one small step at a time, with Back, Next and a pinned footer', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+    await page.setViewportSize({ width: 320, height: 800 })
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    const back = page.getByRole('button', { name: 'Back', exact: true })
+
+    // 1 Dates: only the dates and income, no Back yet.
+    await expect(page.getByText('Step 1 of 4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Dates' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Coming in to this paycheck' })).toHaveCount(0)
+    await expect(back).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+    // A wrong amount stops here with a plain message.
+    const income = page.getByLabel('Income amount').first()
+    const incomeBefore = await income.inputValue()
+    await income.fill('0')
+    await next.click()
+    await expect(page.getByRole('alert')).toContainText('greater than $0')
+    await expect(page.getByText('Step 1 of 4')).toBeVisible()
+    await income.fill(incomeBefore)
+    await next.click()
+
+    // 2 Coming in, with ticks.
+    await expect(page.getByText('Step 2 of 4')).toBeVisible()
+    const comingIn = page.getByRole('group', { name: 'Coming in to this paycheck' })
+    await expect(comingIn.getByRole('checkbox').first()).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await next.click()
+
+    // 3 What carries over.
+    await expect(page.getByText('Step 3 of 4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What carries over' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /Carry category targets/ })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await back.click()
+    await expect(page.getByText('Step 2 of 4')).toBeVisible()
+    await next.click()
+    await next.click()
+
+    // 4 Review and start: a clear summary, and the footer stays in view without scrolling to the bottom.
+    await expect(page.getByText('Step 4 of 4')).toBeVisible()
+    await expect(page.getByText('Next income total')).toBeVisible()
+    await expect(page.getByText('After you confirm')).toBeVisible()
+    const start = page.getByRole('button', { name: 'Start new pay period' })
+    await expect(start).toBeInViewport()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Cancel' }).first().click()
+    // Cancel leaves everything as it was.
+    await expect(page.getByRole('button', { name: 'Start next pay period' })).toBeVisible()
+    await expect(page.getByLabel('End date').first()).toHaveValue(endDate)
+  })
+
+  test('starting from the steps makes the same paycheck as before: dates, income and what was ticked', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    const endDate = await page.getByLabel('End date').first().inputValue()
+    await page.getByRole('button', { name: 'Start next pay period' }).click()
+    const startValue = await page.getByLabel('Start date').first().inputValue()
+    const endValue = await page.getByLabel('End date').first().inputValue()
+    const incomeValue = await page.getByLabel('Income amount').first().inputValue()
+    expect(startValue > endDate).toBe(true)
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    await next.click()
+    const first = page.getByRole('group', { name: 'Coming in to this paycheck' }).getByRole('checkbox').first()
+    const skipped = ((await first.getAttribute('aria-label')) ?? '').replace(/^Add /, '')
+    await first.uncheck()
+    await next.click()
+    await next.click()
+    await page.getByRole('button', { name: 'Start new pay period' }).click()
+    await expect(page.getByText('New pay period started')).toBeVisible()
+    // Before any reload: the Paycheck form already shows the new dates and income, not the old ones.
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
+    await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
+    expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
+    // The new paycheck has exactly the dates and income that were set in step 1 (reloaded, so it is what was saved).
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Paycheck')
+    await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
+    await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
+    expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+  })
+
+  test('the Overview is just the sheet: one left-over number, the sheet, the actions, and Coming up', async ({ page }) => {
+    await loadDemo(page)
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByTestId('hero-money-left')).toBeVisible()
+    await expect(page.getByTestId('paycheck-sheet')).toBeVisible()
+    // The old names are gone, and the math is not repeated above the sheet.
+    await expect(page.getByText('Safe to spend', { exact: false })).toHaveCount(0)
+    await expect(page.getByText('Left after all activity')).toHaveCount(0)
+    await expect(page.locator('.leftly-hero dl')).toHaveCount(0)
+    await expect(page.getByTestId('hero-money-left')).toHaveText(await page.getByTestId('sheet-money-left').textContent() ?? '')
+    await expect(page.getByRole('button', { name: /^Start next paycheck/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Add expense/ }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^One-time bill/ }).first()).toBeVisible()
+    await expect(page.getByText('Coming up')).toBeVisible()
+    // The other blocks moved off the Overview.
+    for (const title of ['Recent activity', 'Category targets', 'Spending breakdown']) {
+      await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
+    }
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('the blocks moved off the Overview are reachable from Plans', async ({ page }) => {
+    await loadDemo(page)
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    const details = page.getByTestId('plans-paycheck-details')
+    await expect(details).toBeVisible()
+    await expect(details.getByText('Recent activity')).toBeVisible()
+    await expect(details.getByRole('button', { name: 'Review repeating items' })).toBeVisible()
+    await page.getByRole('button', { name: 'View budget details' }).click()
+    await expect(page.locator('#overview-budget-details')).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('Money Out has One-time bill, Add repeating bill and Add subscription side by side', async ({ page }) => {
+    await loadDemo(page)
+    await page.getByRole('button', { name: 'Go to Money Out' }).click()
+    await expect(page.getByRole('button', { name: 'One-time bill' })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Add repeating bill' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name', { exact: true }).fill('Gym')
+    await dialog.getByLabel('Amount', { exact: true }).fill('20')
+    await expectReachable(page, 'Cancel')
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    // Closing the form returns to Money Out.
+    await expect(page.getByRole('button', { name: 'Add repeating bill' })).toBeVisible()
+    await page.getByRole('button', { name: 'Add subscription' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Add subscription' })).toBeVisible()
+  })
+
+  test('a failed save shows a plain banner that points to Data & backup and clears after a good save', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await loadDemo(page)
+    const banner = page.getByRole('alert').filter({ hasText: "couldn't save your last change" })
+    await expect(banner).toHaveCount(0)
+    // Make the phone refuse saves (test only), then add a bill.
+    await page.evaluate(() => {
+      const w = window as unknown as { __realSetItem?: typeof Storage.prototype.setItem; __failSaves?: boolean }
+      w.__realSetItem = Storage.prototype.setItem
+      w.__failSaves = true
+      Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+        if (w.__failSaves) throw new DOMException('full', 'QuotaExceededError')
+        return w.__realSetItem!.call(this, key, value)
+      }
+    })
+    const addBill = async (name: string) => {
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await page.getByRole('button', { name: 'One-time bill' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill(name)
+      await dialog.getByLabel('Amount', { exact: true }).fill('12')
+      await dialog.getByLabel('Due date').fill('2099-12-05')
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+    await addBill('Fail bill')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText('Export a backup now')
+    await expectNothingWiderThanScreen(page)
+    await banner.getByRole('button', { name: /Data & backup/ }).click()
+    await expect(page.getByRole('heading', { name: 'Data & backup' }).first()).toBeVisible()
+    // Saving works again, so the banner goes away after the next successful save.
+    await page.evaluate(() => {
+      ;(window as unknown as { __failSaves?: boolean }).__failSaves = false
+    })
+    await addBill('Works bill')
+    await expect(banner).toHaveCount(0)
+  })
+
+  test('a crash while drawing shows a friendly screen with a backup button and keeps saved data', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await loadDemo(page)
+    const savedBefore = await page.evaluate(() => localStorage.getItem('leftly.bills'))
+    expect(savedBefore).toBeTruthy()
+    // Test-only: break money formatting so the next screen draw throws.
+    await page.evaluate(() => {
+      Object.defineProperty(Intl.NumberFormat.prototype, 'format', {
+        configurable: true,
+        get() {
+          throw new Error('test crash')
+        },
+      })
+    })
+    await openMore(page)
+    await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a backup file' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(/^leftly-backup-\d{4}-\d{2}-\d{2}\.json$/)
+    expect(await page.evaluate(() => localStorage.getItem('leftly.bills'))).toBe(savedBefore)
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  })
+
+  test('Repeating items hide the plan name and plan filter when there is only the default plan', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Repeating items')
+    await expect(page.getByText('Bill Plan')).toHaveCount(0)
+    await expect(page.getByText('Main Bill Plan')).toHaveCount(0)
+    await expect(groupSelect(page)).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Name', { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('Plan name')).toHaveCount(0)
+    await expect(dialog.getByPlaceholder('Main list')).toHaveCount(0)
+    await expect(dialog.getByText('Main Bill Plan')).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('an old group filter never hides items once the group is gone', async ({ page }) => {
+    await loadDemo(page)
+    // Older data can hold a second group: put one demo item in a group called Home.
+    const movedName = await page.evaluate(() => (JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')[0].name as string))
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('grouped')) return
+      sessionStorage.setItem('grouped', '1')
+      const list = JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')
+      list[0].planName = 'Home'
+      localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
+    })
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Repeating items')
+    const groupFilter = groupSelect(page)
+    await expect(groupFilter).toBeVisible()
+    await groupFilter.selectOption('Home')
+    await expect(page.getByText(movedName).first()).toBeVisible()
+    // Move the item back into the main list: the group picker goes away and everything shows again.
+    await page.getByRole('button', { name: `Edit ${movedName}` }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByPlaceholder('Main list').fill('')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(groupSelect(page)).toHaveCount(0)
+    await expect(page.getByText('Showing:').first()).toContainText('All groups')
+    await expect(page.getByText(movedName).first()).toBeVisible()
+    await expect(page.getByText('No Repeating items match this filter')).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('the top chip says Local only when cloud backup is not turned on in this build', async ({ page }) => {
+    await loadDemo(page)
+    await expect(page.getByText('Local only', { exact: true }).first()).toBeVisible()
     await expectNothingWiderThanScreen(page)
   })
 

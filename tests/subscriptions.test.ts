@@ -65,7 +65,7 @@ describe('detectSubscriptionCandidates', () => {
     expect(found).toHaveLength(1)
     expect(found[0]).toMatchObject({ cycle: 'monthly', amount: 9.99, renewsOn: '2026-12-05' })
   })
-  it('ignores one-offs, irregular gaps, different amounts, Bill Plan items and already tracked names', () => {
+  it('ignores one-offs, irregular gaps, different amounts, Repeating items items and already tracked names', () => {
     expect(detectSubscriptionCandidates([e('Shop', '2026-11-05', 5)], [], '2026-12-01')).toEqual([])
     expect(detectSubscriptionCandidates([e('Shop', '2026-10-05', 5), e('Shop', '2026-10-17', 5)], [], '2026-12-01')).toEqual([])
     expect(detectSubscriptionCandidates([e('Shop', '2026-10-05', 5), e('Shop', '2026-11-05', 6)], [], '2026-12-01')).toEqual([])

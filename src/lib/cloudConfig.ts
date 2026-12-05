@@ -13,6 +13,11 @@ function isTruthyEnv(value: string | undefined) {
   return value === '1' || value?.toLowerCase() === 'true' || value?.toLowerCase() === 'yes' || value?.toLowerCase() === 'on'
 }
 
+/** Text for the small chip at the top of the app. Budget data always stays on this device; cloud backup is an optional extra. */
+export function getStorageChipLabel(config: Pick<LeftlyCloudConfig, 'enabled' | 'mode'>) {
+  return config.enabled && config.mode === 'ready' ? 'Cloud backup optional' : 'Local only'
+}
+
 export function getLeftlyCloudConfig(): LeftlyCloudConfig {
   // Cloud backup is hidden in the Android app for the 1.0 launch (approved plan, decision 2).
   // A native build can opt back in with VITE_LEFTLY_CLOUD_NATIVE_ENABLED=true.

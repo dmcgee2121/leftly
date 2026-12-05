@@ -39,6 +39,8 @@ export function SubscriptionsSection({
   onUpdate,
   onDelete,
   onOpenBillPlan,
+  newItemRequest = 0,
+  onFormClosed,
 }: {
   subscriptions: Subscription[]
   candidates: SubscriptionCandidate[]
@@ -47,16 +49,29 @@ export function SubscriptionsSection({
   onUpdate: (subscription: Subscription) => void
   onDelete: (subscription: Subscription) => void
   onOpenBillPlan: () => void
+  /** Money Out asked for a blank add form (a number that goes up with each request, 0 for none). */
+  newItemRequest?: number
+  /** The add form was opened from Money Out and has now been closed or saved. */
+  onFormClosed?: () => void
 }) {
   const today = localToday()
   const emptyDraft: Draft = { name: '', amount: '', cycle: 'monthly', renewsOn: today, active: true }
   const [editingId, setEditingId] = useState<string | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [handledNewRequest, setHandledNewRequest] = useState(0)
+  const [cameFromMoneyOut, setCameFromMoneyOut] = useState(false)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [error, setError] = useState('')
   // The renewal date shown when editing. If the person leaves it alone, the saved anchor date is kept
   // so a month-end renewal (31st) is not shifted by a pause or a price change.
   const [shownRenewal, setShownRenewal] = useState('')
+
+  // Opened from Money Out's "Add subscription": show the blank add form right away (once per request).
+  if (newItemRequest && newItemRequest !== handledNewRequest) {
+    setHandledNewRequest(newItemRequest)
+    openNew()
+    setCameFromMoneyOut(true)
+  }
 
   const summary = summarizeSubscriptions(subscriptions, today)
   const sorted = [...subscriptions].sort((a, b) => {
@@ -89,6 +104,10 @@ export function SubscriptionsSection({
   }
 
   function closeForm() {
+    if (cameFromMoneyOut) {
+      setCameFromMoneyOut(false)
+      onFormClosed?.()
+    }
     setIsFormOpen(false)
     setEditingId(null)
     setError('')
@@ -140,7 +159,7 @@ export function SubscriptionsSection({
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-white">Your subscriptions</h3>
             <p className="mt-1 text-xs leading-5 text-slate-400">
-              What you pay for that renews. A renewal that falls in your current pay period comes out of Safe to spend automatically, like a bill. If you also entered it as a bill or expense, it is only counted once.
+              What you pay for that renews. A renewal that falls in your current pay period comes out of Money left over automatically, like a bill. If you also entered it as a bill or expense, it is only counted once.
             </p>
           </div>
           <button type="button" onClick={() => openNew()} className="leftly-pill shrink-0" aria-label="Add subscription">

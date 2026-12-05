@@ -10,6 +10,7 @@ import {
   formatRecurringScheduleLabel,
   formatWeekday,
   normalizeRecurringPlanName,
+  formatRecurringGroupLabel,
   normalizeRecurringScheduleType,
   normalizeRecurringWeekday,
 } from '../lib/recurring'
@@ -80,6 +81,7 @@ export function RecurringSection({
   onDeleteTemplate,
   payCadence = null,
   openTemplateId = null,
+  newItemRequest = 0,
   onFormClosed,
 }: {
   categories: BudgetCategory[]
@@ -88,6 +90,8 @@ export function RecurringSection({
   templates: RecurringItemTemplate[]
   /** Open this repeating item for editing as soon as the screen shows (from a Money Out line). */
   openTemplateId?: string | null
+  /** Money Out asked for a blank add form (a number that goes up with each request, 0 for none). */
+  newItemRequest?: number
   /** The edit form was closed or saved. */
   onFormClosed?: () => void
   onAddTemplate: (template: RecurringItemTemplate) => void
@@ -114,6 +118,7 @@ export function RecurringSection({
   const [error, setError] = useState('')
   const [cameFromMoneyOut, setCameFromMoneyOut] = useState(false)
   const [handledOpenId, setHandledOpenId] = useState<string | null>(null)
+  const [handledNewRequest, setHandledNewRequest] = useState(0)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isBulkOpen, setIsBulkOpen] = useState(false)
   const [bulkRows, setBulkRows] = useState<BulkRecurringDraft[]>(() => createBulkRows())
@@ -159,6 +164,11 @@ export function RecurringSection({
     })
   }, [templates])
 
+  // Groups are only shown once someone actually has more than the default one (older data or backups may).
+  const hasCustomGroups = planNames.length > 1
+  // Ignore a chosen group that is hidden or no longer exists, so items never vanish behind a filter nobody can see.
+  const activePlanFilter = hasCustomGroups && planNames.includes(planFilter) ? planFilter : 'all'
+
   const filteredTemplates = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     return sortedTemplates.filter((template) => {
@@ -177,11 +187,11 @@ export function RecurringSection({
         (statusFilter === 'inactive' && !template.isActive) ||
         (statusFilter === 'set-asides' && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0)
 
-      const matchesPlan = planFilter === 'all' || templatePlanName === planFilter
+      const matchesPlan = activePlanFilter === 'all' || templatePlanName === activePlanFilter
 
       return matchesSearch && matchesStatus && matchesPlan
     })
-  }, [planFilter, searchQuery, sortedTemplates, statusFilter])
+  }, [activePlanFilter, searchQuery, sortedTemplates, statusFilter])
 
   const groupedTemplates = useMemo(() => {
     const order = [...categories, 'Other']
@@ -296,6 +306,13 @@ export function RecurringSection({
       setCameFromMoneyOut(true)
       startEdit(template)
     }
+  }
+
+  // Opened from Money Out's "Add repeating bill": show the blank add form right away (once per request).
+  if (newItemRequest && newItemRequest !== handledNewRequest) {
+    setHandledNewRequest(newItemRequest)
+    openNewForm()
+    setCameFromMoneyOut(true)
   }
 
   const editingTemplate = editingTemplateId ? templates.find((template) => template.id === editingTemplateId) ?? null : null
@@ -503,16 +520,18 @@ export function RecurringSection({
 
         <div className="grid gap-3">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:items-end">
-            <Field label="Plan">
-              <select value={planFilter} onChange={(event) => setPlanFilter(event.target.value)}>
-                <option value="all">All plans</option>
-                {planNames.map((planName) => (
-                  <option key={planName} value={planName}>
-                    {planName}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {hasCustomGroups ? (
+              <Field label="Group">
+                <select value={activePlanFilter} onChange={(event) => setPlanFilter(event.target.value)}>
+                  <option value="all">All groups</option>
+                  {planNames.map((planName) => (
+                    <option key={planName} value={planName}>
+                      {formatRecurringGroupLabel(planName)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
             <Field label="Search">
               <input
                 value={searchQuery}
@@ -544,7 +563,7 @@ export function RecurringSection({
             ))}
           </div>
           <p className="text-sm leading-6 text-slate-400">
-            Showing: <span className="font-medium text-white">{planFilter === 'all' ? 'All plans' : planFilter}</span>
+            Showing: <span className="font-medium text-white">{activePlanFilter === 'all' ? 'All groups' : formatRecurringGroupLabel(activePlanFilter)}</span>
           </p>
         </div>
       </div>
@@ -562,7 +581,7 @@ export function RecurringSection({
       ) : null}
 
       <AppOverlay
-        id="leftly-bill-plan-bulk-overlay"
+        id="leftly-repeating-bulk-overlay"
         isOpen={isBulkOpen}
         title="Add multiple bills"
         description="Add several monthly bills at once. Blank rows are ignored."
@@ -664,7 +683,7 @@ export function RecurringSection({
       </AppOverlay>
 
       <AppOverlay
-        id="leftly-bill-plan-item-overlay"
+        id="leftly-repeating-item-overlay"
         isOpen={isFormOpen}
         title={editingTemplateId ? 'Edit Repeating item' : 'Add Repeating item'}
         description="Saved bills and planned items that Leftly can add to each new pay period."
@@ -672,7 +691,7 @@ export function RecurringSection({
         closeLabel="Close Repeating item"
         onClose={resetForm}
       >
-          <form id="bill-plan-item-form" className="grid gap-4" onSubmit={handleSubmit}>
+          <form id="repeating-item-form" className="grid gap-4" onSubmit={handleSubmit}>
           <Field label="Name">
             <input
               value={draft.name}
@@ -740,14 +759,16 @@ export function RecurringSection({
             </select>
           </Field>
 
-          <Field label="Plan name">
-            <input
-              list="bill-plan-names"
-              value={draft.planName}
-              onChange={(event) => setDraft({ ...draft, planName: event.target.value })}
-              placeholder={MAIN_BILL_PLAN}
-            />
-          </Field>
+          {hasCustomGroups || (draft.planName.trim() !== '' && draft.planName.trim() !== MAIN_BILL_PLAN) ? (
+            <Field label="Group name">
+              <input
+                list="repeating-group-names"
+                value={draft.planName}
+                onChange={(event) => setDraft({ ...draft, planName: event.target.value })}
+                placeholder="Main list"
+              />
+            </Field>
+          ) : null}
 
           <Field label="Schedule">
             <select
@@ -940,8 +961,8 @@ export function RecurringSection({
             </div>
           </div>
           </form>
-          <datalist id="bill-plan-names">
-            {planNames.map((planName) => (
+          <datalist id="repeating-group-names">
+            {planNames.filter((planName) => planName !== MAIN_BILL_PLAN).map((planName) => (
               <option key={planName} value={planName} />
             ))}
           </datalist>
@@ -969,6 +990,7 @@ export function RecurringSection({
               onAction={() => {
                 setSearchQuery('')
                 setStatusFilter('all')
+                setPlanFilter('all')
               }}
             />
           ) : (
@@ -993,7 +1015,7 @@ export function RecurringSection({
                         <ItemRow
                           key={template.id}
                           title={template.name}
-                          subtitle={`${scheduleLabel}${template.amountVaries ? ' · Amount changes' : ''}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${planName}` : ''}`}
+                          subtitle={`${scheduleLabel}${template.amountVaries ? ' · Amount changes' : ''}${isSetAside ? ` · Saving ${formatCurrency(template.setAsideAmount ?? 0)} each paycheck` : ''}${(template.setAsideSaved ?? 0) > 0 ? ` · ${formatCurrency(template.setAsideSaved ?? 0)} saved` : ''}${planName !== MAIN_BILL_PLAN ? ` · ${formatRecurringGroupLabel(planName)}` : ''}`}
                           amount={formatCurrency(template.amount)}
                           status={!template.isActive ? 'Inactive' : template.kind === 'bill' ? undefined : 'Planned'}
                           statusTone={template.isActive ? 'default' : 'muted'}

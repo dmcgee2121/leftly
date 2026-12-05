@@ -1,4 +1,4 @@
-// Overview screen cards: Safe to Spend, forecast, allocation, bills and list rows.
+// Overview screen cards: Money left over, forecast, allocation, bills and list rows.
 import type { ReactNode } from 'react'
 import {
   type BudgetPeriod,
@@ -26,54 +26,22 @@ export function FinancialPulseHero({
         ? 'Fully allocated'
         : 'Available after bills and spending'
   const rangeLabel = payPeriod ? formatDateRangeLabel(payPeriod.startDate, payPeriod.endDate) : 'No active pay period'
-  // The math, line by line like a paycheck sheet: Money in minus each group equals what is left (Proposal 03).
-  // A bill paid from money set aside is not charged again: the set-aside lines already counted it.
-  const billsFromThisPaycheck = totals.totalPlannedBills - totals.coveredBySetAside
-  const spending = totals.totalExpenses - totals.totalSetAside
-  const lines: Array<{ label: string; amount: number }> = [
-    { label: 'Bills', amount: billsFromThisPaycheck },
-    ...(totals.totalSetAside > 0 ? [{ label: 'Set aside', amount: totals.totalSetAside }] : []),
-    { label: 'Spending', amount: spending },
-    ...(totals.subscriptionCharges > 0 ? [{ label: 'Subscriptions', amount: totals.subscriptionCharges }] : []),
-  ]
-
   return (
     <section className="leftly-hero" aria-labelledby="financial-pulse-title">
       <div className="relative z-10 min-w-0">
-        <p id="financial-pulse-title" className="leftly-hero-label">Safe to spend</p>
-        <p className={`leftly-hero-value break-words ${totals.safeToSpend < 0 ? 'text-rose-100' : ''}`}>
+        <p id="financial-pulse-title" className="leftly-hero-label">Money left over</p>
+        <p className={`leftly-hero-value break-words ${totals.safeToSpend < 0 ? 'text-rose-100' : ''}`} data-testid="hero-money-left">
           {formatCurrency(totals.safeToSpend)}
         </p>
         <p className="mt-2 text-xs text-cyan-100/80">{leftoverStatus} · {rangeLabel}</p>
       </div>
-      <dl className="relative z-10 mt-4 grid gap-1 rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5 text-sm">
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-cyan-100/75">Money in</dt>
-          <dd className="font-semibold text-white">{formatCurrency(totals.income)}</dd>
-        </div>
-        {lines.map((line) => (
-          <div key={line.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-cyan-100/75">{line.label}</dt>
-            <dd className="font-semibold text-white">&minus; {formatCurrency(line.amount)}</dd>
-          </div>
-        ))}
-        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-cyan-200/10 pt-1.5">
-          <dt className="font-semibold text-white">Money left over</dt>
-          <dd className="font-bold text-white">{formatCurrency(totals.safeToSpend)}</dd>
-        </div>
-      </dl>
       {totals.coveredBySetAside > 0 ? (
         <p className="relative z-10 mt-2 text-xs text-cyan-100/80">
           {formatCurrency(totals.coveredBySetAside)} of bills is paid from money you set aside, so it is not counted twice.
         </p>
       ) : null}
-      {totals.leftover !== totals.safeToSpend || (payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0) ? (
-        <p className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-cyan-100/80">
-          {totals.leftover !== totals.safeToSpend ? (
-            <span>Left after all activity: <strong className="text-white">{formatCurrency(totals.leftover)}</strong></span>
-          ) : null}
-          {payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0 ? <span>Rollover {formatCurrency(payPeriod.rolloverAmount)}</span> : null}
-        </p>
+      {payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0 ? (
+        <p className="relative z-10 mt-3 text-xs text-cyan-100/80">Rollover {formatCurrency(payPeriod.rolloverAmount)}</p>
       ) : null}
     </section>
   )

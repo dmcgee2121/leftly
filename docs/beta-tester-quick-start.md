@@ -15,7 +15,7 @@ You can use sample or fake numbers if you do not want to use real paycheck detai
 - Complete setup.
 - Add a manual expense.
 - Add a one-time bill.
-- Check Bill Plan.
+- Check Repeating items.
 - Check History.
 - Export a JSON backup.
 - Export CSV if you want spreadsheet records.

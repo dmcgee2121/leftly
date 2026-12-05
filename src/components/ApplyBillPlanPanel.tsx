@@ -1,7 +1,7 @@
 import { formatDateRangeLabel } from '../lib/dateLabels'
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { MAIN_BILL_PLAN, getRecurringOccurrenceKey, getRecurringSetAsideKey } from '../lib/recurring'
+import { MAIN_BILL_PLAN, formatRecurringGroupLabel, getRecurringOccurrenceKey, getRecurringSetAsideKey } from '../lib/recurring'
 import type { Bill, BudgetPeriod, Expense, RecurringItemTemplate } from '../types/budget'
 import {
   buildRecurringPreview,
@@ -381,18 +381,18 @@ function getUniquePlanNames(entries: PreviewEntry[]) {
 
 function formatPlanContext(planNames: string[]) {
   if (planNames.length === 0) {
-    return 'No active plan items'
+    return 'No active items'
   }
 
   if (planNames.length === 1) {
-    return planNames[0]
+    return planNames[0] === MAIN_BILL_PLAN ? 'All active items' : formatRecurringGroupLabel(planNames[0])
   }
 
   if (planNames.length === 2) {
-    return `${planNames[0]} + ${planNames[1]}`
+    return `${formatRecurringGroupLabel(planNames[0])} + ${formatRecurringGroupLabel(planNames[1])}`
   }
 
-  return `${planNames.length} plans in this pay period`
+  return `${planNames.length} groups in this pay period`
 }
 
 function PreviewGroup({
@@ -464,7 +464,7 @@ function PreviewRow({ item }: { item: PreviewEntry }) {
             <Badge muted={isAlreadyAdded}>
               {item.status}
             </Badge>
-            <Badge muted>{item.planName}</Badge>
+            {item.planName !== MAIN_BILL_PLAN ? <Badge muted>{formatRecurringGroupLabel(item.planName)}</Badge> : null}
             <Badge muted>{item.scheduleLabel}</Badge>
             {item.occurrenceCount > 1 ? (
               <Badge muted>

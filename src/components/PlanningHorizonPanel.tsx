@@ -1,4 +1,5 @@
 import type { PlanningHorizon, PlanningHorizonLength, PlanningOccurrence, PlanningPlanFilter } from '../lib/planningHorizon'
+import { MAIN_BILL_PLAN, formatRecurringGroupLabel } from '../lib/recurring'
 import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
 
 function formatDate(value: string) {
@@ -91,8 +92,8 @@ export function PlanningHorizonDetail({
           <label className="leftly-field">
             <span>Repeating items filter</span>
             <select value={planFilter} onChange={(event) => onPlanFilterChange(event.target.value)} className="leftly-input-shell">
-              <option value="all">All plans</option>
-              {planNames.map((planName) => <option key={planName} value={planName}>{planName}</option>)}
+              <option value="all">All groups</option>
+              {planNames.map((planName) => <option key={planName} value={planName}>{formatRecurringGroupLabel(planName)}</option>)}
             </select>
           </label>
         ) : null}
@@ -118,9 +119,9 @@ export function PlanningHorizonDetail({
 
           {horizon.planTotals.length > 1 ? (
             <section className="leftly-shell-faint grid gap-2 p-3" aria-labelledby="planning-plan-totals-title">
-              <h3 id="planning-plan-totals-title" className="text-sm font-semibold text-white">Projected totals by plan</h3>
+              <h3 id="planning-plan-totals-title" className="text-sm font-semibold text-white">Projected totals by group</h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {horizon.planTotals.map((plan) => <div key={plan.planName} className="flex min-w-0 items-start justify-between gap-3 text-sm"><span className="break-words text-slate-400">{plan.planName} · {plan.occurrenceCount} occurrence{plan.occurrenceCount === 1 ? '' : 's'}</span><strong className="shrink-0 text-slate-200">{formatCurrency(plan.total)}</strong></div>)}
+                {horizon.planTotals.map((plan) => <div key={plan.planName} className="flex min-w-0 items-start justify-between gap-3 text-sm"><span className="break-words text-slate-400">{formatRecurringGroupLabel(plan.planName)} · {plan.occurrenceCount} occurrence{plan.occurrenceCount === 1 ? '' : 's'}</span><strong className="shrink-0 text-slate-200">{formatCurrency(plan.total)}</strong></div>)}
               </div>
             </section>
           ) : null}
@@ -177,7 +178,7 @@ function OccurrenceRow({ occurrence, formatCurrency }: { occurrence: PlanningOcc
           <p className="break-words text-sm font-semibold text-white">{occurrence.name}</p>
           <span className="leftly-chip leftly-chip-muted px-2.5 py-1 text-[10px]">{occurrenceTypeLabel(occurrence.type)}</span>
         </div>
-        <p className="mt-1 break-words text-xs leading-5 text-slate-400">{formatDate(occurrence.projectedDate)} · {occurrence.category} · {occurrence.planName}</p>
+        <p className="mt-1 break-words text-xs leading-5 text-slate-400">{formatDate(occurrence.projectedDate)} · {occurrence.category}{occurrence.planName !== MAIN_BILL_PLAN ? ` · ${formatRecurringGroupLabel(occurrence.planName)}` : ''}</p>
         <p className="mt-1 break-words text-xs leading-5 text-slate-500">{occurrence.scheduleLabel} · Projected from Repeating items</p>
       </div>
       <p className="shrink-0 text-sm font-semibold text-white">{formatCurrency(occurrence.amount)}</p>

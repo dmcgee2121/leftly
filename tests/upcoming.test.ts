@@ -53,7 +53,7 @@ describe('next paycheck bills in Coming up', () => {
     { templateId: 'rent', name: 'Rent', amount: 1200, dueDate: '2027-01-01' },
   ]
 
-  it('lists Bill Plan bills for the next paycheck that fall in the window, marked as next paycheck', () => {
+  it('lists Repeating items bills for the next paycheck that fall in the window, marked as next paycheck', () => {
     const items = buildUpcoming({ bills: [], payPeriod: null, subscriptions: [], goals: [], windowDays: 20, today: '2026-12-02', nextPaycheckBills })
     expect(items.map((item) => [item.kind, item.title, item.daysAway, item.note])).toEqual([['next-bill', 'Utilities', 10, 'Next paycheck']])
   })

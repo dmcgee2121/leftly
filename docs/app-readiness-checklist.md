@@ -28,11 +28,11 @@
 - Check installed PWA icon, title, and theme color.
 - Confirm the Data tab stays readable and tappable on mobile.
 - Confirm sticky form footers and primary actions stay above the fixed bottom nav on mobile.
-- Smoke test first-run setup, Bill Plan, More, and Data without horizontal scrolling.
-- Pass 4 status on `2026-06-26`: `360px` and `390px` were checked in the local Vite app with no horizontal scrolling on first-run, setup, Overview, Bill Plan, or Data.
-- Pass 4 status on `2026-06-26`: first-run setup still completed with zero Bill Plan items, one item, multiple items, checked-but-blank rows, ignored extra blank rows, targeted name-only and amount-only validation, and extra-row removal.
+- Smoke test first-run setup, Repeating items, More, and Data without horizontal scrolling.
+- Pass 4 status on `2026-06-26`: `360px` and `390px` were checked in the local Vite app with no horizontal scrolling on first-run, setup, Overview, Repeating items, or Data.
+- Pass 4 status on `2026-06-26`: first-run setup still completed with zero Repeating items, one item, multiple items, checked-but-blank rows, ignored extra blank rows, targeted name-only and amount-only validation, and extra-row removal.
 - Pass 4 status on `2026-06-26`: mobile bottom nav, More entry points, local backup export buttons, and the compact first-run / setup card layout remained readable on phone widths.
-- Pass 7 status on `2026-06-27`: `360px` and `390px` Playwright QA covered fresh load, first-run setup entry, restore-from-first-run, Data backup/export/import/reset, Overview, Quick Add, Income, Bill Plan, Apply Bill Plan, One-time Bill, Manual Expense, edit bill/expense panels, Start New Pay Period closeout, History, More navigation, bottom nav, and sticky action footers with no horizontal scrolling.
+- Pass 7 status on `2026-06-27`: `360px` and `390px` Playwright QA covered fresh load, first-run setup entry, restore-from-first-run, Data backup/export/import/reset, Overview, Quick Add, Income, Repeating items, Apply Repeating items, One-time Bill, Manual Expense, edit bill/expense panels, Start New Pay Period closeout, History, More navigation, bottom nav, and sticky action footers with no horizontal scrolling.
 - Pass 7 status on `2026-06-27`: PWA metadata, manifest link, favicon SVG/PNG fallback, Apple touch icon, theme/background colors, app name/short name, standalone display, start URL, and referenced icon files were verified locally.
 - Physical iPhone and Android browser checks are still recommended before a public mobile checkpoint for add-to-home-screen prompts, installed icon/splash rendering, and browser-specific PWA chrome.
 
@@ -41,7 +41,7 @@
 - Run `npm run build` before release-facing merges.
 - Keep release-prep fixes narrow: copy, layout, tappability, and safe local-only flows.
 - Recheck first-run, import/export wording, and demo-data warnings after onboarding changes.
-- Manual release check still recommended before a public checkpoint for: Apply Bill Plan preview/apply, Start New Pay Period rollover + unpaid carryover, Weekly/Biweekly Bill Plan schedule review, and History snapshot review after closing a live period.
+- Manual release check still recommended before a public checkpoint for: the Apply Repeating items preview/apply, Start New Pay Period rollover + unpaid carryover, Weekly/Biweekly Repeating item schedule review, and History snapshot review after closing a live period.
 - Manual release check still recommended before a public checkpoint for: one full export/import/restore round-trip using a saved JSON backup in a clean browser profile.
 - Pass 5 status on `2026-06-26`: closeout copy now calls out the closed period, leftover rollover, unpaid carryover, next pay period summary, and the History save before confirm.
 - Pass 6 status on `2026-06-27`: local JSON backup/import/reset round-trip was rechecked with live data, and the Data screen copy now calls out device-only storage, JSON restore, spreadsheet-only CSV export, and destructive reset behavior more explicitly.
@@ -52,7 +52,7 @@
 
 ## Onboarding and first run
 
-- Keep setup short: pay cadence, income, pay period dates, then an optional first Bill Plan item.
+- Keep setup short: pay cadence, income, pay period dates, then an optional first Repeating item.
 - Keep local-only trust copy visible: data stays on this device, no bank connection, backups export from Data.
 - Keep a visible restore-backup path on first-run so a fresh profile or reset can recover without hunting for Data.
 - Make new-user empty states point to the next action instead of explaining the whole app.

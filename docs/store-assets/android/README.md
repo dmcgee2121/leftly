@@ -12,7 +12,7 @@ Upload the screenshots in this order:
 
 1. **Safe to spend** — "Know what's safe to spend · Every paycheck, at a glance"
 2. **Quick add** — "Add spending in seconds · One tap from any screen"
-3. **Bill Plan** — "Plan bills before they're due · Recurring bills, ready each payday"
+3. **Repeating items** — "Plan bills before they're due · Recurring bills, ready each payday"
 4. **History** — "See how each paycheck went · Averages and trends over time"
 5. **Forecast** — "Look ahead to your next paycheck · Try 'what if' income safely"
 6. **Setup** — "Set up in about a minute · No account. No bank connection."

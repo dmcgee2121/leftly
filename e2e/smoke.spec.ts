@@ -866,6 +866,29 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
   })
 
+  test('Repeating items hide the plan name and plan filter when there is only the default plan', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    await clickMenu(page, 'Repeating items')
+    await expect(page.getByText('Bill Plan')).toHaveCount(0)
+    await expect(page.getByText('Main Bill Plan')).toHaveCount(0)
+    await expect(page.getByLabel('Group', { exact: true })).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+    await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Name', { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('Plan name')).toHaveCount(0)
+    await expect(dialog.getByLabel('Group name')).toHaveCount(0)
+    await expect(dialog.getByText('Main Bill Plan')).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('the top chip says Local only when cloud backup is not turned on in this build', async ({ page }) => {
+    await loadDemo(page)
+    await expect(page.getByText('Local only', { exact: true }).first()).toBeVisible()
+    await expectNothingWiderThanScreen(page)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

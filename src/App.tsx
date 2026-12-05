@@ -125,7 +125,7 @@ import { getDurableStartupResult } from './lib/durableStore'
 import { describeLastBackup, loadBackupReminderSnooze, shouldShowBackupReminder, snoozeBackupReminder } from './lib/backupReminder'
 import { BackupReminderCard } from './components/BackupReminderCard'
 import { usePwaLifecycle } from './components/usePwaLifecycle'
-import { getLeftlyCloudConfig } from './lib/cloudConfig'
+import { getLeftlyCloudConfig, getStorageChipLabel } from './lib/cloudConfig'
 import { buildForecast, parseForecastIncome } from './lib/forecast'
 import { PlansSection } from './components/PlansSection'
 import { ImportCsvSection } from './components/ImportCsvSection'
@@ -3531,7 +3531,7 @@ function App() {
         <header className="px-1 pb-2 pt-1 sm:px-1 sm:pb-3 sm:pt-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[0.95rem] font-semibold tracking-[-0.02em] text-white sm:text-base">Leftly</p>
-              <span className="leftly-chip leftly-chip-muted px-2 py-0.5 text-[9px] tracking-[0.18em]">Local only</span>
+              <span className="leftly-chip leftly-chip-muted px-2 py-0.5 text-[9px] tracking-[0.18em]">{getStorageChipLabel(cloudConfig)}</span>
             </div>
           </header>
 

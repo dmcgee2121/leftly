@@ -47,7 +47,7 @@ describe('buildCashFlow', () => {
     expect(buildCashFlow({ ...base, subscriptions: [sub] }).weeks[1].subscriptions).toBe(15)
     expect(buildCashFlow({ ...base, subscriptions: [sub], bills: [bill({ name: 'Netflix', dueDate: '2026-12-10', amount: 15 })] }).weeks[1].subscriptions).toBe(0)
   })
-  it('counts Bill Plan items for the next pay periods', () => {
+  it('counts Repeating items items for the next pay periods', () => {
     const template: RecurringItemTemplate = { id: 't', name: 'Phone', amount: 85, category: 'Utilities', kind: 'bill', frequency: 'monthly', dueDay: 12, isActive: true, createdAt: '' } as RecurringItemTemplate
     const cf = buildCashFlow({ ...base, templates: [template] })
     expect(cf.weeks.reduce((sum, week) => sum + week.bills, 0)).toBe(85)

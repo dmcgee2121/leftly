@@ -688,7 +688,7 @@ export function PayPeriodCalendar({
 
       {hasScheduledItems ? null : (
         <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-950/45 px-4 py-3 text-sm leading-6 text-slate-400">
-          Nothing scheduled yet. Add a bill, log spending, or apply Bill Plan.
+          Nothing scheduled yet. Add a bill, log spending, or apply Repeating items.
         </div>
       )}
 

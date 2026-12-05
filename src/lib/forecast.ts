@@ -19,7 +19,7 @@ export type ForecastViewModel = {
   forecastEnd: string
   expectedIncome: number
   projectedBills: ForecastBill[]
-  /** What that paycheck pays toward Bill Plan bills: bills, plus set-asides, minus what set-aside money covers. */
+  /** What that paycheck pays toward repeating bills: bills, plus set-asides, minus what set-aside money covers. */
   scheduledBillTotal: number
   /** Set-aside money taken from that paycheck (included in scheduledBillTotal). */
   setAsidesTotal: number
@@ -78,7 +78,7 @@ export function buildForecast(params: {
   expectedIncome?: number
   includeCarryover?: boolean
   /**
-   * Set-aside money each Bill Plan item will have saved when the current pay period ends (see setAside.ts).
+   * Set-aside money each Repeating item will have saved when the current pay period ends (see setAside.ts).
    * With `includeCarryover`, pass reserves that keep the money for the unpaid bills being carried over.
    */
   startingReserves?: Record<string, number>
@@ -92,7 +92,7 @@ export function buildForecast(params: {
   const projectedBills = preview.bills
     .map((bill) => ({ templateId: bill.templateId, name: bill.name, amount: bill.amount, dueDate: bill.dateLabel, category: bill.category }))
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate) || left.name.localeCompare(right.name))
-  // Set-aside money builds up per Bill Plan item and pays that item's bills first (see setAside.ts).
+  // Set-aside money builds up per Repeating item and pays that item's bills first (see setAside.ts).
   const reserves = new Map(Object.entries(params.startingReserves ?? {}).map(([id, value]) => [id, cents(value)]))
   for (const item of preview.setAsides) reserves.set(item.templateId, (reserves.get(item.templateId) ?? 0) + cents(item.amount))
   const potentialCarryoverItems = (params.unpaidBills ?? []).filter((bill) => !bill.isPaid).slice().sort((a, b) => a.name.localeCompare(b.name))

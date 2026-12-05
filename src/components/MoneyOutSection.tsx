@@ -64,6 +64,7 @@ export function MoneyOutSection({
             // First, so it is not cut off: why this bill counts for less than its amount.
             line.covered > 0 && `${formatCurrency(line.covered)} from savings`,
             bill.isEstimate && 'Estimate',
+            bill.source === 'recurring' && 'Repeats',
             bill.carriedOverFromPayPeriodId && 'Carried over',
             bill.category,
             account,

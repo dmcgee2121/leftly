@@ -114,7 +114,7 @@ export function CashFlowSection({
       </ol>
 
       <p className="text-xs leading-5 text-slate-400">
-        An estimate. It uses your unpaid bills, Bill Plan items for the next pay periods, subscription renewals and your paycheck amount{cashFlow.dailySpending > 0 ? `, plus about ${formatCurrency(cashFlow.dailySpending)} a day of everyday spending based on your recent pay periods` : ''}. Debt payments, savings goals and one-off purchases are not included unless they are bills.
+        An estimate. It uses your unpaid bills, Repeating items for the next pay periods, subscription renewals and your paycheck amount{cashFlow.dailySpending > 0 ? `, plus about ${formatCurrency(cashFlow.dailySpending)} a day of everyday spending based on your recent pay periods` : ''}. Debt payments, savings goals and one-off purchases are not included unless they are bills.
       </p>
     </div>
   )

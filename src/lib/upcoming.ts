@@ -8,7 +8,7 @@ import type { SavingsGoal } from './goals'
 import { isGoalReached } from './goals'
 import type { Bill, BudgetPeriod } from '../types/budget'
 
-/** 'next-bill' is a Bill Plan bill due after this pay period: shown ahead of time, not counted in Safe to spend yet. */
+/** 'next-bill' is a repeating bill due after this pay period: shown ahead of time, not counted in Safe to spend yet. */
 export type UpcomingKind = 'bill' | 'next-bill' | 'payday' | 'subscription' | 'goal'
 
 export type UpcomingItem = {
@@ -38,7 +38,7 @@ export function buildUpcoming(params: {
   goals: SavingsGoal[]
   windowDays: number
   today?: string
-  /** Bill Plan bills due in the next pay period (from the next paycheck forecast). */
+  /** repeating bills due in the next pay period (from the next paycheck forecast). */
   nextPaycheckBills?: Array<{ templateId: string; name: string; amount: number; dueDate: string }>
 }): UpcomingItem[] {
   const today = params.today ?? localToday()

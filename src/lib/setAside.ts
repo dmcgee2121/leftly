@@ -1,19 +1,19 @@
 // Set-aside money (LFT-053, "Option A").
 //
-// A Bill Plan bill can have money set aside every pay period (for example $600 from each paycheck for a
+// A repeating bill can have money set aside every pay period (for example $600 from each paycheck for a
 // $1,200 rent). That money builds up in a reserve, and when the bill comes due it is paid from the reserve
 // first. Only the part the reserve cannot cover comes out of that paycheck.
 //
 // Without this, a paycheck that had rent due was charged twice: once for its own set-aside and once for
 // the full bill.
 //
-// The reserve from earlier pay periods is kept on the Bill Plan item (`setAsideSaved`). Each pay period's
+// The reserve from earlier pay periods is kept on the Repeating item (`setAsideSaved`). Each pay period's
 // own set-aside line adds to it, and the period's bills take from it. When a pay period ends,
 // `closeSetAsideReserves` works out what is left and stores it for the next one.
 
 import type { Bill, Expense, PayCadence, RecurringFrequency, RecurringItemTemplate } from '../types/budget'
 
-/** Money already saved, per Bill Plan item id, from pay periods that have ended. */
+/** Money already saved, per Repeating item id, from pay periods that have ended. */
 export type SetAsideReserves = Record<string, number>
 
 function toCents(value: number | undefined) {
@@ -28,7 +28,7 @@ export function readSetAsideReserves(templates: readonly Pick<RecurringItemTempl
   return reserves
 }
 
-/** Money set aside in this pay period, per Bill Plan item id, in cents. */
+/** Money set aside in this pay period, per Repeating item id, in cents. */
 function setAsidesThisPeriod(expenses: readonly Expense[]) {
   const byTemplate = new Map<string, number>()
   for (const expense of expenses) {
@@ -40,7 +40,7 @@ function setAsidesThisPeriod(expenses: readonly Expense[]) {
 
 /**
  * How much of each bill is paid from set-aside money, in dollars, keyed by bill id.
- * The reserve for a Bill Plan item is what was saved before this pay period plus what is set aside in it.
+ * The reserve for a Repeating item is what was saved before this pay period plus what is set aside in it.
  * Bills are paid from it in due-date order; a bill is never covered beyond its own amount.
  */
 export function allocateSetAsideCoverage(bills: readonly Bill[], expenses: readonly Expense[], reserves: SetAsideReserves = {}) {
@@ -71,7 +71,7 @@ export function totalSetAsideCoverage(coverage: Map<string, number>) {
 }
 
 /**
- * The reserve each Bill Plan item carries into the next pay period.
+ * The reserve each Repeating item carries into the next pay period.
  * Bills that are being carried over unpaid did not use the money, so it stays in the reserve for them.
  * Returns the same templates with `setAsideSaved` brought up to date.
  */

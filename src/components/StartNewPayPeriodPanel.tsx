@@ -150,7 +150,7 @@ export function StartNewPayPeriodPanel({
         : { movesByDate: [] as Bill[], offerToCarry: currentReview?.unpaidBills ?? [] },
     [currentReview, draft.endDate, draft.startDate, hasValidDates],
   )
-  // A Bill Plan bill that moves by date stands in for its own occurrence, so that occurrence is not listed twice.
+  // A repeating bill that moves by date stands in for its own occurrence, so that occurrence is not listed twice.
   const movedOccurrences = new Set(movesByDate.filter((bill) => bill.templateId).map((bill) => `${bill.templateId}:${bill.dueDate}`))
   const comingInBills = fullPreview.bills.filter((item) => !movedOccurrences.has(`${item.templateId}:${item.dateLabel}`))
   const preview = {
@@ -544,7 +544,7 @@ export function StartNewPayPeriodPanel({
                                   <span className="font-semibold text-white">{bill.name}</span>
                                   {bill.source === 'recurring' ? (
                                     <span className="leftly-chip border-cyan-400/20 bg-cyan-400/10 px-2 py-0.5 text-[10px] text-cyan-100">
-                                      Bill Plan
+                                      Repeating items
                                     </span>
                                   ) : null}
                                 </span>
@@ -715,7 +715,7 @@ export function StartNewPayPeriodPanel({
               <SummaryCard label="Bills carried over" value={`${selectedCarryoverBills.length}`} detail={selectedCarryoverBills.length > 0 ? formatCurrency(selectedCarryoverAmount) : 'None selected'} />
               <SummaryCard label="Category targets" value={draft.carryCategoryTargets ? `${categoryTargetCount}` : '0'} detail={draft.carryCategoryTargets ? 'Copied as targets only' : 'Not copied'} />
               <SummaryCard label="Estimated bills" value={formatCurrency(recurringBillsAmount + selectedCarryoverUniqueAmount + movesByDateAmount)} detail="Repeating, carried and already-entered bills" />
-              <SummaryCard label="Estimated expenses" value={formatCurrency(setAsidesAmount + plannedExpensesAmount)} detail="Bill Plan expenses" />
+              <SummaryCard label="Estimated expenses" value={formatCurrency(setAsidesAmount + plannedExpensesAmount)} detail="Repeating items expenses" />
             </div>
           </div>
 
@@ -732,7 +732,7 @@ export function StartNewPayPeriodPanel({
 
           <div className="leftly-shell-soft p-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-semibold text-white">Bill Plan preview</p>
+              <p className="text-sm font-semibold text-white">Repeating items preview</p>
               <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{preview.total} item{preview.total === 1 ? '' : 's'}</p>
             </div>
 
@@ -753,7 +753,7 @@ export function StartNewPayPeriodPanel({
                     <PreviewGroup
                       title="Bills due this period"
                       items={preview.bills}
-                      emptyLabel="No Bill Plan bills fall inside this pay period."
+                      emptyLabel="No repeating bills fall inside this pay period."
                     />
                     <PreviewGroup
                       title="Set-asides"
@@ -763,18 +763,18 @@ export function StartNewPayPeriodPanel({
                     <PreviewGroup
                       title="Planned spending"
                       items={preview.plannedExpenses}
-                      emptyLabel="No Bill Plan planned expenses fall inside this pay period."
+                      emptyLabel="No Repeating items planned expenses fall inside this pay period."
                     />
                   </>
                 ) : (
                   <div className="leftly-empty">
-                    <p className="text-sm font-medium text-white">No Bill Plan items land in this pay period.</p>
+                    <p className="text-sm font-medium text-white">No Repeating items land in this pay period.</p>
                   </div>
                 )}
               </div>
             ) : (
               <div className="mt-4 leftly-empty">
-                <p className="text-sm font-medium text-white">Bill Plan preview is off for this pay period.</p>
+                <p className="text-sm font-medium text-white">Repeating items preview is off for this pay period.</p>
               </div>
             )}
           </div>
@@ -834,7 +834,7 @@ function SummaryStats({
 }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-      <Stat label="Bill Plan bills" value={`${billsCount}`} detail={formatCurrency(billsAmount)} />
+      <Stat label="repeating bills" value={`${billsCount}`} detail={formatCurrency(billsAmount)} />
       <Stat label="Set-asides" value={`${setAsidesCount}`} detail={formatCurrency(setAsidesAmount)} />
       <Stat label="Planned spending" value={`${plannedCount}`} detail={formatCurrency(plannedAmount)} />
       <Stat label="Total items" value={`${billsCount + setAsidesCount + plannedCount}`} detail="preview only" />
@@ -886,7 +886,7 @@ function PreviewGroup({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate font-medium text-white">{item.name}</p>
-                  <Badge>{item.isSetAside ? 'Set-aside' : 'Bill Plan'}</Badge>
+                  <Badge>{item.isSetAside ? 'Set-aside' : 'Repeating items'}</Badge>
                 </div>
                 <p className="text-xs text-slate-400">
                   {item.category} · {formatDateLabel(item.dateLabel)} · {item.frequency} · {item.kind === 'bill' ? 'Due date' : 'Date'}

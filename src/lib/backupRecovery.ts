@@ -38,7 +38,7 @@ export function buildRestorePreview(params: {
   const rows = [
     ['Bills', params.current.billCount, incoming.billCount],
     ['Expenses', params.current.expenseCount, incoming.expenseCount],
-    ['Bill Plan items', params.current.recurringTemplateCount, incoming.recurringTemplateCount],
+    ['Repeating items', params.current.recurringTemplateCount, incoming.recurringTemplateCount],
     ['History periods', params.current.historySnapshotCount, incoming.historySnapshotCount],
     ['Categories', params.current.categoryCount, incoming.categoryCount],
     ['Active pay period', params.current.hasActivePayPeriod ? 'Present' : 'None', incoming.hasActivePayPeriod ? 'Present' : 'None'],
@@ -54,7 +54,7 @@ export function buildRestorePreview(params: {
     incoming,
     current: params.current,
     comparison: rows.map(([label, current, incomingValue]) => ({ label, current: String(current), incoming: String(incomingValue) })),
-    replacementScope: ['Active pay period', 'Bills and expenses', 'Bill Plan items', 'History', 'Categories, preferences, and display settings'],
+    replacementScope: ['Active pay period', 'Bills and expenses', 'Repeating items', 'History', 'Categories, preferences, and display settings'],
     warnings: [
       ...(validTimestamp(params.backup.exportedAt) ? [] : ['Backup timestamp is unavailable.']),
       ...(active && !hasValidActiveRange ? ['Active pay-period date range is unavailable.'] : []),

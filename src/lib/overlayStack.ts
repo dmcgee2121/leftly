@@ -1,6 +1,6 @@
 /**
  * Every open slide-up panel registers here, newest last. The Android Back button closes the newest one
- * before doing anything else, so panels opened inside a screen (Accounts, Bill Plan) close instead of the
+ * before doing anything else, so panels opened inside a screen (Accounts, Repeating items) close instead of the
  * whole screen jumping back to Overview.
  */
 type Entry = { token: symbol; close: () => void }

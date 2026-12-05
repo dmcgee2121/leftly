@@ -214,7 +214,7 @@ export function CategoryCard({
                       ? 'Set-aside'
                       : item.isPlanned
                         ? 'Planned'
-                        : 'Bill Plan'
+                        : 'Repeating items'
                     : item.kind === 'bill' && item.carriedOverFromPayPeriodId
                       ? 'Carried over'
                       : null

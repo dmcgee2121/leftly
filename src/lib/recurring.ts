@@ -372,7 +372,7 @@ export function buildRecurringPreview({ templates, period }: { templates: Recurr
       }
     }
 
-    // A paused (inactive) Bill Plan item sets nothing aside.
+    // A paused (inactive) Repeating item sets nothing aside.
     if (template.isActive && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
       setAsides.push({
         templateId: template.id,
@@ -468,7 +468,7 @@ export function generateRecurringItems({
       }
     }
 
-    // A paused (inactive) Bill Plan item sets nothing aside. (A one-time item turns inactive in this loop, after it was generated.)
+    // A paused (inactive) Repeating item sets nothing aside. (A one-time item turns inactive in this loop, after it was generated.)
     if (wasActive && template.kind === 'bill' && template.setAsideEnabled && (template.setAsideAmount ?? 0) > 0) {
       const setAsideKey = getRecurringSetAsideKey(template.id, periodKey)
       if (!existingKeys.has(setAsideKey) && !skip?.has(previewItemKey({ templateId: template.id, dateLabel: '', isSetAside: true }))) {
@@ -490,8 +490,8 @@ export function getRecurringPeriodKey(period: BudgetPeriod) {
 }
 
 /**
- * Brings one Bill Plan item into the pay period that is already running, so adding or editing an item
- * counts right away instead of waiting for "Apply Bill Plan" or the next pay period (LFT-058).
+ * Brings one Repeating item into the pay period that is already running, so adding or editing an item
+ * counts right away instead of waiting for "Apply repeating items" or the next pay period (LFT-058).
  *
  * With `replaceUnpaid`, what this item already put in the period and that is not paid yet (its unpaid bills,
  * planned expenses and set-aside line) is replaced by the item as it is now. Paid bills stay as they are.

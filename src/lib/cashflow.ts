@@ -159,7 +159,7 @@ export function buildCashFlow(params: {
     events.push({ id: `bill-${bill.id}`, kind: 'bill', name: bill.name, date, amount: bill.amount })
   }
 
-  // Bill Plan items for the pay periods after this one (this period's are already bills once applied).
+  // Repeating items for the pay periods after this one (this period's are already bills once applied).
   if (duration && duration > 0) {
     let previous = { endDate: params.period.endDate }
     for (let count = 0; count < 12; count += 1) {

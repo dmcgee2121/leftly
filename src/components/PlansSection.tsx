@@ -83,7 +83,7 @@ export function PlansSection({
       <PlanCard
         icon={icons.calendar}
         title="Planning horizon"
-        caption={horizon.available && !horizon.emptyReason ? `${horizon.horizonLabel}: ${formatCurrency(horizon.totalProjectedAmount)} scheduled from your Bill Plan.` : 'Add Bill Plan items to see future pay periods.'}
+        caption={horizon.available && !horizon.emptyReason ? `${horizon.horizonLabel}: ${formatCurrency(horizon.totalProjectedAmount)} scheduled from your Repeating items.` : 'Add Repeating items to see future pay periods.'}
       >
         <button type="button" onClick={onOpenHorizon} className="button-secondary w-full" aria-label="View planning horizon">
           View planning horizon

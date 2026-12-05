@@ -397,11 +397,11 @@ function writeJson(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value))
     scheduleDurableSave()
-    reportSaveResult(true)
+    reportSaveResult(key, true)
     return true
   } catch {
     // Keep the app running, but remember the failure so the app can tell the person.
-    reportSaveResult(false)
+    reportSaveResult(key, false)
     return false
   }
 }

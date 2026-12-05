@@ -53,14 +53,29 @@ describe('save failure status', () => {
 
     storage.failWrites = false
     saveBills([])
+    expect(getSaveFailed()).toBe(true)
+    saveExpenses([])
     expect(getSaveFailed()).toBe(false)
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays failed until the SAME key saves again, even if other keys save fine', () => {
+    storage.failWrites = true
+    saveBills([])
+    expect(getSaveFailed()).toBe(true)
+
+    storage.failWrites = false
+    saveExpenses([])
+    expect(getSaveFailed()).toBe(true)
+
+    saveBills([])
+    expect(getSaveFailed()).toBe(false)
   })
 
   it('reportSaveResult is a no-op when nothing changes', () => {
     const listener = vi.fn()
     subscribeSaveStatus(listener)
-    reportSaveResult(true)
+    reportSaveResult('a', true)
     expect(listener).not.toHaveBeenCalled()
   })
 })

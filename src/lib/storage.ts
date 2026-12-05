@@ -25,6 +25,7 @@ import type {
   SortMode,
 } from '../types/budget'
 import { scheduleDurableSave } from './durableStore'
+import { reportSaveResult } from './saveStatus'
 
 const ACTIVE_BUDGET_KEY = 'leftly.activeBudgetPeriod'
 const BILLS_KEY = 'leftly.bills'
@@ -396,9 +397,11 @@ function writeJson(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value))
     scheduleDurableSave()
+    reportSaveResult(true)
     return true
   } catch {
-    // Ignore storage failures so the app keeps running.
+    // Keep the app running, but remember the failure so the app can tell the person.
+    reportSaveResult(false)
     return false
   }
 }

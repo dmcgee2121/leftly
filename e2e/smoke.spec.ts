@@ -41,7 +41,23 @@ async function openMore(page: Page) {
   await page.getByRole('button', { name: /^(Open )?More$/ }).first().click()
 }
 
+/** Items demoted from the main More list live one tap deeper, inside Plans extras or More tools. */
+const MORE_SUBMENU_FOR: Record<string, string> = {
+  Upcoming: 'Plans extras',
+  Subscriptions: 'Plans extras',
+  Categories: 'Plans extras',
+  Accounts: 'More tools',
+  'Savings goals': 'More tools',
+  'Debt payoff': 'More tools',
+  'Trends & habits': 'More tools',
+  'Import transactions': 'More tools',
+}
+
 async function clickMenu(page: Page, label: string) {
+  const submenu = MORE_SUBMENU_FOR[label]
+  if (submenu) {
+    await page.locator('.leftly-more-menu-card:visible', { hasText: submenu }).first().click()
+  }
   await page.locator('.leftly-more-menu-card:visible', { hasText: label }).first().click()
 }
 
@@ -95,12 +111,9 @@ async function expectReachable(page: Page, name: string | RegExp) {
 test.describe('phone', () => {
   test.use({ viewport: PHONE, isMobile: true, hasTouch: true })
 
-  test('More menu is grouped and opens a screen', async ({ page }) => {
+  test('More menu opens a screen from the "More tools" group', async ({ page }) => {
     await loadDemo(page)
     await openMore(page)
-    for (const heading of ['This pay period', 'Your money', 'Look ahead and back', 'App']) {
-      await expect(page.getByRole('heading', { name: heading })).toBeVisible()
-    }
     await clickMenu(page, 'Savings goals')
     await expect(page.getByText('Your goals')).toBeVisible()
     await expectNoSideScroll(page)
@@ -922,6 +935,64 @@ test.describe('phone', () => {
     await loadDemo(page)
     await expect(page.getByText('Local only', { exact: true }).first()).toBeVisible()
     await expectNothingWiderThanScreen(page)
+  })
+
+  test('More menu shows six everyday items and keeps every other screen reachable', async ({ page }) => {
+    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
+      await page.setViewportSize(size)
+      await loadDemo(page)
+      await openMore(page)
+      const cards = page.locator('.leftly-more-menu-card:visible')
+      await expect(cards).toHaveCount(7)
+      for (const name of ['Paycheck', 'Repeating items', 'History', 'Plans extras', 'Data & backup', 'Help', 'More tools']) {
+        await expect(cards.filter({ hasText: name }).first()).toBeVisible()
+      }
+      await expect(cards.getByText('Debt payoff', { exact: true })).toHaveCount(0)
+      await expectNothingWiderThanScreen(page)
+
+      await cards.filter({ hasText: 'More tools' }).first().click()
+      for (const name of ['Accounts', 'Savings goals', 'Debt payoff', 'Trends & habits', 'Import transactions']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first()).toBeVisible()
+      }
+      await expectNothingWiderThanScreen(page)
+      await page.getByRole('button', { name: /Back to More/ }).click()
+      await page.locator('.leftly-more-menu-card:visible', { hasText: 'Plans extras' }).first().click()
+      for (const name of ['Upcoming', 'Subscriptions', 'Categories']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first()).toBeVisible()
+      }
+      await expectNothingWiderThanScreen(page)
+
+      await page.getByRole('button', { name: /Back to More/ }).click()
+      await clickMenu(page, 'Debt payoff')
+      await expect(page.getByRole('heading', { name: 'Debt payoff' }).first()).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+    }
+  })
+
+  test('backup reminder shows on Overview after a restart and confirms the save there', async ({ page }) => {
+    // The suite snoozes the reminder for every test; this one needs it awake.
+    await page.addInitScript(() => localStorage.removeItem('leftly.backupReminderSnoozedUntil'))
+    await loadDemo(page)
+    await page.reload()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByRole('heading', { name: 'Back up your budget' })).toBeVisible()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save backup' }).click()
+    await downloadPromise
+    await expect(page.getByText(/Backup saved/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Back up your budget' })).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
+  test('More sub-lists keep keyboard focus in a sensible place', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    const toolsRow = page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first()
+    await toolsRow.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: /Back to More/ })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first()).toBeFocused()
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

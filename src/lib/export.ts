@@ -228,5 +228,5 @@ export function createAllHistoryCsv(history: PayPeriodSnapshot[]) {
 }
 
 export async function downloadCsv(filename: string, csvText: string) {
-  await downloadTextFile(filename, csvText, 'text/csv;charset=utf-8')
+  return downloadTextFile(filename, csvText, 'text/csv;charset=utf-8')
 }

@@ -105,6 +105,8 @@ export function buildEmergencyBackupFile(now: Date = new Date()): EmergencyBacku
 
 export async function downloadEmergencyBackup() {
   const file = buildEmergencyBackupFile()
-  await downloadTextFile(file.filename, file.content, 'application/json')
+  const saved = await downloadTextFile(file.filename, file.content, 'application/json')
+  // A cancelled share sheet means nothing was saved, so callers must not say "Backup created".
+  if (!saved) throw new Error('Backup was not saved')
   return file
 }

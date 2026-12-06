@@ -13,6 +13,13 @@ export const PLUS_DEBUG_KEY = 'leftly.plusDebug'
 /** Last-known entitlement, so the app does not flash locked at startup. Device-only: never in any backup. */
 export const PLUS_CACHE_KEY = 'leftly.plusCache'
 
+/**
+ * TEST-ONLY switch. When this key is 'true', the app behaves as if Plus is locked, even while PLUS_GATING_ENABLED
+ * is false and even on the web. It can only ever LOCK (never unlock), changes no saved budget data, and is
+ * device-only: never in any backup, emergency backup or saved phone copy. Playwright sets it to see locked screens.
+ */
+export const PLUS_TEST_LOCK_KEY = 'leftly.plusTestLock'
+
 export const ENTITLEMENT_CHANGED_EVENT = 'leftly:entitlement-changed'
 
 export type EntitlementSource = 'web' | 'tester' | 'purchase' | 'none'
@@ -60,6 +67,14 @@ export function togglePlusDebug(): boolean {
   return next
 }
 
+export function readPlusTestLock(): boolean {
+  try {
+    return window.localStorage.getItem(PLUS_TEST_LOCK_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 export function readCachedEntitlement(): Entitlement | null {
   try {
     const raw = window.localStorage.getItem(PLUS_CACHE_KEY)
@@ -87,6 +102,8 @@ export function writeCachedEntitlement(entitlement: Entitlement) {
  * check never flashes a locked screen at startup.
  */
 export function computeEntitlement(options: { gatingEnabled?: boolean; purchased?: boolean } = {}): Entitlement {
+  // Test-only: can only lock, never unlock.
+  if (readPlusTestLock()) return { isPlus: false, source: 'none' }
   const gatingEnabled = options.gatingEnabled ?? PLUS_GATING_ENABLED
   const cached = readCachedEntitlement()
   const resolved = resolveEntitlement({

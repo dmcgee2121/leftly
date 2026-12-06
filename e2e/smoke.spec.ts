@@ -1230,6 +1230,154 @@ test.describe('phone', () => {
     }
   })
 
+  test('Leftly Plus upgrade sheet fits phones, pins its buttons and never shows a hard-coded price', async ({ page }) => {
+    // LFT-078: nothing in the app opens this yet (gating is off), so the test opens it the way openUpgrade() does.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.evaluate(() => window.dispatchEvent(new Event('leftly:open-upgrade')))
+      const sheet = page.getByRole('dialog', { name: 'Leftly Plus' })
+      await expectDialogFitsScreen(page)
+      await expect(sheet.getByText('One payment, no subscription, no ads.')).toBeVisible()
+      await expect(sheet.getByText('Price shown by Google Play')).toBeVisible()
+      await expect(sheet.getByText('Your data is never locked')).toBeVisible()
+      await expect(sheet.getByText('(coming later)')).toBeVisible()
+      expect(await sheet.innerText()).not.toMatch(/\$\s?\d/)
+
+      await sheet.locator('.leftly-overlay-body').evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await page.waitForTimeout(150)
+      const buy = sheet.getByRole('button', { name: /Buy Leftly Plus/ })
+      const restore = sheet.getByRole('button', { name: /Restore purchase/ })
+      const notNow = sheet.getByRole('button', { name: 'Not now' })
+      await expect(buy).toBeDisabled()
+      await expect(restore).toBeDisabled()
+      const sheetBox = await sheet.boundingBox()
+      const footerBox = await sheet.locator('.leftly-sheet-footer-sticky').boundingBox()
+      expect(sheetBox).not.toBeNull()
+      expect(footerBox).not.toBeNull()
+      expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1)
+      if (size.height > 700) {
+        // Tall enough for the footer to be pinned: it ends at the very bottom of the sheet.
+        expect(sheetBox!.y + sheetBox!.height - (footerBox!.y + footerBox!.height)).toBeLessThanOrEqual(8)
+      }
+      // The three buttons are all on screen and never overlap each other.
+      const boxes = []
+      for (const button of [buy, restore, notNow]) {
+        await expect(button).toBeVisible()
+        const box = await button.boundingBox()
+        expect(box).not.toBeNull()
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width)
+        boxes.push(box!)
+      }
+      for (let index = 1; index < boxes.length; index += 1) {
+        expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1)
+      }
+      await expectNothingWiderThanScreen(page)
+      await notNow.click()
+      await expect(sheet).toHaveCount(0)
+    }
+  })
+
+  test('Plus screens show locked cards on phones (forced locked), keep data readable, and More shows Plus badges', async ({ page }) => {
+    // LFT-080: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000) // many reloads; each one replays the short launch splash
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const iso = await todayInBrowser(page)
+    // Import two expenses while unlocked, so the locked Import screen has something to undo.
+    const csv = `Date,Description,Amount\n${iso},LOCK SHOP ONE,-12.34\n${iso},LOCK SHOP TWO,-56.78\n`
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await page.getByRole('button', { name: /^Import 2/ }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toBeVisible()
+    await page.evaluate(() => {
+      localStorage.setItem('leftly.debts', JSON.stringify([
+        { id: 'd1', name: 'Lock Test Card', balance: 1200, apr: 22.99, minPayment: 35, createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'd2', name: 'Lock Test Loan', balance: 3000, apr: 6, minPayment: 90, createdAt: '2026-01-02T00:00:00.000Z' },
+      ]))
+    })
+    // Unlocked: the live screens work exactly as before.
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Debt payoff')
+    await expect(page.getByRole('button', { name: /Add debt/ }).first()).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.reload()
+      await openMore(page)
+      await page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first().click()
+      for (const name of ['Debt payoff', 'Trends & habits', 'Import transactions']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first().getByText('Plus', { exact: true })).toBeVisible()
+      }
+      for (const name of ['Accounts', 'Savings goals']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first().getByText('Plus', { exact: true })).toHaveCount(0)
+      }
+      await expectNothingWiderThanScreen(page)
+
+      // Debt payoff: locked card, existing debts read-only.
+      await page.locator('.leftly-more-menu-card:visible', { hasText: 'Debt payoff' }).first().click()
+      const locked = page.locator('[data-plus-feature="debt"]')
+      await expect(locked).toBeVisible()
+      await expect(locked.getByText('Lock Test Card')).toBeVisible()
+      await expect(locked.getByText('Lock Test Loan')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Add debt|Edit|Delete|Add a debt/i })).toHaveCount(0)
+      await expectNothingWiderThanScreen(page)
+      await locked.getByRole('button', { name: 'See Leftly Plus' }).click()
+      const sheet = page.getByRole('dialog', { name: 'Leftly Plus' })
+      await expect(sheet).toBeVisible()
+      await sheet.getByRole('button', { name: 'Not now' }).click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Back to More' }).first().click()
+
+      // Trends and Import: locked cards. Import still offers Undo for the earlier import, and no file picker.
+      await page.reload()
+      await openMore(page)
+      await clickMenu(page, 'Trends & habits')
+      await expect(page.locator('[data-plus-feature="trends"]')).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+      await page.reload()
+      await openMore(page)
+      await clickMenu(page, 'Import transactions')
+      await expect(page.locator('[data-plus-feature="import"]')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Choose a file' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Undo last import' })).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Restored last screen on launch lands on the locked card, not the live screen.
+      for (const [tab, feature] of [['debt', 'debt'], ['cashflow', 'cashflow']] as const) {
+        await page.evaluate((key) => localStorage.setItem('leftly.activeTab', key), tab)
+        await page.reload()
+        await expect(page.locator(`[data-plus-feature="${feature}"]`)).toBeVisible()
+        await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is still fading
+        await expectNothingWiderThanScreen(page)
+      }
+      await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'overview'))
+    }
+
+    // Undo for the earlier import still works while locked.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.getByRole('button', { name: 'Undo last import' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove import' }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toHaveCount(0)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

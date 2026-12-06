@@ -12,8 +12,9 @@ export const PLAIN_TEXT_KEYS: readonly string[] = [
   // Plus entitlement keys: device-only, listed here so they are classified, but never copied into a backup.
   'leftly.plusDebug',
   'leftly.plusCache',
+  'leftly.plusTestLock',
 ]
-const NEVER_BACKED_UP_KEYS: readonly string[] = ['leftly.plusDebug', 'leftly.plusCache']
+const NEVER_BACKED_UP_KEYS: readonly string[] = ['leftly.plusDebug', 'leftly.plusCache', 'leftly.plusTestLock']
 export const JSON_KEYS: readonly string[] = [
   'leftly.activeBudgetPeriod',
   'leftly.bills',

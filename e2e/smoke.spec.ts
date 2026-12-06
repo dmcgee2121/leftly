@@ -1043,6 +1043,59 @@ test.describe('phone', () => {
     }
   })
 
+  test('Leftly Plus upgrade sheet fits phones, pins its buttons and never shows a hard-coded price', async ({ page }) => {
+    // LFT-078: nothing in the app opens this yet (gating is off), so the test opens it the way openUpgrade() does.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.evaluate(() => window.dispatchEvent(new Event('leftly:open-upgrade')))
+      const sheet = page.getByRole('dialog', { name: 'Leftly Plus' })
+      await expectDialogFitsScreen(page)
+      await expect(sheet.getByText('One payment, no subscription, no ads.')).toBeVisible()
+      await expect(sheet.getByText('Price shown by Google Play')).toBeVisible()
+      await expect(sheet.getByText('Your data is never locked')).toBeVisible()
+      await expect(sheet.getByText('(coming later)')).toBeVisible()
+      expect(await sheet.innerText()).not.toMatch(/\$\s?\d/)
+
+      await sheet.locator('.leftly-overlay-body').evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await page.waitForTimeout(150)
+      const buy = sheet.getByRole('button', { name: /Buy Leftly Plus/ })
+      const restore = sheet.getByRole('button', { name: /Restore purchase/ })
+      const notNow = sheet.getByRole('button', { name: 'Not now' })
+      await expect(buy).toBeDisabled()
+      await expect(restore).toBeDisabled()
+      const sheetBox = await sheet.boundingBox()
+      const footerBox = await sheet.locator('.leftly-sheet-footer-sticky').boundingBox()
+      expect(sheetBox).not.toBeNull()
+      expect(footerBox).not.toBeNull()
+      expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1)
+      if (size.height > 700) {
+        // Tall enough for the footer to be pinned: it ends at the very bottom of the sheet.
+        expect(sheetBox!.y + sheetBox!.height - (footerBox!.y + footerBox!.height)).toBeLessThanOrEqual(8)
+      }
+      // The three buttons are all on screen and never overlap each other.
+      const boxes = []
+      for (const button of [buy, restore, notNow]) {
+        await expect(button).toBeVisible()
+        const box = await button.boundingBox()
+        expect(box).not.toBeNull()
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width)
+        boxes.push(box!)
+      }
+      for (let index = 1; index < boxes.length; index += 1) {
+        expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1)
+      }
+      await expectNothingWiderThanScreen(page)
+      await notNow.click()
+      await expect(sheet).toHaveCount(0)
+    }
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

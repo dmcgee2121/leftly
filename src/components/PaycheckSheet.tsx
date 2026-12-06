@@ -72,8 +72,8 @@ export function PaycheckSheet({
                       return (
                         <li key={line.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
                           <span className="min-w-0">
-                            <span className="block break-words text-slate-100">{line.name}</span>
-                            <span className="block break-words text-xs text-slate-500">
+                            <span className="block min-w-0 max-w-full [overflow-wrap:anywhere] text-slate-100">{line.name}</span>
+                            <span className="block min-w-0 max-w-full [overflow-wrap:anywhere] text-xs text-slate-500">
                               {sheetLineDateLabel(line, formatDate)}
                               {covered > 0 ? ` · ${formatCurrency(covered)} from savings` : ''}
                             </span>

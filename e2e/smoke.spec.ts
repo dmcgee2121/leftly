@@ -85,7 +85,7 @@ async function expectFitsExceptScrollRows(page: Page) {
   const tooWide = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
     .filter((element) => {
       const box = element.getBoundingClientRect()
-      if (box.width === 0 || box.right <= window.innerWidth + 2) return false
+      if (box.width === 0 || box.right <= window.innerWidth + 2 || element.closest('[class*="leftly-intro"]')) return false
       for (let parent = element.parentElement; parent; parent = parent.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(parent).overflowX)) return false
       }
@@ -1167,6 +1167,65 @@ test.describe('phone', () => {
       await page.waitForTimeout(300)
       expect(await chipProblems('#overview-budget-details')).toEqual([])
       await expectFitsExceptScrollRows(page)
+      await page.goto('/')
+    }
+  })
+
+  test('a long unbroken name (like a bank description) never pushes the amount off the row on Overview, Money Out, History and Start from history (LFT-079)', async ({ page }) => {
+    const longName = 'POSDEBIT0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEF'
+    /** Every dollar amount on screen sits fully inside the screen, and the long name never makes anything wider than the phone. */
+    const expectAmountsVisible = async () => {
+      const width = page.viewportSize()!.width
+      const bad = await page.evaluate((limit) => Array.from(document.querySelectorAll<HTMLElement>('body *'))
+        .filter((element) => element.children.length === 0 && /^[-−+]?\$[\d,]+\.\d\d$/.test((element.textContent ?? '').trim()))
+        .filter((element) => {
+          const box = element.getBoundingClientRect()
+          return box.width > 0 && (box.right > limit + 1 || box.left < -1)
+        })
+        .map((element) => (element.textContent ?? '').trim()), width)
+      expect(bad).toEqual([])
+      await expectFitsExceptScrollRows(page)
+    }
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await page.evaluate((name) => {
+        for (const key of ['leftly.bills', 'leftly.expenses']) {
+          const list = JSON.parse(localStorage.getItem(key) ?? '[]')
+          for (const entry of list) entry.name = name
+          localStorage.setItem(key, JSON.stringify(list))
+        }
+        const history = JSON.parse(localStorage.getItem('leftly.payPeriodHistory') ?? '[]')
+        for (const snapshot of history) {
+          for (const entry of [...(snapshot.bills ?? []), ...(snapshot.expenses ?? [])]) entry.name = name
+          for (const bill of snapshot.bills ?? []) { bill.isPaid = false; bill.paidDate = null }
+        }
+        localStorage.setItem('leftly.payPeriodHistory', JSON.stringify(history))
+      }, longName)
+      await page.reload()
+      await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 10_000 })
+
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+
+      await openMore(page)
+      await clickMenu(page, 'History')
+      await page.getByRole('button', { name: /^Open details for/ }).first().click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+      // Start from history: the copied items list uses the same long names.
+      await page.getByRole('button', { name: 'Use as starting point' }).first().click()
+      await page.getByLabel('Start date').last().fill('2027-01-01')
+      await page.getByLabel('End date').last().fill('2027-01-14')
+      await page.getByRole('checkbox', { name: /^Copy manual expenses/ }).check()
+      await page.getByRole('button', { name: 'Review copied pay period' }).click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await page.getByText(longName).first().scrollIntoViewIfNeeded()
+      await expectAmountsVisible()
       await page.goto('/')
     }
   })

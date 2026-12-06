@@ -39,8 +39,8 @@ export function ItemRow({
         </span>
         {icon ? <span className="leftly-icon-tile" aria-hidden="true">{icon}</span> : null}
         <span className="min-w-[6rem] flex-1 text-left">
-          <span className="block break-words text-sm font-semibold text-white">{title}</span>
-          {subtitle ? <span className="mt-0.5 block break-words text-xs leading-5 text-slate-400">{subtitle}</span> : null}
+          <span className="block min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</span>
+          {subtitle ? <span className="mt-0.5 block min-w-0 max-w-full [overflow-wrap:anywhere] text-xs leading-5 text-slate-400">{subtitle}</span> : null}
         </span>
         <span className="ml-auto flex shrink-0 flex-col items-end gap-1 text-right">
           <span className="text-sm font-semibold text-white">{amount}</span>

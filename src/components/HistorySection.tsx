@@ -173,7 +173,7 @@ export function HistorySection({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="break-words font-medium text-white">{bill.name}</p>
+                        <p className="min-w-0 max-w-full [overflow-wrap:anywhere] font-medium text-white">{bill.name}</p>
                         {bill.source === 'recurring' ? <Badge muted>Repeating items</Badge> : null}
                         {bill.carriedOverFromPayPeriodId ? <Badge muted>Carried over</Badge> : null}
                         {bill.isPaid ? <Badge success>Paid</Badge> : <Badge muted>Unpaid</Badge>}
@@ -203,7 +203,7 @@ export function HistorySection({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="break-words font-medium text-white">{expense.name}</p>
+                        <p className="min-w-0 max-w-full [overflow-wrap:anywhere] font-medium text-white">{expense.name}</p>
                         {expense.source === 'recurring' ? (
                           <Badge muted>{expense.setAsideForTemplateId ? 'Set-aside' : expense.isPlanned ? 'Planned spending' : 'Repeating items'}</Badge>
                         ) : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSmartInsights, type SmartInsightInput } from '../src/lib/smartInsights'
+import { buildSmartInsights, isPlusInsight, type SmartInsightInput } from '../src/lib/smartInsights'
 
 const money = (value: number) => `$${value.toFixed(2)}`
 const base: SmartInsightInput = {
@@ -67,5 +67,27 @@ describe('buildSmartInsights', () => {
     expect(insights).toHaveLength(4)
     expect(insights[0].tone).toBe('warning')
     expect(insights[insights.length - 1].tone).not.toBe('warning')
+  })
+
+  it('without Plus, drops forecast and target insights but keeps overdue, due-soon and top-category', () => {
+    const input: SmartInsightInput = {
+      ...base,
+      dueSoon: [{ status: 'Overdue', amount: 10 }, { status: 'Due today', amount: 5 }],
+      spendingSlices: [{ label: 'Food', value: 10 }],
+      spendingTotal: 10,
+      targetsOver: ['Food'],
+      targetsClose: ['Gas'],
+      forecast: { available: true, projectedLeft: -20 },
+    }
+    const all = buildSmartInsights(input)
+    expect(all.some(isPlusInsight)).toBe(true)
+    const free = buildSmartInsights(input, { includePlusInsights: false })
+    expect(free.map((insight) => insight.id)).toEqual(['overdue-bills', 'upcoming-bills', 'top-category'])
+    expect(free.some(isPlusInsight)).toBe(false)
+  })
+
+  it('classifies exactly the forecast and target insight ids as Plus', () => {
+    for (const id of ['targets-over', 'targets-close', 'forecast-shortfall', 'forecast-cushion']) expect(isPlusInsight({ id })).toBe(true)
+    for (const id of ['overdue-bills', 'upcoming-bills', 'top-category']) expect(isPlusInsight({ id })).toBe(false)
   })
 })

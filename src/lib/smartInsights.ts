@@ -22,6 +22,13 @@ export type SmartInsightInput = {
   formatCurrency: (value: number) => string
 }
 
+/** Look-ahead insights that need Leftly Plus: the forecast ones and the category-target ones. Overdue, due-soon and top-category stay free. */
+export const PLUS_INSIGHT_IDS: ReadonlySet<string> = new Set(['targets-over', 'targets-close', 'forecast-shortfall', 'forecast-cushion'])
+
+export function isPlusInsight(insight: Pick<SmartInsight, 'id'>) {
+  return PLUS_INSIGHT_IDS.has(insight.id)
+}
+
 const MAX_INSIGHTS = 4
 const TONE_ORDER: Record<InsightTone, number> = { warning: 0, info: 1, good: 2 }
 
@@ -33,7 +40,9 @@ function joinNames(names: string[]) {
   return names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
 }
 
-export function buildSmartInsights(input: SmartInsightInput): SmartInsight[] {
+/** Pass includePlusInsights false to leave the forecast and target insights out before the list is trimmed. */
+export function buildSmartInsights(input: SmartInsightInput, options: { includePlusInsights?: boolean } = {}): SmartInsight[] {
+  const includePlus = options.includePlusInsights ?? true
   const { formatCurrency } = input
   const insights: SmartInsight[] = []
 
@@ -60,7 +69,7 @@ export function buildSmartInsights(input: SmartInsightInput): SmartInsight[] {
     })
   }
 
-  if (input.targetsOver.length > 0) {
+  if (includePlus && input.targetsOver.length > 0) {
     insights.push({
       id: 'targets-over',
       tone: 'warning',
@@ -68,7 +77,7 @@ export function buildSmartInsights(input: SmartInsightInput): SmartInsight[] {
       detail: `${joinNames(input.targetsOver)} ${input.targetsOver.length === 1 ? 'is' : 'are'} over target this pay period.`,
       action: 'categories',
     })
-  } else if (input.targetsClose.length > 0) {
+  } else if (includePlus && input.targetsClose.length > 0) {
     insights.push({
       id: 'targets-close',
       tone: 'info',
@@ -90,7 +99,7 @@ export function buildSmartInsights(input: SmartInsightInput): SmartInsight[] {
     })
   }
 
-  if (input.forecast?.available) {
+  if (includePlus && input.forecast?.available) {
     if (input.forecast.projectedLeft < 0) {
       insights.push({
         id: 'forecast-shortfall',

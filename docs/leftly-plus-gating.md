@@ -46,7 +46,17 @@ Approved by Donavan. Leftly Plus is a one-time, Android-only in-app purchase. Th
 - Trends & habits (`trends`) and 4-week cash flow (`cashflow`): locked card only (derived look-ahead, nothing user-entered). `forecast` and the other derived values are still computed, because the free Upcoming list uses them.
 - Import transactions (`import`): the import tool is hidden, but "Undo last import" stays (`ImportUndoOnly`). Already-imported expenses stay in Money Out and merchant rules stay stored.
 - More > More tools: the Debt payoff, Trends & habits and Import rows show a Plus badge when locked. They are never hidden, and tapping one opens the locked card.
-- Not gated here (PR-E): Plans cards and overlays.
+- Plans cards and overlays are gated in PR-E, below.
+
+## Gated Plans cards (PR-E)
+
+`PLUS_GATING_ENABLED` is still `false`, so nobody sees these locked. When locked, each look-ahead card is replaced by a compact locked card (`PlusLockedCard` / `PlusCompactGate` in `PlusGate.tsx`: title, one-line benefit, Plus badge, "See Leftly Plus" button that calls `openUpgrade()`). Gating only hides UI: forecast, horizon, insights and totals are still computed exactly as before, nothing is written to storage, and Money left over, the paycheck sheet, backups and exports are untouched.
+
+Locked (`data-plus-feature`): Plans "Next paycheck plan" hero (`forecast-hero`), Paycheck planner (`planner`), 4-week cash flow card (`cashflow-card`), Planning horizon card (`horizon`) and the Planning horizon summary on Repeating items (`horizon-summary`), the Debt payoff card on Plans (`debt-card`), the calendar inside "View budget details" (`calendar`), and the forecast and category-target smart insights (one `insights` locked card). `openForecast()` and `openPlanningHorizon()` open the upgrade sheet instead of the overlay when locked. The unused `NextPaycheckForecastCard` ("Cash flow forecast") is gated inside the component in case it is wired in later.
+
+Still free on Plans: Savings goals card, Spending breakdown, Bill payment progress, Category targets view, the allocation block in "View budget details", the paycheck sheet and Money Out, Upcoming, and the overdue, due-soon and top-category insights.
+
+Choices where this doc was ambiguous: "forecast and target smart insights" means exactly `forecast-shortfall`, `forecast-cushion`, `targets-over` and `targets-close` (`PLUS_INSIGHT_IDS` in `smartInsights.ts`); "Overview forecast hero" is the Plans "Next paycheck plan" hero, because the Overview's Money left over hero is free; the Category targets progress card in "This paycheck in detail" stays free because it shows targets already set (only creating or editing targets is Plus).
 
 ### Test-only lock
 

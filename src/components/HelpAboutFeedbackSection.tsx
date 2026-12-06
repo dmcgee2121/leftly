@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
 import type { OfflineCapabilityStatus } from './usePwaLifecycle'
 import { getLeftlyCloudConfig } from '../lib/cloudConfig'
+import { togglePlusDebug } from '../lib/entitlement'
 
 const isCloudBackupEnabled = getLeftlyCloudConfig().enabled
 
@@ -16,11 +18,29 @@ export function HelpAboutFeedbackSection({
   onRetryOfflineSetup: () => void
   isNative: boolean
 }) {
+  const [plusMessage, setPlusMessage] = useState('')
+  const tapCount = useRef(0)
+  const tapTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(tapTimer.current), [])
+
+  // Hidden tester toggle: 7 quick taps on the version line turn Plus test mode on or off. It always
+  // saves the switch, but it only changes what people see once PLUS_GATING_ENABLED is true.
+  function handleVersionTap() {
+    tapCount.current += 1
+    window.clearTimeout(tapTimer.current)
+    tapTimer.current = window.setTimeout(() => { tapCount.current = 0 }, 2000)
+    if (tapCount.current < 7) return
+    tapCount.current = 0
+    const on = togglePlusDebug()
+    setPlusMessage(on ? 'Plus test mode on' : 'Plus test mode off')
+  }
+
   return (
     <div className="grid gap-3">
       <div className="leftly-shell-soft grid gap-2 p-4">
         <p className="text-sm font-semibold text-white">Leftly</p>
-        <p className="text-sm text-slate-300">Version {__LEFTLY_VERSION__}</p>
+        <p className="text-sm text-slate-300" onClick={handleVersionTap}>Version {__LEFTLY_VERSION__}</p>
+        {plusMessage ? <p className="text-xs text-slate-500" role="status">{plusMessage}</p> : null}
         <p className="text-sm leading-6 text-slate-400">Local-first paycheck budgeting</p>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <a className="font-medium text-cyan-200 underline decoration-cyan-400/70 underline-offset-4 hover:text-cyan-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300" href="/privacy/">Privacy Policy</a>

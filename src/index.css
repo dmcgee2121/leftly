@@ -270,6 +270,29 @@
     }
   }
 
+  /* Inside a sheet (AppOverlay) there is no bottom tab bar to clear, so the page-level offset above would float the
+     buttons 5rem up the sheet and leave an empty strip under them. In a sheet the footer pins to the very bottom of the
+     scrolling form (the body's own bottom padding is dropped so it sits flush when scrolled to the end). */
+  @media (max-width: 639.98px) {
+    .leftly-overlay-body .leftly-sheet-footer-sticky {
+      bottom: 0;
+      margin-bottom: 0;
+      padding-bottom: 0.5rem;
+    }
+
+    /* A sheet that has a pinned footer drops its own bottom padding so the footer sits flush at the bottom edge. */
+    .leftly-overlay-body:has(.leftly-sheet-footer-sticky) {
+      padding-bottom: 0;
+    }
+  }
+
+  /* Only a very short window (a phone with the keyboard open) is too small to keep the buttons pinned. */
+  @media (max-height: 700px) and (min-height: 521px) {
+    .leftly-overlay-body .leftly-sheet-footer-sticky {
+      position: sticky;
+    }
+  }
+
   .leftly-action-grid {
     @apply grid gap-2 sm:flex sm:flex-row sm:flex-wrap sm:justify-end;
   }

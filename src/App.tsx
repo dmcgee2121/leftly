@@ -654,6 +654,18 @@ function App() {
   const [dataError, setDataError] = useState('')
   const [isBackupReminderDismissed, setIsBackupReminderDismissed] = useState(false)
   const [moreSubmenu, setMoreSubmenu] = useState<'plans' | 'tools' | null>(null)
+  const moreSubmenuTriggerRefs = useRef<Record<'plans' | 'tools', HTMLButtonElement | null>>({ plans: null, tools: null })
+  const previousMoreSubmenuRef = useRef<'plans' | 'tools' | null>(null)
+  // Moving between the More list and a sub-list swaps the focused button, so put focus back where it belongs.
+  useEffect(() => {
+    const previous = previousMoreSubmenuRef.current
+    previousMoreSubmenuRef.current = moreSubmenu
+    if (moreSubmenu) {
+      moreFirstItemRef.current?.focus()
+    } else if (previous) {
+      moreSubmenuTriggerRefs.current[previous]?.focus()
+    }
+  }, [moreSubmenu])
   const [setupSuccess, setSetupSuccess] = useState(() =>
     getDurableStartupResult() === 'restored'
       ? 'Welcome back. Leftly restored your budget from this phone\'s app storage.'
@@ -3498,10 +3510,13 @@ function App() {
     tools: { label: 'More tools', helper: 'Accounts, savings goals, debt payoff, trends and import.', keys: moreToolsKeys },
   } as const
   const moreMenuCardClass = 'leftly-more-menu-card'
-  const renderMoreItem = (item: { label: string; helper: string }, key: string, onClick: () => void, isFirst = false) => (
+  const renderMoreItem = (item: { label: string; helper: string }, key: string, onClick: () => void, isFirst = false, submenuKey?: 'plans' | 'tools') => (
     <button
       key={key}
-      ref={isFirst ? moreFirstItemRef : undefined}
+      ref={(element) => {
+        if (isFirst) moreFirstItemRef.current = element
+        if (submenuKey) moreSubmenuTriggerRefs.current[submenuKey] = element
+      }}
       type="button"
       onClick={onClick}
       className={moreMenuCardClass}
@@ -3541,14 +3556,14 @@ function App() {
           {renderMoreItem(moreItemFor('income')!, 'income', () => openMoreScreen('income'), true)}
           {renderMoreItem(moreItemFor('recurring')!, 'recurring', () => openMoreScreen('recurring'))}
           {renderMoreItem(moreItemFor('history')!, 'history', () => openMoreScreen('history'))}
-          {renderMoreItem(moreSubmenuInfo.plans, 'plans-extras', () => setMoreSubmenu('plans'))}
+          {renderMoreItem(moreSubmenuInfo.plans, 'plans-extras', () => setMoreSubmenu('plans'), false, 'plans')}
           {renderMoreItem(moreItemFor('data')!, 'data', () => openMoreScreen('data'))}
           {renderMoreItem(moreItemFor('help')!, 'help', () => openMoreScreen('help'))}
         </div>
       </section>
       <section aria-label="More tools">
         <div className="grid gap-3">
-          {renderMoreItem(moreSubmenuInfo.tools, 'more-tools', () => setMoreSubmenu('tools'))}
+          {renderMoreItem(moreSubmenuInfo.tools, 'more-tools', () => setMoreSubmenu('tools'), false, 'tools')}
         </div>
       </section>
     </div>

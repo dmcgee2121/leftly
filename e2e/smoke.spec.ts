@@ -984,6 +984,17 @@ test.describe('phone', () => {
     await expectNothingWiderThanScreen(page)
   })
 
+  test('More sub-lists keep keyboard focus in a sensible place', async ({ page }) => {
+    await loadDemo(page)
+    await openMore(page)
+    const toolsRow = page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first()
+    await toolsRow.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: /Back to More/ })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first()).toBeFocused()
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

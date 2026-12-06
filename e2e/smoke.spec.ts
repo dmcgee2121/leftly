@@ -1121,6 +1121,56 @@ test.describe('phone', () => {
     }
   })
 
+  test('a long multiword group name wraps inside its badge in Apply preview and the calendar, while count pills stay on one line (LFT-079)', async ({ page }) => {
+    const longGroup = 'Quarterly homeowners association community maintenance'
+    // Every chip must stay inside the screen and its own text must fit its own box.
+    const chipProblems = (scope: string) =>
+      page.evaluate(({ scopeSelector, limit }) => Array.from(document.querySelectorAll<HTMLElement>(`${scopeSelector} .leftly-chip`))
+        .filter((chip) => {
+          const box = chip.getBoundingClientRect()
+          return box.width > 0 && (chip.scrollWidth > chip.clientWidth + 1 || box.right > limit + 1)
+        })
+        .map((chip) => `${(chip.textContent ?? '').trim().slice(0, 40)} @${Math.round(chip.getBoundingClientRect().width)}/${chip.scrollWidth} in ${chip.parentElement?.parentElement?.className.slice(0, 40)}`), { scopeSelector: scope, limit: page.viewportSize()!.width })
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      // Put every saved Repeating item in one group with a long, multiword name.
+      await page.evaluate((name) => {
+        const list = JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')
+        for (const template of list) template.planName = name
+        localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
+      }, longGroup)
+      await page.reload()
+
+      // Apply repeating items preview.
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await page.getByRole('button', { name: 'Apply repeating items to this pay period' }).click()
+      const sheet = page.locator('.leftly-sheet')
+      await expect(sheet.getByText('Apply repeating items', { exact: true })).toBeVisible()
+      await page.waitForTimeout(400)
+      await expect(sheet.getByText(longGroup).first()).toBeVisible()
+      expect(await chipProblems('.leftly-sheet')).toEqual([])
+      const sheetBox = await sheet.boundingBox()
+      expect(sheetBox!.x + sheetBox!.width).toBeLessThanOrEqual(width + 1)
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(sheet).toHaveCount(0)
+
+      // Count pills stay single-line even with the long group in play.
+      const countPill = page.locator('.leftly-chip-count', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      expect((await countPill.boundingBox())!.height).toBeLessThan(40)
+
+      // Plans budget details calendar badges.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await page.getByRole('button', { name: 'View budget details' }).click()
+      await page.waitForTimeout(300)
+      expect(await chipProblems('#overview-budget-details')).toEqual([])
+      await expectFitsExceptScrollRows(page)
+      await page.goto('/')
+    }
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

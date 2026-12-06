@@ -999,7 +999,7 @@ export function RecurringSection({
                 <section key={group.category} className="grid gap-2">
                   <div className="flex items-center justify-between gap-3">
                     <h4 className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">{group.category}</h4>
-                    <span className="leftly-chip leftly-chip-muted px-2.5 py-1 text-[11px] font-semibold">
+                    <span className="leftly-chip leftly-chip-count leftly-chip-muted px-2.5 py-1 text-[11px] font-semibold">
                       {group.items.length}
                     </span>
                   </div>
@@ -1044,7 +1044,7 @@ function Panel({ title, action, helper, children }: { title: string; action: str
           <h3 className="text-lg font-semibold text-white">{title}</h3>
           {helper ? <p className="mt-1 text-sm leading-6 text-slate-400">{helper}</p> : null}
         </div>
-        <span className="leftly-chip leftly-chip-muted shrink-0 whitespace-nowrap px-3 py-1 text-xs font-medium">{action}</span>
+        <span className="leftly-chip leftly-chip-count leftly-chip-muted px-3 py-1 text-xs font-medium">{action}</span>
       </div>
       {children}
     </section>

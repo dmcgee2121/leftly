@@ -148,7 +148,12 @@
   }
 
   .leftly-chip {
-    @apply inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
+    @apply inline-flex max-w-full items-center [overflow-wrap:anywhere] text-left rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
+  }
+
+  /* Short count pills such as "4 shown" or "3": never shrink, never wrap. */
+  .leftly-chip-count {
+    @apply shrink-0 whitespace-nowrap;
   }
 
   .leftly-chip-default {

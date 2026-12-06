@@ -80,6 +80,22 @@ async function expectNothingWiderThanScreen(page: Page) {
   expect(tooWide).toEqual([])
 }
 
+/** Like expectNothingWiderThanScreen, but ignores rows that scroll sideways on purpose (the filter chips). */
+async function expectFitsExceptScrollRows(page: Page) {
+  const tooWide = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
+    .filter((element) => {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 || box.right <= window.innerWidth + 2) return false
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowX)) return false
+      }
+      return true
+    })
+    .slice(0, 3)
+    .map((element) => `${element.tagName}.${String(element.className).slice(0, 40)}`))
+  expect(tooWide).toEqual([])
+}
+
 /**
  * The whole pop-up must sit inside the visible screen. When a screen clips or shifts it (the bug that
  * hid Save and Cancel on the savings goal form) its edges end up outside the window.
@@ -1039,6 +1055,68 @@ test.describe('phone', () => {
       await expectNothingWiderThanScreen(page)
       await page.keyboard.press('Escape')
       await expect(sheet).toHaveCount(0)
+      await page.goto('/')
+    }
+  })
+
+  test('Repeating items text fits its buttons and pills at small phone widths (LFT-079)', async ({ page }) => {
+    // Nothing inside a button or pill may be wider than the button or pill itself.
+    const textSticksOut = (selector: string) =>
+      page.evaluate((sel) => Array.from(document.querySelectorAll<HTMLElement>(sel))
+        .filter((element) => element.getBoundingClientRect().width > 0 && element.scrollWidth > element.clientWidth + 1)
+        .map((element) => (element.textContent ?? '').trim().slice(0, 40)), selector)
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      const apply = page.getByRole('button', { name: 'Apply repeating items to this pay period' })
+      await apply.scrollIntoViewIfNeeded()
+      const applyBox = await apply.boundingBox()
+      expect(applyBox!.height).toBeGreaterThanOrEqual(44)
+      expect(await apply.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await textSticksOut('.button-secondary, .button-primary, .button-danger, .leftly-chip')).toEqual([])
+
+      const countPill = page.locator('.leftly-chip', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      const pillBox = await countPill.boundingBox()
+      expect(pillBox!.height).toBeLessThan(40) // one line, not "4 / SHOW / N"
+      expect(await countPill.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+      const search = page.getByPlaceholder('Search repeating items')
+      await expect(search).toBeVisible()
+      expect(await search.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+      // The row subtitle wraps instead of being cut off with "…".
+      const subtitles = page.locator('.leftly-item-row-main .text-slate-400')
+      expect(await subtitles.evaluateAll((nodes) => nodes.filter((node) => getComputedStyle(node).textOverflow === 'ellipsis').length)).toBe(0)
+      await expectFitsExceptScrollRows(page)
+      await page.goto('/')
+    }
+  })
+
+  test('Repeating items with long names and big amounts stay inside the screen on a small phone (LFT-079)', async ({ page }) => {
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill('Quarterly homeowners association community maintenance assessment')
+      await dialog.getByLabel('Amount', { exact: true }).fill('98765.43')
+      await dialog.getByLabel('Due day').fill('9')
+      await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expectFitsExceptScrollRows(page)
+      const countPill = page.locator('.leftly-chip', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      expect((await countPill.boundingBox())!.height).toBeLessThan(40)
+      const row = page.locator('.leftly-item-row-main', { hasText: 'Quarterly homeowners' }).first()
+      await row.scrollIntoViewIfNeeded()
+      const box = await row.boundingBox()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
       await page.goto('/')
     }
   })

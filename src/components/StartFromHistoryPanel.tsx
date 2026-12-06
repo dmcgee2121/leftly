@@ -449,7 +449,7 @@ function PreviewGroup({
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate font-medium text-white">{item.name}</p>
+                  <p className="break-words font-medium text-white">{item.name}</p>
                   <Badge muted>{item.setAsideForTemplateId ? 'Set-aside' : item.isPlanned ? 'Planned spending' : 'Repeating items'}</Badge>
                 </div>
                 <p className="text-xs text-slate-400">

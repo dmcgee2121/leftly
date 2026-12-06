@@ -128,7 +128,7 @@
   }
 
   .leftly-data-stat-label {
-    @apply text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500;
+    @apply text-[10px] font-semibold uppercase leading-snug tracking-[0.08em] text-slate-500;
   }
 
   .leftly-data-stat-value {
@@ -136,19 +136,19 @@
   }
 
   .leftly-btn-primary {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-cyan-200/25 bg-[linear-gradient(180deg,rgba(98,233,184,0.98),rgba(47,216,156,0.94))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-950 shadow-[0_16px_36px_rgba(47,216,156,0.16)] transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-cyan-200/25 bg-[linear-gradient(180deg,rgba(98,233,184,0.98),rgba(47,216,156,0.94))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-950 shadow-[0_16px_36px_rgba(47,216,156,0.16)] transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 
   .leftly-btn-secondary {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-700/90 bg-[linear-gradient(180deg,rgba(16,38,46,0.92),rgba(8,22,28,0.82))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.18)] transition hover:border-slate-600 hover:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-cyan-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-700/90 bg-[linear-gradient(180deg,rgba(16,38,46,0.92),rgba(8,22,28,0.82))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.18)] transition hover:border-slate-600 hover:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-cyan-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 
   .leftly-btn-danger {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-[linear-gradient(180deg,rgba(127,29,29,0.28),rgba(69,10,10,0.16))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-rose-100 shadow-[0_12px_28px_rgba(69,10,10,0.18)] transition hover:bg-rose-500/15 focus:outline-none focus:ring-4 focus:ring-rose-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-[linear-gradient(180deg,rgba(127,29,29,0.28),rgba(69,10,10,0.16))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-rose-100 shadow-[0_12px_28px_rgba(69,10,10,0.18)] transition hover:bg-rose-500/15 focus:outline-none focus:ring-4 focus:ring-rose-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 
   .leftly-chip {
-    @apply inline-flex items-center rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
+    @apply inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
   }
 
   .leftly-chip-default {
@@ -354,7 +354,7 @@
   }
 
   .leftly-item-row-main {
-    @apply flex min-h-[3.5rem] min-w-0 flex-1 items-center gap-3 rounded-2xl px-3.5 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
+    @apply flex flex-wrap min-h-[3.5rem] min-w-0 flex-1 items-center gap-x-2 gap-y-1 min-[360px]:gap-x-3 rounded-2xl px-3 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
   }
 
   .leftly-item-row-status {
@@ -700,15 +700,15 @@
   }
 
   .button-primary {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-cyan-200/25 bg-[linear-gradient(180deg,rgba(98,233,184,0.98),rgba(47,216,156,0.94))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-950 shadow-[0_16px_36px_rgba(47,216,156,0.16)] transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-cyan-200/25 bg-[linear-gradient(180deg,rgba(98,233,184,0.98),rgba(47,216,156,0.94))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-950 shadow-[0_16px_36px_rgba(47,216,156,0.16)] transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-cyan-400/20 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 
   .button-secondary {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-700/90 bg-[linear-gradient(180deg,rgba(16,38,46,0.92),rgba(8,22,28,0.82))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.18)] transition hover:border-slate-600 hover:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-cyan-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-700/90 bg-[linear-gradient(180deg,rgba(16,38,46,0.92),rgba(8,22,28,0.82))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.18)] transition hover:border-slate-600 hover:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-cyan-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 
   .button-danger {
-    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-[linear-gradient(180deg,rgba(127,29,29,0.28),rgba(69,10,10,0.16))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-rose-100 shadow-[0_12px_28px_rgba(69,10,10,0.18)] transition hover:bg-rose-500/15 focus:outline-none focus:ring-4 focus:ring-rose-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+    @apply inline-flex min-h-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-[linear-gradient(180deg,rgba(127,29,29,0.28),rgba(69,10,10,0.16))] px-4 py-3 text-[0.94rem] font-semibold tracking-[0.01em] text-rose-100 shadow-[0_12px_28px_rgba(69,10,10,0.18)] transition hover:bg-rose-500/15 focus:outline-none focus:ring-4 focus:ring-rose-400/10 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 max-w-full text-center leading-snug;
   }
 }
 

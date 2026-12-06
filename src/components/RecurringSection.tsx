@@ -536,7 +536,7 @@ export function RecurringSection({
               <input
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search name, category, frequency, or plan"
+                placeholder="Search repeating items"
               />
             </Field>
           </div>
@@ -1040,11 +1040,11 @@ function Panel({ title, action, helper, children }: { title: string; action: str
   return (
     <section className="leftly-shell p-4 sm:p-5">
       <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-800/70 pb-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold text-white">{title}</h3>
           {helper ? <p className="mt-1 text-sm leading-6 text-slate-400">{helper}</p> : null}
         </div>
-        <span className="leftly-chip leftly-chip-muted px-3 py-1 text-xs font-medium">{action}</span>
+        <span className="leftly-chip leftly-chip-muted shrink-0 whitespace-nowrap px-3 py-1 text-xs font-medium">{action}</span>
       </div>
       {children}
     </section>

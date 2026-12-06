@@ -386,7 +386,7 @@ export function OverviewListRow({
         {icon ? <IconTile>{icon}</IconTile> : null}
         <div className="leftly-overview-list-main flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-sm font-semibold text-white">{title}</p>
+            <p className="break-words text-sm font-semibold text-white">{title}</p>
             {badges}
           </div>
           <div className="text-[11px] leading-5 text-slate-400">{meta}</div>

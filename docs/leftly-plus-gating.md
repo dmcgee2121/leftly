@@ -58,6 +58,14 @@ Still free on Plans: Savings goals card, Spending breakdown, Bill payment progre
 
 Choices where this doc was ambiguous: "forecast and target smart insights" means exactly `forecast-shortfall`, `forecast-cushion`, `targets-over` and `targets-close` (`PLUS_INSIGHT_IDS` in `smartInsights.ts`); "Overview forecast hero" is the Plans "Next paycheck plan" hero, because the Overview's Money left over hero is free; the Category targets progress card in "This paycheck in detail" stays free because it shows targets already set (only creating or editing targets is Plus).
 
+## Gated categories, targets and History (PR-F)
+
+`PLUS_GATING_ENABLED` is still `false`. When locked:
+
+- Gated: the "Add category" button in Manage categories (shows a Plus badge, opens the upgrade sheet, the name field is hidden; `handleCreateCustomCategory` also returns early). The "Set target" / "Edit target" button on each category card (Plus badge, opens the upgrade sheet; `startEditingCategoryTarget` and `saveCategoryTarget` also return early). The History "Search History" box (replaced by a compact locked card; the query is forced empty so the full list always shows). The History "Pay period insights" summary card and `openPayPeriodInsights` (upgrade sheet instead of the overlay).
+- Deliberately left open: existing custom categories and targets stay visible, counted in every total, and usable on bills, expenses, Quick Add, Repeating items and setup pickers. Rename and Delete of custom categories, and "Remove target", stay allowed. The Category targets progress card and category bars stay free. The History list, sorting, History detail, Start from History and CSV/JSON export stay free. Backup restore, JSON import, CSV import mapping, Start New Pay Period (carrying existing targets) and Start from History write categories and targets directly into state and are not gated. Built-in categories are unchanged.
+- No other screen creates a category or sets a target: Quick Add, setup and import only pick existing categories.
+
 ### Test-only lock
 
 Setting the device key `leftly.plusTestLock` to `true` makes `computeEntitlement()` return locked even when `PLUS_GATING_ENABLED` is false and even on the web. It can only lock, never unlock, and it changes no budget data. It is device-only like `plusDebug` and `plusCache`: excluded from JSON backups, the emergency backup and the phone copy, and restoring a backup leaves it alone. Playwright sets it to exercise locked screens. Nothing in the app sets it.

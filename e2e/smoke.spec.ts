@@ -1490,6 +1490,122 @@ test.describe('phone', () => {
     expect(await readLeft()).toBe(leftUnlocked)
   })
 
+  test('Custom categories, targets, History search and insights lock on phones (forced locked); existing data and History stay free', async ({ page }) => {
+    // LFT-084: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const iso = await todayInBrowser(page)
+    // An existing custom category with a spending item and targets, as a lapsed person would have.
+    await page.evaluate((today) => {
+      localStorage.setItem('leftly.customCategories', JSON.stringify(['Pets']))
+      localStorage.setItem('leftly.categoryTargets', JSON.stringify({ Pets: 50, Food: 400 }))
+      const expenses = JSON.parse(localStorage.getItem('leftly.expenses') ?? '[]')
+      expenses.push({ id: 'lft084-pets', name: 'Dog food', amount: 30, date: today, category: 'Pets', source: 'manual', createdAt: new Date().toISOString() })
+      localStorage.setItem('leftly.expenses', JSON.stringify(expenses))
+    }, iso)
+    const settle = async () => {
+      await page.reload()
+      await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
+      await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
+      await page.getByRole('button', { name: 'Go to Overview' }).click() // the app reopens on the last screen
+    }
+    await settle()
+    const readLeft = async () => (await page.getByTestId('hero-money-left').textContent())?.trim()
+    const leftUnlocked = await readLeft()
+    const readData = () => page.evaluate(() => {
+      const out: Record<string, string | null> = {}
+      for (const key of Object.keys(localStorage).sort()) {
+        if (key.startsWith('leftly.') && !/plus|meta|safety|lastSeen|snooze/i.test(key)) out[key] = localStorage.getItem(key)
+      }
+      return out
+    })
+    const openCategories = async () => {
+      await openMore(page)
+      await clickMenu(page, 'Categories')
+      await page.getByRole('button', { name: /^Pets/ }).first().click()
+    }
+
+    // Unlocked: the add and target buttons work as before.
+    await openCategories()
+    await expect(page.getByRole('button', { name: 'Edit target' }).first()).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+    await page.getByRole('button', { name: /^Manage categories/ }).click()
+    await expect(page.getByLabel('New custom category')).toBeVisible()
+    await page.goto('/')
+    await settle()
+    const dataUnlocked = await readData()
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await settle()
+      expect(await readLeft()).toBe(leftUnlocked)
+
+      // Categories: the existing custom category and its target still show and count.
+      await openCategories()
+      await expect(page.getByRole('button', { name: /^Pets/ }).first()).toBeVisible()
+      await expect(page.getByText(/Dog food/).first()).toBeVisible()
+      await expect(page.getByText('Edit target').first()).toBeVisible()
+      await expect(page.locator('[data-plus-feature="target-edit"]').first().getByText('Plus', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove target' }).first()).toBeVisible() // existing targets can still be removed
+      await expectNothingWiderThanScreen(page)
+      // Locked target button: opens the upgrade sheet, never the form.
+      await page.locator('[data-plus-feature="target-edit"]').first().click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByLabel('Category target')).toHaveCount(0)
+
+      // Manage categories: Add category is a Plus button, existing Pets can still be renamed or deleted.
+      await page.getByRole('button', { name: /^Manage categories/ }).click()
+      await expect(page.getByLabel('New custom category')).toHaveCount(0)
+      const add = page.locator('[data-plus-feature="add-category"]')
+      await expect(add.getByText('Plus', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Delete' }).first()).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+      await add.click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // The existing custom category is still pickable on a new expense.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await page.getByRole('button', { name: /Add expense/ }).first().click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Change details' }).click()
+      await expect(page.getByRole('dialog').locator('select option', { hasText: /^Pets$/ }).first()).toBeAttached()
+      await page.keyboard.press('Escape')
+
+      // History: search and insights are locked, the saved list and its tools are not.
+      await openMore(page)
+      await clickMenu(page, 'History')
+      await expect(page.locator('[data-plus-feature="history-search"]')).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Search History' })).toHaveCount(0)
+      await expect(page.locator('[data-plus-feature="history-insights"]')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'View pay period insights details' })).toHaveCount(0)
+      await expect(page.getByLabel('Sort history')).toBeVisible()
+      const rows = page.getByRole('button', { name: /^Open details for/ })
+      expect(await rows.count()).toBeGreaterThan(0)
+      await expectFitsExceptScrollRows(page)
+      await rows.first().click()
+      await expect(page.getByRole('button', { name: 'Use as starting point' }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Export CSV' }).first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+    }
+
+    // Locked browsing changed no saved data, and Money left over is identical.
+    expect(await readData()).toEqual(dataUnlocked)
+    expect(await readLeft()).toBe(leftUnlocked)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

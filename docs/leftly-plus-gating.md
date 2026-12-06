@@ -37,3 +37,17 @@ Approved by Donavan. Leftly Plus is a one-time, Android-only in-app purchase. Th
 - `src/hooks/useEntitlement.tsx`: `EntitlementProvider` (mounted once in `src/main.tsx`) and `useEntitlement()` returning `{ isPlus, source, openUpgrade }`. `openUpgrade` is a no-op until the upgrade sheet PR.
 - Tester toggle: tap the version line in Help 7 times to turn "Plus test mode" on or off (`leftly.plusDebug`). It only matters once gating is enabled.
 - Device-only keys `leftly.plusDebug` and `leftly.plusCache` are excluded from backups, the emergency backup and the durable phone copy.
+
+## Gated screens (PR-D)
+
+`PLUS_GATING_ENABLED` is still `false`, so nobody sees a locked screen yet. The wiring is in place for the four standalone Plus screens, wrapped in `PlusGate` where they render in `App.tsx` (this also covers deep links, the restored last screen on launch, "Back to Plans" bars and Plans cards that call `setActiveTab`):
+
+- Debt payoff (`debt`): locked card plus a read-only list of saved debts (`DebtReadOnlyList`: name, balance, minimum). `leftly.debts` is never touched; add, edit and delete are not shown.
+- Trends & habits (`trends`) and 4-week cash flow (`cashflow`): locked card only (derived look-ahead, nothing user-entered). `forecast` and the other derived values are still computed, because the free Upcoming list uses them.
+- Import transactions (`import`): the import tool is hidden, but "Undo last import" stays (`ImportUndoOnly`). Already-imported expenses stay in Money Out and merchant rules stay stored.
+- More > More tools: the Debt payoff, Trends & habits and Import rows show a Plus badge when locked. They are never hidden, and tapping one opens the locked card.
+- Not gated here (PR-E): Plans cards and overlays.
+
+### Test-only lock
+
+Setting the device key `leftly.plusTestLock` to `true` makes `computeEntitlement()` return locked even when `PLUS_GATING_ENABLED` is false and even on the web. It can only lock, never unlock, and it changes no budget data. It is device-only like `plusDebug` and `plusCache`: excluded from JSON backups, the emergency backup and the phone copy, and restoring a backup leaves it alone. Playwright sets it to exercise locked screens. Nothing in the app sets it.

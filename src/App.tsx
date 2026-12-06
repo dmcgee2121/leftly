@@ -132,7 +132,7 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
-import { PlusGate } from './components/PlusGate'
+import { PlusCompactGate, PlusGate } from './components/PlusGate'
 import { PlusBadge } from './components/PlusBadge'
 import { DebtReadOnlyList, ImportUndoOnly } from './components/PlusLockedViews'
 import { useEntitlement } from './hooks/useEntitlement'
@@ -146,7 +146,7 @@ import { summarizeDebts, type Debt } from './lib/debt'
 import { summarizeGoals, type SavingsGoal } from './lib/goals'
 import { detectSubscriptionCandidates, subscriptionChargesInPeriod, type Subscription, type SubscriptionCharge } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
-import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
+import { buildSmartInsights, isPlusInsight, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
@@ -585,7 +585,7 @@ function isCarriedOverBill(bill: Bill) {
 
 
 function App() {
-  const { isPlus } = useEntitlement()
+  const { isPlus, openUpgrade } = useEntitlement()
   const pwa = usePwaLifecycle()
   const landingBackupInputRef = useRef<HTMLInputElement | null>(null)
   const mainContentRef = useRef<HTMLDivElement | null>(null)
@@ -1403,15 +1403,18 @@ function App() {
 
   const defaultForecastIncome = payPeriod?.income ?? 0
 
-  const smartInsights = buildSmartInsights({
-        dueSoon: dueSoonBills.map((item) => ({ status: item.status, amount: item.bill.amount })),
-        spendingSlices: spendingBreakdown.slices.map((slice) => ({ label: slice.label, value: slice.value })),
-        spendingTotal: spendingBreakdown.total,
-        targetsOver: categoryTargetProgress.filter((item) => item.status === 'Over target').map((item) => item.category),
-        targetsClose: categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').map((item) => item.category),
-        forecast: forecast.available ? { available: true, projectedLeft: forecast.projectedLeft } : null,
-        formatCurrency,
-    })
+  // Forecast and target insights are Plus look-ahead. Overdue and due-soon warnings are always built and shown.
+  const smartInsightInput = {
+    dueSoon: dueSoonBills.map((item) => ({ status: item.status, amount: item.bill.amount })),
+    spendingSlices: spendingBreakdown.slices.map((slice) => ({ label: slice.label, value: slice.value })),
+    spendingTotal: spendingBreakdown.total,
+    targetsOver: categoryTargetProgress.filter((item) => item.status === 'Over target').map((item) => item.category),
+    targetsClose: categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').map((item) => item.category),
+    forecast: forecast.available ? { available: true, projectedLeft: forecast.projectedLeft } : null,
+    formatCurrency,
+  }
+  const smartInsights = buildSmartInsights(smartInsightInput, { includePlusInsights: isPlus })
+  const hasLockedInsights = !isPlus && buildSmartInsights(smartInsightInput).some(isPlusInsight)
 
   function importTransactions(newExpenses: Expense[], nextRules: MerchantRule[]) {
     if (newExpenses.length === 0) return
@@ -1441,6 +1444,10 @@ function App() {
   }
 
   function openForecast() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setForecastIncomeDraft(String(defaultForecastIncome))
@@ -1458,6 +1465,10 @@ function App() {
   }
 
   function openPlanningHorizon() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPlanningHorizonLength(3)
@@ -3947,6 +3958,7 @@ function App() {
                 forecast={forecast}
                 horizon={planningHorizon}
                 insights={smartInsights}
+                hasLockedInsights={hasLockedInsights}
                 formatCurrency={formatCurrency}
                 onOpenForecast={openForecast}
                 onOpenHorizon={openPlanningHorizon}
@@ -4036,7 +4048,9 @@ function App() {
                     {isOverviewCalendarOpen ? (
                       <div id="overview-budget-details" className="mt-3 grid gap-3">
                         <PaycheckAllocation totals={totals} formatCurrency={formatCurrency} />
-                        <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
+                        <PlusCompactGate feature="calendar" title="Calendar view" description="See your bills and spending day by day across this pay period.">
+                          <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
+                        </PlusCompactGate>
                       </div>
                     ) : null}
                   </div>
@@ -4546,7 +4560,9 @@ function App() {
                   </button>
                 </div>
               ) : null}
-              <PlanningHorizonSummary horizon={planningHorizon} formatCurrency={formatCurrency} onView={openPlanningHorizon} />
+              <PlusCompactGate feature="horizon-summary" title="Planning horizon" description="See your Repeating items across future pay periods.">
+                <PlanningHorizonSummary horizon={planningHorizon} formatCurrency={formatCurrency} onView={openPlanningHorizon} />
+              </PlusCompactGate>
               {payPeriod ? (
                 <div className="mb-4 leftly-shell-soft p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

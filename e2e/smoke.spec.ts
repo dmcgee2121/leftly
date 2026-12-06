@@ -1378,6 +1378,118 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Undo last import' })).toHaveCount(0)
   })
 
+  test('Plans look-ahead cards lock on phones (forced locked), free cards and money math stay put', async ({ page }) => {
+    // LFT-083: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const readLeft = async () => (await page.getByTestId('hero-money-left').textContent())?.trim()
+    const readData = () => page.evaluate(() => {
+      const out: Record<string, string | null> = {}
+      for (const key of Object.keys(localStorage).sort()) {
+        if (key.startsWith('leftly.') && !/plus|meta|safety|lastSeen|snooze/i.test(key)) out[key] = localStorage.getItem(key)
+      }
+      return out
+    })
+    const insightTitles = async () => {
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      const section = page.getByRole('region', { name: 'Smart insights' })
+      await expect(section).toBeVisible()
+      return section.locator('button .font-semibold').allInnerTexts()
+    }
+
+    // Unlocked: every look-ahead card works exactly as before.
+    const leftUnlocked = await readLeft()
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    await expect(page.getByRole('button', { name: 'Open paycheck planner' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open 4-week cash flow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View planning horizon' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open debt payoff' })).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+    const titlesUnlocked = await insightTitles()
+    await page.getByRole('button', { name: 'View budget details' }).click()
+    await expect(page.locator('#overview-budget-details [data-plus-feature]')).toHaveCount(0)
+    await expect(page.locator('#overview-budget-details')).not.toBeEmpty()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    // One reload first: loading tidies the stored text (key order), which has nothing to do with locking.
+    await page.reload()
+    await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
+    await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
+    const dataUnlocked = await readData()
+    expect(Object.keys(dataUnlocked).length).toBeGreaterThan(3)
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.reload()
+      // The launch splash replays after every reload: let it appear, then wait for it to leave.
+      await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
+      await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
+
+      // Overview: Money left over, the paycheck sheet and Coming up are free and unchanged.
+      await expect(page.getByTestId('hero-money-left')).toBeVisible()
+      expect(await readLeft()).toBe(leftUnlocked)
+      await expect(page.getByText('Money left over').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'See all upcoming' })).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Plans: each look-ahead card is a compact locked card; free cards are untouched.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      for (const feature of ['forecast-hero', 'planner', 'cashflow-card', 'horizon', 'debt-card']) {
+        const card = page.locator(`[data-plus-feature="${feature}"]`)
+        await expect(card).toBeVisible()
+        await expect(card.getByText('Plus', { exact: true })).toBeVisible()
+        await expect(card.getByRole('button', { name: 'See Leftly Plus' })).toBeVisible()
+      }
+      for (const name of ['Open paycheck planner', 'Open 4-week cash flow', 'View planning horizon', 'Open debt payoff']) {
+        await expect(page.getByRole('button', { name })).toHaveCount(0)
+      }
+      await expect(page.getByText('Next paycheck plan')).toHaveCount(1) // only the locked card's title, no hero value
+      await expect(page.getByRole('button', { name: /Open savings goals/ })).toBeVisible()
+      await expect(page.getByText('This paycheck in detail')).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Smart insights: the free warnings stay, the forecast and target ones are replaced by one locked card.
+      const titlesLocked = await insightTitles()
+      for (const title of titlesLocked) expect(['Overdue bills', 'Upcoming bills', 'Biggest spending category']).toContain(title)
+      for (const title of titlesUnlocked.filter((t) => ['Overdue bills', 'Upcoming bills', 'Biggest spending category'].includes(t))) expect(titlesLocked).toContain(title)
+      const hadPlusInsight = titlesUnlocked.some((t) => !['Overdue bills', 'Upcoming bills', 'Biggest spending category'].includes(t))
+      expect(hadPlusInsight).toBe(true) // the demo has a forecast insight, so the locked insights card must show
+      await expect(page.locator('[data-plus-feature="insights"]')).toHaveCount(hadPlusInsight ? 1 : 0)
+      await expectNothingWiderThanScreen(page)
+
+      // View budget details: the allocation stays, only the calendar view is locked.
+      await page.getByRole('button', { name: 'View budget details' }).click()
+      await expect(page.locator('#overview-budget-details [data-plus-feature="calendar"]')).toBeVisible()
+      await expect(page.locator('#overview-budget-details')).toContainText('Calendar view')
+      await expectNothingWiderThanScreen(page)
+      await page.getByRole('button', { name: 'Hide budget details' }).click()
+
+      // The locked card opens the upgrade sheet; it changes nothing else.
+      await page.locator('[data-plus-feature="planner"]').getByRole('button', { name: 'See Leftly Plus' }).click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // Repeating items: the planning horizon summary is locked, the rest is free.
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await expect(page.locator('[data-plus-feature="horizon-summary"]')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Apply repeating items to this pay period' })).toBeVisible()
+      await expectFitsExceptScrollRows(page)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+    }
+
+    // Nothing the locked cards touch changed the saved budget, and Money left over is identical locked and unlocked.
+    expect(await readData()).toEqual(dataUnlocked)
+    expect(await readLeft()).toBe(leftUnlocked)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

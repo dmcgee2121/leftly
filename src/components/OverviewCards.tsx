@@ -9,6 +9,7 @@ import { forecastStatusClass, forecastStatusLabel, formatHistoryPeriodLabel, get
 import type { OverviewTotals, BillPaymentSummary, DueSoonBillRow } from '../types/app'
 import { EmptyState, Field, Badge, IconTile } from './ui'
 import { icons } from './iconSet'
+import { PlusCompactGate } from './PlusGate'
 
 export function FinancialPulseHero({
   payPeriod,
@@ -57,30 +58,32 @@ export function NextPaycheckForecastCard({
   onView: () => void
 }) {
   return (
-    <section className="leftly-glass p-3.5 sm:p-4" aria-label="Next paycheck forecast">
-      <button
-        type="button"
-        onClick={onView}
-        disabled={!forecast.available}
-        className="flex w-full items-center gap-3 text-left disabled:cursor-default"
-        aria-label="View next paycheck forecast details"
-      >
-        <IconTile>{icons.chart}</IconTile>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.95rem] font-semibold text-white">Cash flow forecast</span>
-          <span className="block text-xs text-slate-400">
-            {forecast.available ? 'To your next paycheck' : 'Forecast unavailable'}
+    <PlusCompactGate feature="forecast-card" title="Cash flow forecast" description="See what is left by your next paycheck.">
+      <section className="leftly-glass p-3.5 sm:p-4" aria-label="Next paycheck forecast">
+        <button
+          type="button"
+          onClick={onView}
+          disabled={!forecast.available}
+          className="flex w-full items-center gap-3 text-left disabled:cursor-default"
+          aria-label="View next paycheck forecast details"
+        >
+          <IconTile>{icons.chart}</IconTile>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.95rem] font-semibold text-white">Cash flow forecast</span>
+            <span className="block text-xs text-slate-400">
+              {forecast.available ? 'To your next paycheck' : 'Forecast unavailable'}
+            </span>
           </span>
-        </span>
-        {forecast.available ? (
-          <span className="shrink-0 text-right">
-            <span className="block whitespace-nowrap text-base font-semibold tracking-[-0.02em] text-cyan-300">{formatCurrency(forecast.projectedLeft)}</span>
-            <span className={`block whitespace-nowrap text-[11px] font-semibold ${forecastStatusClass(forecast.status)}`}>{forecastStatusLabel(forecast.status)}</span>
-          </span>
-        ) : null}
-        <span className="shrink-0 text-slate-500" aria-hidden="true">›</span>
-      </button>
-    </section>
+          {forecast.available ? (
+            <span className="shrink-0 text-right">
+              <span className="block whitespace-nowrap text-base font-semibold tracking-[-0.02em] text-cyan-300">{formatCurrency(forecast.projectedLeft)}</span>
+              <span className={`block whitespace-nowrap text-[11px] font-semibold ${forecastStatusClass(forecast.status)}`}>{forecastStatusLabel(forecast.status)}</span>
+            </span>
+          ) : null}
+          <span className="shrink-0 text-slate-500" aria-hidden="true">›</span>
+        </button>
+      </section>
+    </PlusCompactGate>
   )
 }
 

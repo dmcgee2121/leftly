@@ -9,7 +9,11 @@ export const PLAIN_TEXT_KEYS: readonly string[] = [
   'leftly.backupReminderSnoozedUntil',
   'leftly.offlineReadyNoticeSeen',
   'leftly.storageProbe',
+  // Plus entitlement keys: device-only, listed here so they are classified, but never copied into a backup.
+  'leftly.plusDebug',
+  'leftly.plusCache',
 ]
+const NEVER_BACKED_UP_KEYS: readonly string[] = ['leftly.plusDebug', 'leftly.plusCache']
 export const JSON_KEYS: readonly string[] = [
   'leftly.activeBudgetPeriod',
   'leftly.bills',
@@ -44,7 +48,7 @@ export function readRawLeftlyData() {
     const storage = window.localStorage
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index)
-      if (key && key.startsWith('leftly.')) keys.push(key)
+      if (key && key.startsWith('leftly.') && !NEVER_BACKED_UP_KEYS.includes(key)) keys.push(key)
     }
     for (const key of keys) {
       try {

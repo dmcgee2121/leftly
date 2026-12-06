@@ -139,8 +139,8 @@ export function CategoryCard({
         className="leftly-category-row-header"
       >
         <span className="min-w-0 flex-1 text-left">
-          <span className="block truncate text-sm font-semibold text-white">{summary.category}</span>
-          <span className="mt-0.5 block truncate text-xs leading-5 text-slate-400">{subtitleParts.join(' · ')}</span>
+          <span className="block [overflow-wrap:anywhere] text-sm font-semibold text-white">{summary.category}</span>
+          <span className="mt-0.5 block [overflow-wrap:anywhere] text-xs leading-5 text-slate-400">{subtitleParts.join(' · ')}</span>
         </span>
         <span className="shrink-0 text-sm font-semibold text-white">{formatCurrency(summary.total)}</span>
         <svg

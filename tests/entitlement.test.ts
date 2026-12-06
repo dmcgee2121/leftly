@@ -144,11 +144,17 @@ describe('test-only lock and backups', () => {
     expect(serializeLeftlyBackup(buildLeftlyBackup(params)).toLowerCase()).not.toMatch(/plus|lock/)
   })
   it('a backup built while locked equals one built while unlocked, and restoring keeps the lock state', () => {
-    const unlocked = serializeLeftlyBackup(buildLeftlyBackup({ ...params, expenses: [] }))
-    storage.setItem(PLUS_TEST_LOCK_KEY, 'true')
-    const locked = serializeLeftlyBackup(buildLeftlyBackup({ ...params, expenses: [] }))
-    const strip = (json: string) => json.replace(/"(exportedAt|createdAt)":"[^"]*"/g, '')
-    expect(strip(locked)).toBe(strip(unlocked))
+    // Freeze the clock so exportedAt (and any other time-based field) is identical in both builds; compare the raw text, nothing stripped.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T12:00:00.000Z'))
+    try {
+      const unlocked = serializeLeftlyBackup(buildLeftlyBackup({ ...params, expenses: [] }))
+      storage.setItem(PLUS_TEST_LOCK_KEY, 'true')
+      const locked = serializeLeftlyBackup(buildLeftlyBackup({ ...params, expenses: [] }))
+      expect(locked).toBe(unlocked)
+    } finally {
+      vi.useRealTimers()
+    }
     expect(restoreLeftlyBackup(buildLeftlyBackup(params))).toEqual({ ok: true })
     expect(storage.getItem(PLUS_TEST_LOCK_KEY)).toBe('true')
     expect(computeEntitlement().isPlus).toBe(false)

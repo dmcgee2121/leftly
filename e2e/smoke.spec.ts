@@ -995,6 +995,54 @@ test.describe('phone', () => {
     await expect(page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first()).toBeFocused()
   })
 
+  test('Add subscription sheet pins its buttons to the bottom and every field can be reached on phones', async ({ page }) => {
+    // LFT-077: on a real Android phone the buttons floated mid-sheet over the fields, with an empty strip under them.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+      { width: 412, height: 915 },
+    ]) {
+      await page.setViewportSize(size)
+      await openMore(page)
+      await clickMenu(page, 'Subscriptions')
+      await page.getByRole('button', { name: /Add subscription/ }).first().click()
+      const sheet = page.getByRole('dialog')
+      await expect(sheet).toBeVisible()
+      await page.waitForTimeout(400) // let the open animation finish before measuring
+
+      const fields = sheet.locator('.leftly-overlay-body form input:not([type=checkbox]), .leftly-overlay-body form select')
+      expect(await fields.count()).toBeGreaterThanOrEqual(4)
+      await sheet.locator('.leftly-overlay-body').evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await page.waitForTimeout(150)
+
+      const footerBox = await sheet.locator('.leftly-sheet-footer-sticky').boundingBox()
+      const sheetBox = await sheet.boundingBox()
+      expect(footerBox).not.toBeNull()
+      expect(sheetBox).not.toBeNull()
+      // The buttons end at the very bottom of the sheet (the sheet keeps a few px of its own padding below them).
+      expect(sheetBox!.y + sheetBox!.height - (footerBox!.y + footerBox!.height)).toBeLessThanOrEqual(8)
+      expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(size.height)
+
+      // Scrolled to the end, no field sits under the buttons, and each one is fully on screen.
+      for (let index = 0; index < (await fields.count()); index += 1) {
+        const box = await fields.nth(index).boundingBox()
+        expect(box).not.toBeNull()
+        expect(box!.y + box!.height).toBeLessThanOrEqual(footerBox!.y + 1)
+        expect(box!.y).toBeGreaterThanOrEqual(sheetBox!.y)
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width)
+      }
+      await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeVisible()
+      await expect(sheet.getByRole('button', { name: 'Add subscription' })).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+      await page.goto('/')
+    }
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

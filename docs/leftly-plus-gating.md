@@ -1,0 +1,39 @@
+# Leftly Plus — free vs Plus split and gating design
+
+Approved by Donavan. Leftly Plus is a one-time, Android-only in-app purchase. The website and installed PWA are always fully unlocked. Testers get Plus free.
+
+## Free
+
+- Overview paycheck sheet and all Money In / Money Out / Money Left Over math
+- Money Out, Repeating items, Start new paycheck, Start from History
+- Subscriptions, Savings goals, basic categories
+- All saved History
+- Backups and restore, JSON and CSV export, backup reminder
+- Upcoming list, Accounts, setup and first run, Help
+- Smart-insight overdue and due-soon warnings
+
+## Plus
+
+- Forecast hero and paycheck planner on Plans, planning horizon, 4-week cash flow, calendar view (inside Plans details)
+- Trends and habits
+- Debt payoff
+- Bank CSV import
+- Creating custom categories, and adding or editing category targets
+- History search and History insights
+- Forecast and target smart insights
+- Bill reminders (future feature, not built yet)
+
+## Data rules
+
+- Gating hides creation and look-ahead only. It never deletes, hides or blocks export of user data.
+- A lapsed user keeps existing debts, custom categories and targets readable and counted in the math.
+- Renaming or deleting custom categories stays allowed. Undo import stays allowed.
+- Entitlement is never stored in the JSON backup, emergency backup, cloud snapshot or the saved phone copy, and restoring a backup never changes it.
+
+## Design (PR-B foundation)
+
+- `src/lib/entitlement.ts`: `resolveEntitlement({ isNative, buildUnlocked, debugOverride, purchased })` is a pure function. Order: web/PWA (always Plus, source `web`), then the tester build flag `VITE_LEFTLY_PLUS_UNLOCKED=true` (`tester`), then the debug toggle (`tester`), then a purchase (`purchase`), otherwise locked (`none`).
+- `PLUS_GATING_ENABLED` in that file is the master switch. It is `false`, which forces `isPlus` true everywhere, so nothing is locked. Gating PRs flip it to `true` only when the upgrade sheet and purchase flow exist.
+- `src/hooks/useEntitlement.tsx`: `EntitlementProvider` (mounted once in `src/main.tsx`) and `useEntitlement()` returning `{ isPlus, source, openUpgrade }`. `openUpgrade` is a no-op until the upgrade sheet PR.
+- Tester toggle: tap the version line in Help 7 times to turn "Plus test mode" on or off (`leftly.plusDebug`). It only matters once gating is enabled.
+- Device-only keys `leftly.plusDebug` and `leftly.plusCache` are excluded from backups, the emergency backup and the durable phone copy.

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { IntroSplash } from './components/IntroSplash'
+import { EntitlementProvider } from './hooks/useEntitlement'
 import { prepareDurableStorage, startDurableStorageSync } from './lib/durableStore'
 
 // In the Android app, restore the budget from durable app storage if the WebView's storage was
@@ -14,7 +15,9 @@ async function start() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AppErrorBoundary>
-        <App />
+        <EntitlementProvider>
+          <App />
+        </EntitlementProvider>
         <IntroSplash />
       </AppErrorBoundary>
     </StrictMode>,

@@ -6,7 +6,7 @@ Approved by Donavan (CEO / financier) on 2026-11-20. Full proposal: "Leftly — 
 
 - Free download on Google Play. One in-app purchase, **Leftly Plus**, one-time, about $3.99 (launch week $2.99). No ads, no subscriptions.
 - Free keeps everything needed to budget each paycheck, including all saved History and file backups. A user's own data is never locked.
-- Plus: insights and trends, History search, forecast and planning horizon, calendar, CSV export, custom categories and targets, and later bill reminders, savings goals and themes.
+- Plus: forecast and planner, planning horizon, 4-week cash flow, calendar, Trends and habits, Debt payoff, bank CSV import, custom categories and targets, History search and insights, and later bill reminders and themes. CSV export and savings goals are free. See `docs/leftly-plus-gating.md` for the approved split.
 - The website (leftly.netlify.app) stays free with everything. Plus is Android only.
 - Cloud backup is hidden for launch; the code stays for later.
 - Testers get Plus free.
@@ -26,7 +26,7 @@ Approved by Donavan (CEO / financier) on 2026-11-20. Full proposal: "Leftly — 
 | 1.5 Simplify (approved 2026-11-28) | LFT-021 compact list rows · LFT-022 add/edit forms in slide-up panels · LFT-023 tidier Categories and summary grids · LFT-024 Undo instead of delete confirmations | ✅ Done 2026-11-30 (PRs #81–#84). Store screenshots (LFT-010) regenerated in LFT-025 |
 | 3. Free launch | LFT-010 store screenshots and feature graphic · LFT-011 Play Console forms (Donavan, with prepared answers) · LFT-012 closed test, 12+ testers for 14 days · LFT-013 production release 1.0 | **B · Live:** Google approves production |
 | 4. Leftly Plus | LFT-014 payments profile + Plus product in Play Console (Donavan) · LFT-015 Plus switch, Plus screen, Plus tags · LFT-016 Google Play billing, buy + restore · LFT-017 release 1.1 | **C · Paid:** test purchase, refund and restore work on a real phone |
-| 5. New Plus features | LFT-018 bill due reminders · LFT-019 savings goals · LFT-020 themes | — |
+| 5. New Plus features | LFT-018 bill due reminders · LFT-019 savings goals (built, free) · LFT-020 themes | — |
 
 ## Open decisions
 

@@ -23,8 +23,9 @@ export const CORE_DATA_KEYS = [
   'leftly.payPeriodHistory',
 ]
 
-// Screen position and one-time notices are not worth restoring.
-const EXCLUDED_KEYS = new Set(['leftly.activeTab', 'leftly.offlineReadyNoticeSeen', 'leftly.storageProbe'])
+// Screen position and one-time notices are not worth restoring. The Plus tester toggle and cached
+// entitlement are device-only and must never ride along in a saved copy.
+const EXCLUDED_KEYS = new Set(['leftly.activeTab', 'leftly.offlineReadyNoticeSeen', 'leftly.storageProbe', 'leftly.plusDebug', 'leftly.plusCache'])
 
 export type DurableSnapshot = {
   version: 1

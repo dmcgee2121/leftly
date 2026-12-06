@@ -1729,7 +1729,11 @@ function App() {
   async function saveBackupFromReminder() {
     const saved = await exportBackup()
     // Only hide the card once the file was really saved or shared; if it was cancelled the card stays.
-    if (!saved) return
+    if (!saved) {
+      // Show it here on Overview (the Data & backup message is not visible from this screen).
+      setSetupSuccess('Backup not saved. It may have been cancelled. Tap Save backup to try again, or use More > Data & backup.')
+      return
+    }
     setIsBackupReminderDismissed(true)
     setSetupSuccess('Backup saved. Keep it somewhere outside this phone, like Google Drive or your email.')
   }

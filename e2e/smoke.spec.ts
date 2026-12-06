@@ -969,6 +969,21 @@ test.describe('phone', () => {
     }
   })
 
+  test('backup reminder shows on Overview after a restart and confirms the save there', async ({ page }) => {
+    // The suite snoozes the reminder for every test; this one needs it awake.
+    await page.addInitScript(() => localStorage.removeItem('leftly.backupReminderSnoozedUntil'))
+    await loadDemo(page)
+    await page.reload()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await expect(page.getByRole('heading', { name: 'Back up your budget' })).toBeVisible()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save backup' }).click()
+    await downloadPromise
+    await expect(page.getByText(/Backup saved/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Back up your budget' })).toHaveCount(0)
+    await expectNothingWiderThanScreen(page)
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

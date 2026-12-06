@@ -1,19 +1,21 @@
 // Decides when Overview gently suggests saving a backup file.
-// Shown only after at least one finished paycheck, when there is no backup from the last 30 days,
-// and not while the person has chosen "Later" (30 days).
+// Shown from day 1 once the person has real data (never on the empty first-run screen), when there is
+// no backup from the last 14 days, and not while the person has chosen "Later" (7 days).
 
 export const BACKUP_REMINDER_SNOOZE_KEY = 'leftly.backupReminderSnoozedUntil'
-export const BACKUP_REMINDER_INTERVAL_DAYS = 30
+export const BACKUP_REMINDER_INTERVAL_DAYS = 14
+export const BACKUP_REMINDER_SNOOZE_DAYS = 7
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function shouldShowBackupReminder(params: {
-  archivedPayPeriods: number
+  /** True once the person has any saved data (setup finished, a bill, an expense, a repeating item...). */
+  hasData: boolean
   lastBackupAt?: string | null
   snoozedUntil?: string | null
   now?: Date
 }) {
   const now = (params.now ?? new Date()).getTime()
-  if (params.archivedPayPeriods < 1) return false
+  if (!params.hasData) return false
 
   const snoozedUntil = params.snoozedUntil ? Date.parse(params.snoozedUntil) : NaN
   if (Number.isFinite(snoozedUntil) && snoozedUntil > now) return false
@@ -39,7 +41,7 @@ export function loadBackupReminderSnooze(): string | null {
 }
 
 export function snoozeBackupReminder(now = new Date()) {
-  const until = new Date(now.getTime() + BACKUP_REMINDER_INTERVAL_DAYS * DAY_MS).toISOString()
+  const until = new Date(now.getTime() + BACKUP_REMINDER_SNOOZE_DAYS * DAY_MS).toISOString()
   try {
     window.localStorage.setItem(BACKUP_REMINDER_SNOOZE_KEY, until)
   } catch {

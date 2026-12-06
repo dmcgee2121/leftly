@@ -653,6 +653,19 @@ function App() {
   const [dataMessage, setDataMessage] = useState('')
   const [dataError, setDataError] = useState('')
   const [isBackupReminderDismissed, setIsBackupReminderDismissed] = useState(false)
+  const [moreSubmenu, setMoreSubmenu] = useState<'plans' | 'tools' | null>(null)
+  const moreSubmenuTriggerRefs = useRef<Record<'plans' | 'tools', HTMLButtonElement | null>>({ plans: null, tools: null })
+  const previousMoreSubmenuRef = useRef<'plans' | 'tools' | null>(null)
+  // Moving between the More list and a sub-list swaps the focused button, so put focus back where it belongs.
+  useEffect(() => {
+    const previous = previousMoreSubmenuRef.current
+    previousMoreSubmenuRef.current = moreSubmenu
+    if (moreSubmenu) {
+      moreFirstItemRef.current?.focus()
+    } else if (previous) {
+      moreSubmenuTriggerRefs.current[previous]?.focus()
+    }
+  }, [moreSubmenu])
   const [setupSuccess, setSetupSuccess] = useState(() =>
     getDurableStartupResult() === 'restored'
       ? 'Welcome back. Leftly restored your budget from this phone\'s app storage.'
@@ -1708,7 +1721,12 @@ function App() {
 
     const filename = getBackupFilename()
     try {
-      await downloadTextFile(filename, serializeLeftlyBackup(backup), 'application/json')
+      const shared = await downloadTextFile(filename, serializeLeftlyBackup(backup), 'application/json')
+      if (!shared) {
+        // Cancelled share sheet: nothing was saved, so do not record a backup.
+        setDataMessage('Backup not saved. Tap Save backup again when you are ready.')
+        return false
+      }
     } catch {
       setDataError('We could not prepare that export. Your budget data was not changed.')
       return false
@@ -1722,12 +1740,14 @@ function App() {
 
   async function saveBackupFromReminder() {
     const saved = await exportBackup()
+    // Only hide the card once the file was really saved or shared; if it was cancelled the card stays.
+    if (!saved) {
+      // Show it here on Overview (the Data & backup message is not visible from this screen).
+      setSetupSuccess('Backup not saved. It may have been cancelled. Tap Save backup to try again, or use More > Data & backup.')
+      return
+    }
     setIsBackupReminderDismissed(true)
-    setSetupSuccess(
-      saved
-        ? 'Backup file created. Save it somewhere outside this phone, like Google Drive or your email.'
-        : 'We could not create the backup file. Try again from More > Data & backup.',
-    )
+    setSetupSuccess('Backup saved. Keep it somewhere outside this phone, like Google Drive or your email.')
   }
 
   function snoozeBackupReminderFromOverview() {
@@ -1952,6 +1972,7 @@ function App() {
   function openMoreMenu() {
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelectedHistoryId(null)
+    setMoreSubmenu(null)
     setActiveOverlay('more')
   }
 
@@ -2599,6 +2620,8 @@ function App() {
   }
 
   function performLoadDemoData() {
+    // Sample data is not worth backing up, so no reminder until the app is restarted.
+    setIsBackupReminderDismissed(true)
 
     const today = new Date()
     const startDate = formatIsoDate(today)
@@ -3478,47 +3501,71 @@ function App() {
     </form>
   )
 
-  // The More menu is grouped so fifteen screens are easy to scan. On a computer the top bar already
-  // holds some of them, so those are hidden from the menu there (they still show on a phone).
-  const moreMenuGroups: Array<{ title: string; keys: MoreMenuKey[] }> = [
-    { title: 'This pay period', keys: ['income', 'categories', 'recurring', 'import'] },
-    { title: 'Your money', keys: ['accounts', 'goals', 'debt', 'subscriptions'] },
-    { title: 'Look ahead and back', keys: ['upcoming', 'trends', 'history'] },
-    { title: 'App', keys: ['data', 'help'] },
-  ]
-  let moreFirstAssigned = false
-  const moreOverlayContent = (
+  // The More menu keeps six everyday screens up front. Everything else is one tap away inside
+  // "Plans extras" or "More tools", so nothing is lost. Internal keys are unchanged.
+  const morePlansExtrasKeys: MoreMenuKey[] = ['upcoming', 'subscriptions', 'categories']
+  const moreToolsKeys: MoreMenuKey[] = ['accounts', 'goals', 'debt', 'trends', 'import']
+  const moreSubmenuInfo = {
+    plans: { label: 'Plans extras', helper: 'Upcoming, subscriptions and categories.', keys: morePlansExtrasKeys },
+    tools: { label: 'More tools', helper: 'Accounts, savings goals, debt payoff, trends and import.', keys: moreToolsKeys },
+  } as const
+  const moreMenuCardClass = 'leftly-more-menu-card'
+  const renderMoreItem = (item: { label: string; helper: string }, key: string, onClick: () => void, isFirst = false, submenuKey?: 'plans' | 'tools') => (
+    <button
+      key={key}
+      ref={(element) => {
+        if (isFirst) moreFirstItemRef.current = element
+        if (submenuKey) moreSubmenuTriggerRefs.current[submenuKey] = element
+      }}
+      type="button"
+      onClick={onClick}
+      className={moreMenuCardClass}
+    >
+      <div className="min-w-0">
+        <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
+        <p className="mt-1 text-sm leading-6 text-slate-400">{item.helper}</p>
+      </div>
+      <span className="mt-0.5 shrink-0 text-slate-500">›</span>
+    </button>
+  )
+  const moreItemFor = (key: MoreMenuKey) => moreMenuItems.find((item) => item.key === key)
+  const moreOverlayContent = moreSubmenu ? (
+    <div className="grid gap-4">
+      <button
+        type="button"
+        ref={moreFirstItemRef}
+        onClick={() => setMoreSubmenu(null)}
+        className="button-secondary w-full justify-self-start sm:w-auto"
+      >
+        ‹ Back to More
+      </button>
+      <section aria-label={moreSubmenuInfo[moreSubmenu].label}>
+        <h3 className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">{moreSubmenuInfo[moreSubmenu].label}</h3>
+        <div className="grid gap-3">
+          {moreSubmenuInfo[moreSubmenu].keys.map((key) => {
+            const item = moreItemFor(key)
+            return item ? renderMoreItem(item, key, () => openMoreScreen(key)) : null
+          })}
+        </div>
+      </section>
+    </div>
+  ) : (
     <div className="grid gap-5">
-      {moreMenuGroups.map((group) => {
-        const items = group.keys.map((key) => moreMenuItems.find((item) => item.key === key)).filter((item): item is (typeof moreMenuItems)[number] => Boolean(item))
-        if (items.length === 0) return null
-        return (
-          <section key={group.title} aria-label={group.title}>
-            <h3 className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-slate-400">{group.title}</h3>
-            <div className="grid gap-3">
-              {items.map((item) => {
-                const isFirst = !moreFirstAssigned
-                moreFirstAssigned = true
-                return (
-                  <button
-                    key={item.key}
-                    ref={isFirst ? moreFirstItemRef : undefined}
-                    type="button"
-                    onClick={() => openMoreScreen(item.key)}
-                    className="leftly-more-menu-card"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
-                      <p className="mt-1 text-sm leading-6 text-slate-400">{item.helper}</p>
-                    </div>
-                    <span className="mt-0.5 shrink-0 text-slate-500">›</span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        )
-      })}
+      <section aria-label="Everyday">
+        <div className="grid gap-3">
+          {renderMoreItem(moreItemFor('income')!, 'income', () => openMoreScreen('income'), true)}
+          {renderMoreItem(moreItemFor('recurring')!, 'recurring', () => openMoreScreen('recurring'))}
+          {renderMoreItem(moreItemFor('history')!, 'history', () => openMoreScreen('history'))}
+          {renderMoreItem(moreSubmenuInfo.plans, 'plans-extras', () => setMoreSubmenu('plans'), false, 'plans')}
+          {renderMoreItem(moreItemFor('data')!, 'data', () => openMoreScreen('data'))}
+          {renderMoreItem(moreItemFor('help')!, 'help', () => openMoreScreen('help'))}
+        </div>
+      </section>
+      <section aria-label="More tools">
+        <div className="grid gap-3">
+          {renderMoreItem(moreSubmenuInfo.tools, 'more-tools', () => setMoreSubmenu('tools'), false, 'tools')}
+        </div>
+      </section>
     </div>
   )
 
@@ -3618,7 +3665,7 @@ function App() {
                 <div className="leftly-overview-dashboard">
                   {!isBackupReminderDismissed &&
                   shouldShowBackupReminder({
-                    archivedPayPeriods: payPeriodHistory.length,
+                    hasData: hasAnyData,
                     lastBackupAt: loadDataSafetyMeta()?.lastJsonExportInitiatedAt,
                     snoozedUntil: loadBackupReminderSnooze(),
                   }) ? (

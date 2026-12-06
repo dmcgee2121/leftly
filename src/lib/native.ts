@@ -12,6 +12,16 @@ export function getAuthRedirectUrl() {
   return isNativePlatform() ? NATIVE_AUTH_CALLBACK_URL : window.location.origin
 }
 
+/** True when the person closed the share sheet without saving or sending anything. */
+export function isShareCancelled(error: unknown) {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  return /cancel/i.test(message)
+}
+
+/**
+ * Saves or shares a file. Returns true when it was saved (web download started, or the share sheet
+ * finished) and false when the person cancelled the share sheet. Other failures throw.
+ */
 export async function downloadTextFile(filename: string, content: string, mimeType: string) {
   if (!isNativePlatform()) {
     const blob = new Blob([content], { type: mimeType })
@@ -21,7 +31,7 @@ export async function downloadTextFile(filename: string, content: string, mimeTy
     anchor.download = filename
     anchor.click()
     window.URL.revokeObjectURL(url)
-    return
+    return true
   }
 
   const path = `leftly-exports/${filename}`
@@ -39,6 +49,10 @@ export async function downloadTextFile(filename: string, content: string, mimeTy
       files: [file.uri],
       dialogTitle: `Save or share ${filename}`,
     })
+    return true
+  } catch (error) {
+    if (isShareCancelled(error)) return false
+    throw error
   } finally {
     await Filesystem.deleteFile({ path, directory: Directory.Cache }).catch(() => undefined)
   }

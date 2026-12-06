@@ -21,7 +21,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
       const damaged = file.damagedKeys.length > 0 ? ' Some saved data looked damaged; the raw copy is included.' : ''
       this.setState({ message: `Backup created as ${file.filename}. Save it somewhere outside this phone, like Google Drive or your email.${damaged}` })
     } catch {
-      this.setState({ message: 'We could not create the backup file. Your saved data was not changed. Try Reload, then Data & backup.' })
+      this.setState({ message: 'Backup not saved. It may have been cancelled. Your saved data was not changed. Try Reload, then Data & backup.' })
     }
   }
 

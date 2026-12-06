@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { UpgradeSheet } from '../components/UpgradeSheet'
+import { OPEN_UPGRADE_EVENT } from '../lib/plusCopy'
 import { ENTITLEMENT_CHANGED_EVENT, computeEntitlement, writeCachedEntitlement, type Entitlement } from '../lib/entitlement'
 
 type EntitlementValue = Entitlement & {
-  /** Opens the Leftly Plus upgrade sheet. A no-op until the upgrade sheet PR lands. */
+  /** Opens the Leftly Plus upgrade sheet. */
   openUpgrade: () => void
 }
 
@@ -27,12 +29,23 @@ export function EntitlementProvider({ children, gatingEnabled }: { children: Rea
     return () => window.removeEventListener(ENTITLEMENT_CHANGED_EVENT, refresh)
   }, [gatingEnabled])
 
-  const openUpgrade = useCallback(() => {
-    // Placeholder: a later PR opens the Plus upgrade sheet here.
-  }, [])
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const openUpgrade = useCallback(() => setUpgradeOpen(true), [])
+  const closeUpgrade = useCallback(() => setUpgradeOpen(false), [])
+
+  // The same door for tests and previews: dispatching this window event opens the sheet. Nothing sends it by itself.
+  useEffect(() => {
+    window.addEventListener(OPEN_UPGRADE_EVENT, openUpgrade)
+    return () => window.removeEventListener(OPEN_UPGRADE_EVENT, openUpgrade)
+  }, [openUpgrade])
 
   const value = useMemo<EntitlementValue>(() => ({ ...entitlement, openUpgrade }), [entitlement, openUpgrade])
-  return <EntitlementContext.Provider value={value}>{children}</EntitlementContext.Provider>
+  return (
+    <EntitlementContext.Provider value={value}>
+      {children}
+      <UpgradeSheet isOpen={upgradeOpen} onClose={closeUpgrade} source={entitlement.source} />
+    </EntitlementContext.Provider>
+  )
 }
 
 const FALLBACK: EntitlementValue = { isPlus: true, source: 'web', openUpgrade: () => {} }

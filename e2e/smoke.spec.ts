@@ -80,6 +80,22 @@ async function expectNothingWiderThanScreen(page: Page) {
   expect(tooWide).toEqual([])
 }
 
+/** Like expectNothingWiderThanScreen, but ignores rows that scroll sideways on purpose (the filter chips). */
+async function expectFitsExceptScrollRows(page: Page) {
+  const tooWide = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
+    .filter((element) => {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 || box.right <= window.innerWidth + 2 || element.closest('[class*="leftly-intro"]')) return false
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowX)) return false
+      }
+      return true
+    })
+    .slice(0, 3)
+    .map((element) => `${element.tagName}.${String(element.className).slice(0, 40)}`))
+  expect(tooWide).toEqual([])
+}
+
 /**
  * The whole pop-up must sit inside the visible screen. When a screen clips or shifts it (the bug that
  * hid Save and Cancel on the savings goal form) its edges end up outside the window.
@@ -1041,6 +1057,325 @@ test.describe('phone', () => {
       await expect(sheet).toHaveCount(0)
       await page.goto('/')
     }
+  })
+
+  test('Repeating items text fits its buttons and pills at small phone widths (LFT-079)', async ({ page }) => {
+    // Nothing inside a button or pill may be wider than the button or pill itself.
+    const textSticksOut = (selector: string) =>
+      page.evaluate((sel) => Array.from(document.querySelectorAll<HTMLElement>(sel))
+        .filter((element) => element.getBoundingClientRect().width > 0 && element.scrollWidth > element.clientWidth + 1)
+        .map((element) => (element.textContent ?? '').trim().slice(0, 40)), selector)
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      const apply = page.getByRole('button', { name: 'Apply repeating items to this pay period' })
+      await apply.scrollIntoViewIfNeeded()
+      const applyBox = await apply.boundingBox()
+      expect(applyBox!.height).toBeGreaterThanOrEqual(44)
+      expect(await apply.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await textSticksOut('.button-secondary, .button-primary, .button-danger, .leftly-chip')).toEqual([])
+
+      const countPill = page.locator('.leftly-chip', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      const pillBox = await countPill.boundingBox()
+      expect(pillBox!.height).toBeLessThan(40) // one line, not "4 / SHOW / N"
+      expect(await countPill.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+      const search = page.getByPlaceholder('Search repeating items')
+      await expect(search).toBeVisible()
+      expect(await search.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+      // The row subtitle wraps instead of being cut off with "…".
+      const subtitles = page.locator('.leftly-item-row-main .text-slate-400')
+      expect(await subtitles.evaluateAll((nodes) => nodes.filter((node) => getComputedStyle(node).textOverflow === 'ellipsis').length)).toBe(0)
+      await expectFitsExceptScrollRows(page)
+      await page.goto('/')
+    }
+  })
+
+  test('Repeating items with long names and big amounts stay inside the screen on a small phone (LFT-079)', async ({ page }) => {
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await page.getByRole('button', { name: 'Add Repeating item' }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Name', { exact: true }).fill('Quarterly homeowners association community maintenance assessment')
+      await dialog.getByLabel('Amount', { exact: true }).fill('98765.43')
+      await dialog.getByLabel('Due day').fill('9')
+      await dialog.getByRole('button', { name: 'Save Repeating item' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expectFitsExceptScrollRows(page)
+      const countPill = page.locator('.leftly-chip', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      expect((await countPill.boundingBox())!.height).toBeLessThan(40)
+      const row = page.locator('.leftly-item-row-main', { hasText: 'Quarterly homeowners' }).first()
+      await row.scrollIntoViewIfNeeded()
+      const box = await row.boundingBox()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await page.goto('/')
+    }
+  })
+
+  test('a long multiword group name wraps inside its badge in Apply preview and the calendar, while count pills stay on one line (LFT-079)', async ({ page }) => {
+    const longGroup = 'Quarterly homeowners association community maintenance'
+    // Every chip must stay inside the screen and its own text must fit its own box.
+    const chipProblems = (scope: string) =>
+      page.evaluate(({ scopeSelector, limit }) => Array.from(document.querySelectorAll<HTMLElement>(`${scopeSelector} .leftly-chip`))
+        .filter((chip) => {
+          const box = chip.getBoundingClientRect()
+          return box.width > 0 && (chip.scrollWidth > chip.clientWidth + 1 || box.right > limit + 1)
+        })
+        .map((chip) => `${(chip.textContent ?? '').trim().slice(0, 40)} @${Math.round(chip.getBoundingClientRect().width)}/${chip.scrollWidth} in ${chip.parentElement?.parentElement?.className.slice(0, 40)}`), { scopeSelector: scope, limit: page.viewportSize()!.width })
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      // Put every saved Repeating item in one group with a long, multiword name.
+      await page.evaluate((name) => {
+        const list = JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')
+        for (const template of list) template.planName = name
+        localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
+      }, longGroup)
+      await page.reload()
+
+      // Apply repeating items preview.
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await page.getByRole('button', { name: 'Apply repeating items to this pay period' }).click()
+      const sheet = page.locator('.leftly-sheet')
+      await expect(sheet.getByText('Apply repeating items', { exact: true })).toBeVisible()
+      await page.waitForTimeout(400)
+      await expect(sheet.getByText(longGroup).first()).toBeVisible()
+      expect(await chipProblems('.leftly-sheet')).toEqual([])
+      const sheetBox = await sheet.boundingBox()
+      expect(sheetBox!.x + sheetBox!.width).toBeLessThanOrEqual(width + 1)
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(sheet).toHaveCount(0)
+
+      // Count pills stay single-line even with the long group in play.
+      const countPill = page.locator('.leftly-chip-count', { hasText: /\d+ shown/ })
+      await countPill.scrollIntoViewIfNeeded()
+      expect((await countPill.boundingBox())!.height).toBeLessThan(40)
+
+      // Plans budget details calendar badges.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await page.getByRole('button', { name: 'View budget details' }).click()
+      await page.waitForTimeout(300)
+      expect(await chipProblems('#overview-budget-details')).toEqual([])
+      await expectFitsExceptScrollRows(page)
+      await page.goto('/')
+    }
+  })
+
+  test('a long unbroken name (like a bank description) never pushes the amount off the row on Overview, Money Out, History and Start from history (LFT-079)', async ({ page }) => {
+    const longName = 'POSDEBIT0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEF'
+    /** Every dollar amount on screen sits fully inside the screen, and the long name never makes anything wider than the phone. */
+    const expectAmountsVisible = async () => {
+      const width = page.viewportSize()!.width
+      const bad = await page.evaluate((limit) => Array.from(document.querySelectorAll<HTMLElement>('body *'))
+        .filter((element) => element.children.length === 0 && /^[-−+]?\$[\d,]+\.\d\d$/.test((element.textContent ?? '').trim()))
+        .filter((element) => {
+          const box = element.getBoundingClientRect()
+          return box.width > 0 && (box.right > limit + 1 || box.left < -1)
+        })
+        .map((element) => (element.textContent ?? '').trim()), width)
+      expect(bad).toEqual([])
+      await expectFitsExceptScrollRows(page)
+    }
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 })
+      await loadDemo(page)
+      await page.evaluate((name) => {
+        for (const key of ['leftly.bills', 'leftly.expenses']) {
+          const list = JSON.parse(localStorage.getItem(key) ?? '[]')
+          for (const entry of list) entry.name = name
+          localStorage.setItem(key, JSON.stringify(list))
+        }
+        const history = JSON.parse(localStorage.getItem('leftly.payPeriodHistory') ?? '[]')
+        for (const snapshot of history) {
+          for (const entry of [...(snapshot.bills ?? []), ...(snapshot.expenses ?? [])]) entry.name = name
+          for (const bill of snapshot.bills ?? []) { bill.isPaid = false; bill.paidDate = null }
+        }
+        localStorage.setItem('leftly.payPeriodHistory', JSON.stringify(history))
+      }, longName)
+      await page.reload()
+      await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 10_000 })
+
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+
+      await openMore(page)
+      await clickMenu(page, 'History')
+      await page.getByRole('button', { name: /^Open details for/ }).first().click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await expectAmountsVisible()
+      // Start from history: the copied items list uses the same long names.
+      await page.getByRole('button', { name: 'Use as starting point' }).first().click()
+      await page.getByLabel('Start date').last().fill('2027-01-01')
+      await page.getByLabel('End date').last().fill('2027-01-14')
+      await page.getByRole('checkbox', { name: /^Copy manual expenses/ }).check()
+      await page.getByRole('button', { name: 'Review copied pay period' }).click()
+      await expect(page.getByText(longName).first()).toBeVisible()
+      await page.getByText(longName).first().scrollIntoViewIfNeeded()
+      await expectAmountsVisible()
+      await page.goto('/')
+    }
+  })
+
+  test('Leftly Plus upgrade sheet fits phones, pins its buttons and never shows a hard-coded price', async ({ page }) => {
+    // LFT-078: nothing in the app opens this yet (gating is off), so the test opens it the way openUpgrade() does.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.evaluate(() => window.dispatchEvent(new Event('leftly:open-upgrade')))
+      const sheet = page.getByRole('dialog', { name: 'Leftly Plus' })
+      await expectDialogFitsScreen(page)
+      await expect(sheet.getByText('One payment, no subscription, no ads.')).toBeVisible()
+      await expect(sheet.getByText('Price shown by Google Play')).toBeVisible()
+      await expect(sheet.getByText('Your data is never locked')).toBeVisible()
+      await expect(sheet.getByText('(coming later)')).toBeVisible()
+      expect(await sheet.innerText()).not.toMatch(/\$\s?\d/)
+
+      await sheet.locator('.leftly-overlay-body').evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await page.waitForTimeout(150)
+      const buy = sheet.getByRole('button', { name: /Buy Leftly Plus/ })
+      const restore = sheet.getByRole('button', { name: /Restore purchase/ })
+      const notNow = sheet.getByRole('button', { name: 'Not now' })
+      await expect(buy).toBeDisabled()
+      await expect(restore).toBeDisabled()
+      const sheetBox = await sheet.boundingBox()
+      const footerBox = await sheet.locator('.leftly-sheet-footer-sticky').boundingBox()
+      expect(sheetBox).not.toBeNull()
+      expect(footerBox).not.toBeNull()
+      expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1)
+      if (size.height > 700) {
+        // Tall enough for the footer to be pinned: it ends at the very bottom of the sheet.
+        expect(sheetBox!.y + sheetBox!.height - (footerBox!.y + footerBox!.height)).toBeLessThanOrEqual(8)
+      }
+      // The three buttons are all on screen and never overlap each other.
+      const boxes = []
+      for (const button of [buy, restore, notNow]) {
+        await expect(button).toBeVisible()
+        const box = await button.boundingBox()
+        expect(box).not.toBeNull()
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width)
+        boxes.push(box!)
+      }
+      for (let index = 1; index < boxes.length; index += 1) {
+        expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1)
+      }
+      await expectNothingWiderThanScreen(page)
+      await notNow.click()
+      await expect(sheet).toHaveCount(0)
+    }
+  })
+
+  test('Plus screens show locked cards on phones (forced locked), keep data readable, and More shows Plus badges', async ({ page }) => {
+    // LFT-080: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000) // many reloads; each one replays the short launch splash
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const iso = await todayInBrowser(page)
+    // Import two expenses while unlocked, so the locked Import screen has something to undo.
+    const csv = `Date,Description,Amount\n${iso},LOCK SHOP ONE,-12.34\n${iso},LOCK SHOP TWO,-56.78\n`
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.setInputFiles('input[type=file]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await page.getByRole('button', { name: /^Import 2/ }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toBeVisible()
+    await page.evaluate(() => {
+      localStorage.setItem('leftly.debts', JSON.stringify([
+        { id: 'd1', name: 'Lock Test Card', balance: 1200, apr: 22.99, minPayment: 35, createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'd2', name: 'Lock Test Loan', balance: 3000, apr: 6, minPayment: 90, createdAt: '2026-01-02T00:00:00.000Z' },
+      ]))
+    })
+    // Unlocked: the live screens work exactly as before.
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Debt payoff')
+    await expect(page.getByRole('button', { name: /Add debt/ }).first()).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.reload()
+      await openMore(page)
+      await page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first().click()
+      for (const name of ['Debt payoff', 'Trends & habits', 'Import transactions']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first().getByText('Plus', { exact: true })).toBeVisible()
+      }
+      for (const name of ['Accounts', 'Savings goals']) {
+        await expect(page.locator('.leftly-more-menu-card:visible', { hasText: name }).first().getByText('Plus', { exact: true })).toHaveCount(0)
+      }
+      await expectNothingWiderThanScreen(page)
+
+      // Debt payoff: locked card, existing debts read-only.
+      await page.locator('.leftly-more-menu-card:visible', { hasText: 'Debt payoff' }).first().click()
+      const locked = page.locator('[data-plus-feature="debt"]')
+      await expect(locked).toBeVisible()
+      await expect(locked.getByText('Lock Test Card')).toBeVisible()
+      await expect(locked.getByText('Lock Test Loan')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Add debt|Edit|Delete|Add a debt/i })).toHaveCount(0)
+      await expectNothingWiderThanScreen(page)
+      await locked.getByRole('button', { name: 'See Leftly Plus' }).click()
+      const sheet = page.getByRole('dialog', { name: 'Leftly Plus' })
+      await expect(sheet).toBeVisible()
+      await sheet.getByRole('button', { name: 'Not now' }).click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Back to More' }).first().click()
+
+      // Trends and Import: locked cards. Import still offers Undo for the earlier import, and no file picker.
+      await page.reload()
+      await openMore(page)
+      await clickMenu(page, 'Trends & habits')
+      await expect(page.locator('[data-plus-feature="trends"]')).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+      await page.reload()
+      await openMore(page)
+      await clickMenu(page, 'Import transactions')
+      await expect(page.locator('[data-plus-feature="import"]')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Choose a file' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Undo last import' })).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Restored last screen on launch lands on the locked card, not the live screen.
+      for (const [tab, feature] of [['debt', 'debt'], ['cashflow', 'cashflow']] as const) {
+        await page.evaluate((key) => localStorage.setItem('leftly.activeTab', key), tab)
+        await page.reload()
+        await expect(page.locator(`[data-plus-feature="${feature}"]`)).toBeVisible()
+        await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is still fading
+        await expectNothingWiderThanScreen(page)
+      }
+      await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'overview'))
+    }
+
+    // Undo for the earlier import still works while locked.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await openMore(page)
+    await clickMenu(page, 'Import transactions')
+    await page.getByRole('button', { name: 'Undo last import' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove import' }).click()
+    await expect(page.getByRole('button', { name: 'Undo last import' })).toHaveCount(0)
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

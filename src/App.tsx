@@ -132,6 +132,10 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
+import { PlusGate } from './components/PlusGate'
+import { PlusBadge } from './components/PlusBadge'
+import { DebtReadOnlyList, ImportUndoOnly } from './components/PlusLockedViews'
+import { useEntitlement } from './hooks/useEntitlement'
 import { UpcomingList, UpcomingSection } from './components/UpcomingSection'
 import { TrendsSection } from './components/TrendsSection'
 import { CashFlowSection } from './components/CashFlowSection'
@@ -581,6 +585,7 @@ function isCarriedOverBill(bill: Bill) {
 
 
 function App() {
+  const { isPlus } = useEntitlement()
   const pwa = usePwaLifecycle()
   const landingBackupInputRef = useRef<HTMLInputElement | null>(null)
   const mainContentRef = useRef<HTMLDivElement | null>(null)
@@ -3505,6 +3510,8 @@ function App() {
   // "Plans extras" or "More tools", so nothing is lost. Internal keys are unchanged.
   const morePlansExtrasKeys: MoreMenuKey[] = ['upcoming', 'subscriptions', 'categories']
   const moreToolsKeys: MoreMenuKey[] = ['accounts', 'goals', 'debt', 'trends', 'import']
+  // Plus screens stay visible when locked: the row shows a Plus badge and opens the locked card.
+  const plusMoreKeys: readonly string[] = ['debt', 'trends', 'import']
   const moreSubmenuInfo = {
     plans: { label: 'Plans extras', helper: 'Upcoming, subscriptions and categories.', keys: morePlansExtrasKeys },
     tools: { label: 'More tools', helper: 'Accounts, savings goals, debt payoff, trends and import.', keys: moreToolsKeys },
@@ -3522,7 +3529,10 @@ function App() {
       className={moreMenuCardClass}
     >
       <div className="min-w-0">
-        <p className="text-base font-semibold tracking-[-0.02em] text-white">{item.label}</p>
+        <p className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-[-0.02em] text-white">
+          {item.label}
+          {!isPlus && plusMoreKeys.includes(key) ? <PlusBadge /> : null}
+        </p>
         <p className="mt-1 text-sm leading-6 text-slate-400">{item.helper}</p>
       </div>
       <span className="mt-0.5 shrink-0 text-slate-500">›</span>
@@ -4040,6 +4050,7 @@ function App() {
           {activeTab === 'cashflow' ? (
             <SectionShell title="4-week cash flow" description="Your balance week by week, from paychecks, bills and spending.">
               <MoreBackBar onBack={() => setActiveTab('plans')} label="Back to Plans" />
+              <PlusGate feature="cashflow" title="4-week cash flow" description="See your balance week by week, from paychecks, bills and spending. This look-ahead is part of Leftly Plus." onBack={() => setActiveTab('plans')} backLabel="Back to Plans">
               <CashFlowSection
                 cashFlow={buildCashFlow({
                   today: localToday(),
@@ -4054,13 +4065,16 @@ function App() {
                 balanceAge={spendableBalanceAge(accounts, localToday())}
                 onOpenAccounts={() => setActiveTab('accounts')}
               />
+              </PlusGate>
             </SectionShell>
           ) : null}
 
           {activeTab === 'trends' ? (
             <SectionShell title="Trends & habits" description="Patterns across your finished pay periods.">
               <MoreBackBar onBack={openMoreMenu} />
-              <TrendsSection trends={buildTrends(payPeriodHistory, expenses)} formatCurrency={formatCurrency} />
+              <PlusGate feature="trends" title="Trends & habits" description="Patterns across your finished pay periods are part of Leftly Plus." onBack={openMoreMenu} backLabel="Back to More">
+                <TrendsSection trends={buildTrends(payPeriodHistory, expenses)} formatCurrency={formatCurrency} />
+              </PlusGate>
             </SectionShell>
           ) : null}
 
@@ -4077,6 +4091,14 @@ function App() {
           {activeTab === 'debt' ? (
             <SectionShell title="Debt payoff" description="See when you could be debt free.">
               <MoreBackBar onBack={openMoreMenu} />
+              <PlusGate
+                feature="debt"
+                title="Debt payoff"
+                description="Planning when you could be debt free is part of Leftly Plus. Your saved debts are still here to read."
+                onBack={openMoreMenu}
+                backLabel="Back to More"
+                readOnlyContent={<DebtReadOnlyList debts={debts} formatCurrency={formatCurrency} />}
+              >
               <DebtSection
                 debts={debts}
                 cardBalances={accounts
@@ -4087,6 +4109,7 @@ function App() {
                 onUpdate={(debt) => setDebts((current) => current.map((item) => (item.id === debt.id ? debt : item)))}
                 onDelete={deleteDebt}
               />
+              </PlusGate>
             </SectionShell>
           ) : null}
 
@@ -4127,6 +4150,14 @@ function App() {
           {activeTab === 'import' ? (
             <SectionShell title="Import transactions" description="Bring in spending from your bank’s CSV file.">
               <MoreBackBar onBack={openMoreMenu} />
+              <PlusGate
+                feature="import"
+                title="Import transactions"
+                description="Bringing in spending from your bank's CSV file is part of Leftly Plus. Expenses you already imported stay in Money Out."
+                onBack={openMoreMenu}
+                backLabel="Back to More"
+                readOnlyContent={<ImportUndoOnly expenses={expenses} formatCurrency={formatCurrency} onUndoImport={undoImport} />}
+              >
               <ImportCsvSection
                 payPeriod={payPeriod}
                 expenses={expenses}
@@ -4138,6 +4169,7 @@ function App() {
                 onImport={importTransactions}
                 onUndoImport={undoImport}
               />
+              </PlusGate>
             </SectionShell>
           ) : null}
 

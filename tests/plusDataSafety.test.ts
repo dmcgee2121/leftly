@@ -128,7 +128,11 @@ describe('backup and restore round trip while locked', () => {
   it('restoring while locked brings back every record, unchanged, and equals the unlocked path', () => {
     const backupText = serializeLeftlyBackup(buildLeftlyBackup(richParams))
     const restoreAndRead = () => {
+      // Clear the budget data but keep the device-only lock, so the restore really runs in the state being tested.
+      const lock = storage.getItem(PLUS_TEST_LOCK_KEY)
       storage.values.clear()
+      if (lock !== null) storage.setItem(PLUS_TEST_LOCK_KEY, lock)
+      expect(computeEntitlement().isPlus).toBe(lock === null)
       expect(restoreLeftlyBackup(JSON.parse(backupText))).toEqual({ ok: true })
       return readAll()
     }

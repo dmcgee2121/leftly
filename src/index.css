@@ -1104,3 +1104,11 @@
   outline-offset: -3px !important;
   box-shadow: none !important;
 }
+
+/* Mint-filled controls (primary buttons, the tab bar Add button): a mint ring would vanish into the fill, so use a dark inner ring with a mint halo. */
+html body :is(button, a).button-primary:focus-visible,
+html body :is(button, a).leftly-tab-add:focus-visible {
+  outline: 3px solid #061317 !important;
+  outline-offset: -4px !important;
+  box-shadow: 0 0 0 3px #62e9b8 !important;
+}

@@ -1689,6 +1689,8 @@ test.describe('phone', () => {
       expect(ring!.style).toBe('solid')
       expect(ring!.width).toBeGreaterThanOrEqual(2)
       expect(ring!.color).not.toBe('rgba(0, 0, 0, 0)')
+      // Mint-filled controls get a dark inner ring: a mint one would disappear into the fill.
+      if (ring!.id.includes('Add an expense')) expect(ring!.color).not.toBe('rgb(98, 233, 184)')
       seen.add(ring!.id)
     }
     expect(seen.size).toBeGreaterThan(8)

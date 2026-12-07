@@ -1999,6 +1999,10 @@ function App() {
   }
 
   function openPayPeriodInsights() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay || payPeriodHistory.length === 0) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelectedHistoryId(null)
@@ -2078,6 +2082,11 @@ function App() {
 
   function handleCreateCustomCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Creating a new custom category is Plus. Renaming and deleting existing ones stay free.
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     setCategoryError('')
     setCategoryStatus('')
 
@@ -3235,6 +3244,11 @@ function App() {
   }
 
   function startEditingCategoryTarget(category: BudgetCategory) {
+    // Setting or editing a target is Plus. Existing targets stay visible and counted; they can still be removed.
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     setTargetEditingCategory(category)
     setTargetDraft(categoryTargets[category] !== undefined ? categoryTargets[category].toFixed(2) : '')
     setTargetError('')
@@ -3249,6 +3263,10 @@ function App() {
   }
 
   function saveCategoryTarget(category: BudgetCategory) {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     const trimmed = targetDraft.trim()
     if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
       setTargetError('Target must be a nonnegative currency amount with up to two decimal places.')
@@ -4315,6 +4333,7 @@ function App() {
                       onMoveUp={() => moveCategory(summary.category, -1)}
                       onMoveDown={() => moveCategory(summary.category, 1)}
                       onStartEditingTarget={() => startEditingCategoryTarget(summary.category)}
+                      targetLocked={!isPlus}
                       onTargetDraftChange={setTargetDraft}
                       onSaveTarget={() => saveCategoryTarget(summary.category)}
                       onRemoveTarget={() => removeCategoryTarget(summary.category)}
@@ -4363,6 +4382,7 @@ function App() {
                     </p>
                   </div>
 
+                  {isPlus ? (
                   <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
                       <input
@@ -4376,6 +4396,11 @@ function App() {
                       Add category
                     </button>
                   </form>
+                  ) : (
+                    <button type="button" onClick={openUpgrade} className="button-primary flex w-full items-center justify-center gap-2 sm:w-auto" data-plus-feature="add-category">
+                      Add category <PlusBadge />
+                    </button>
+                  )}
 
                   {categoryError ? <FormMessage>{categoryError}</FormMessage> : null}
                   {categoryStatus ? <SuccessMessage>{categoryStatus}</SuccessMessage> : null}
@@ -4638,11 +4663,13 @@ function App() {
           {activeTab === 'history' ? (
             <SectionShell title="History" description="Review finished pay periods saved on this device.">
               <MoreBackBar onBack={openMoreMenu} />
-              <HistoryInsightsSummaryCard
-                insights={payPeriodInsights}
-                formatCurrency={formatCurrency}
-                onViewInsights={openPayPeriodInsights}
-              />
+              <PlusCompactGate feature="history-insights" title="Pay period insights" description="See averages and trends across your finished pay periods. Your saved History stays below.">
+                <HistoryInsightsSummaryCard
+                  insights={payPeriodInsights}
+                  formatCurrency={formatCurrency}
+                  onViewInsights={openPayPeriodInsights}
+                />
+              </PlusCompactGate>
               {historyStartSnapshot ? (
                 <div className="mb-5">
                   <StartFromHistoryPanel

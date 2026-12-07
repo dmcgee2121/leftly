@@ -19,6 +19,19 @@ function groupSelect(page: Page) {
   return page.locator('label.leftly-field').filter({ has: page.locator('span', { hasText: /^Group$/ }) }).locator('select')
 }
 
+/** Waits for the launch splash (it replays after every load) to appear and then leave, so nothing is measured or clicked underneath it. */
+async function waitForSplashGone(page: Page) {
+  const splash = page.locator('.leftly-intro-glow')
+  await splash.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}) // it mounts a moment after the page loads
+  await splash.waitFor({ state: 'detached', timeout: 15000 })
+}
+
+/** page.reload() that returns only once the launch splash is gone. */
+async function reloadAndSettle(page: Page) {
+  await page.reload()
+  await waitForSplashGone(page)
+}
+
 async function loadDemo(page: Page) {
   await page.goto('/')
   await openMore(page)
@@ -67,6 +80,7 @@ async function expectNoSideScroll(page: Page) {
 
 /** No element may stick out past the right edge. The page hides sideways scroll, so this is how clipping shows up. */
 async function expectNothingWiderThanScreen(page: Page) {
+  await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is a full-bleed layer; never measure under it
   const tooWide = await page.evaluate(() => {
     const limit = window.innerWidth + 2
     return Array.from(document.querySelectorAll('body *'))
@@ -82,6 +96,7 @@ async function expectNothingWiderThanScreen(page: Page) {
 
 /** Like expectNothingWiderThanScreen, but ignores rows that scroll sideways on purpose (the filter chips). */
 async function expectFitsExceptScrollRows(page: Page) {
+  await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is a full-bleed layer; never measure under it
   const tooWide = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
     .filter((element) => {
       const box = element.getBoundingClientRect()
@@ -466,7 +481,7 @@ test.describe('phone', () => {
     await page.setViewportSize({ width: 320, height: 720 })
     await expectNothingWiderThanScreen(page)
     await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'bill'))
-    await page.reload()
+    await reloadAndSettle(page)
     await expect(page.getByTestId('money-out-total')).toBeVisible()
   })
 
@@ -774,7 +789,7 @@ test.describe('phone', () => {
     await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
     expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
     // The new paycheck has exactly the dates and income that were set in step 1 (reloaded, so it is what was saved).
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Paycheck')
     await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
@@ -928,7 +943,7 @@ test.describe('phone', () => {
       list[0].planName = 'Home'
       localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
     })
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Repeating items')
     const groupFilter = groupSelect(page)
@@ -989,7 +1004,7 @@ test.describe('phone', () => {
     // The suite snoozes the reminder for every test; this one needs it awake.
     await page.addInitScript(() => localStorage.removeItem('leftly.backupReminderSnoozedUntil'))
     await loadDemo(page)
-    await page.reload()
+    await reloadAndSettle(page)
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expect(page.getByRole('heading', { name: 'Back up your budget' })).toBeVisible()
     const downloadPromise = page.waitForEvent('download')
@@ -1140,7 +1155,7 @@ test.describe('phone', () => {
         for (const template of list) template.planName = name
         localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
       }, longGroup)
-      await page.reload()
+      await reloadAndSettle(page)
 
       // Apply repeating items preview.
       await openMore(page)
@@ -1202,8 +1217,7 @@ test.describe('phone', () => {
         }
         localStorage.setItem('leftly.payPeriodHistory', JSON.stringify(history))
       }, longName)
-      await page.reload()
-      await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 10_000 })
+      await reloadAndSettle(page)
 
       await expect(page.getByText(longName).first()).toBeVisible()
       await expectAmountsVisible()
@@ -1304,7 +1318,7 @@ test.describe('phone', () => {
       ]))
     })
     // Unlocked: the live screens work exactly as before.
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Debt payoff')
     await expect(page.getByRole('button', { name: /Add debt/ }).first()).toBeVisible()
@@ -1317,7 +1331,7 @@ test.describe('phone', () => {
       { width: 320, height: 640 },
     ]) {
       await page.setViewportSize(size)
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first().click()
       for (const name of ['Debt payoff', 'Trends & habits', 'Import transactions']) {
@@ -1344,12 +1358,12 @@ test.describe('phone', () => {
       await page.getByRole('button', { name: 'Back to More' }).first().click()
 
       // Trends and Import: locked cards. Import still offers Undo for the earlier import, and no file picker.
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await clickMenu(page, 'Trends & habits')
       await expect(page.locator('[data-plus-feature="trends"]')).toBeVisible()
       await expectNothingWiderThanScreen(page)
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await clickMenu(page, 'Import transactions')
       await expect(page.locator('[data-plus-feature="import"]')).toBeVisible()
@@ -1360,9 +1374,8 @@ test.describe('phone', () => {
       // Restored last screen on launch lands on the locked card, not the live screen.
       for (const [tab, feature] of [['debt', 'debt'], ['cashflow', 'cashflow']] as const) {
         await page.evaluate((key) => localStorage.setItem('leftly.activeTab', key), tab)
-        await page.reload()
+        await reloadAndSettle(page)
         await expect(page.locator(`[data-plus-feature="${feature}"]`)).toBeVisible()
-        await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is still fading
         await expectNothingWiderThanScreen(page)
       }
       await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'overview'))
@@ -1370,7 +1383,7 @@ test.describe('phone', () => {
 
     // Undo for the earlier import still works while locked.
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Import transactions')
     await page.getByRole('button', { name: 'Undo last import' }).click()
@@ -1413,9 +1426,7 @@ test.describe('phone', () => {
     await expect(page.locator('#overview-budget-details')).not.toBeEmpty()
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     // One reload first: loading tidies the stored text (key order), which has nothing to do with locking.
-    await page.reload()
-    await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
-    await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
+    await reloadAndSettle(page)
     const dataUnlocked = await readData()
     expect(Object.keys(dataUnlocked).length).toBeGreaterThan(3)
 
@@ -1426,10 +1437,8 @@ test.describe('phone', () => {
       { width: 320, height: 640 },
     ]) {
       await page.setViewportSize(size)
-      await page.reload()
+      await reloadAndSettle(page)
       // The launch splash replays after every reload: let it appear, then wait for it to leave.
-      await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
-      await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
 
       // Overview: Money left over, the paycheck sheet and Coming up are free and unchanged.
       await expect(page.getByTestId('hero-money-left')).toBeVisible()
@@ -1506,9 +1515,7 @@ test.describe('phone', () => {
       localStorage.setItem('leftly.expenses', JSON.stringify(expenses))
     }, iso)
     const settle = async () => {
-      await page.reload()
-      await page.locator('.leftly-intro-glow').waitFor({ state: 'attached', timeout: 3000 }).catch(() => {})
-      await page.locator('.leftly-intro-glow').waitFor({ state: 'detached', timeout: 15000 })
+      await reloadAndSettle(page)
       await page.getByRole('button', { name: 'Go to Overview' }).click() // the app reopens on the last screen
     }
     await settle()

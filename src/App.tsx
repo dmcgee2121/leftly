@@ -3782,7 +3782,7 @@ function App() {
                         }
                         aside={
                           payPeriod ? (
-                            <button type="button" onClick={() => setActiveTab('upcoming')} className="text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="leftly-hit-text text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
                               See all ›
                             </button>
                           ) : undefined
@@ -4014,7 +4014,7 @@ function App() {
                   <OverviewSectionHeader
                     title="Recent activity"
                     description="Latest bills and expenses"
-                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
+                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="leftly-hit-text text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
                   />
                   {recentActivity.length > 0 ? (
                     <div className="mt-3 space-y-2">

@@ -527,7 +527,7 @@ function renderPanel(
     <section className="leftly-shell leftly-shell-accent overflow-clip p-4 sm:p-5">
       <div className="border-b border-slate-800/70 pb-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs uppercase tracking-[0.22em] text-cyan-200/70">{stepTitle}</p>
+          <p className="text-xs uppercase tracking-[0.22em] text-cyan-200">{stepTitle}</p>
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" onClick={onClearDraft} className="leftly-text-action">
               Start over

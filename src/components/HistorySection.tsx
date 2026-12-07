@@ -121,7 +121,7 @@ export function HistorySection({
         <div className="leftly-shell-accent grid gap-3 p-3 sm:p-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/70">Final Leftly</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100">Final Leftly</p>
               <p className={`mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl ${selectedSnapshot.totals.leftover < 0 ? 'text-rose-200' : 'text-cyan-50'}`}>
                 {formatCurrency(selectedSnapshot.totals.leftover)}
               </p>

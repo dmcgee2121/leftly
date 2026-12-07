@@ -114,7 +114,7 @@ export function AccountsSection({
             type="button"
             aria-pressed={view === key}
             onClick={() => setView(key)}
-            className={`flex min-h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition ${
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition ${
               view === key ? 'bg-cyan-400/15 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(98,233,184,0.25)]' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -155,15 +155,15 @@ export function AccountsSection({
             >
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5">
-                  <p className="text-[11px] text-cyan-100/75">You have</p>
+                  <p className="text-[11px] text-cyan-100">You have</p>
                   <p className="mt-0.5 text-base font-semibold text-white">{formatCurrency(summary.assets)}</p>
                 </div>
                 <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/35 px-3 py-2.5">
-                  <p className="text-[11px] text-cyan-100/75">You owe</p>
+                  <p className="text-[11px] text-cyan-100">You owe</p>
                   <p className="mt-0.5 text-base font-semibold text-white">{formatCurrency(summary.debts)}</p>
                 </div>
               </div>
-              <p className="mt-3 flex items-center gap-2 text-xs text-cyan-100/80">
+              <p className="mt-3 flex items-center gap-2 text-xs text-cyan-100">
                 Bank sync <ComingSoon />
               </p>
             </HeroCard>

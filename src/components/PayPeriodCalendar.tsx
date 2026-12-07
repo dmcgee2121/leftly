@@ -611,7 +611,7 @@ export function PayPeriodCalendar({
     <section className="leftly-calendar-shell">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.22em] text-cyan-200/70">Pay Period Calendar</p>
+          <p className="text-xs font-medium uppercase tracking-[0.22em] text-cyan-200">Pay Period Calendar</p>
           <h3 className="mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl">{rangeLabel}</h3>
           <p className="mt-2 text-sm leading-6 text-slate-400">
             Agenda stays compact on mobile. Calendar stays available when you want the full spread.

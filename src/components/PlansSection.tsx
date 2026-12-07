@@ -62,9 +62,9 @@ export function PlansSection({
             value={formatCurrency(forecast.projectedLeft)}
             caption={forecastStatusLabel(forecast.status)}
           >
-            <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 text-sm text-cyan-50/90">
-              <div><p className="text-xs opacity-80">Expected income</p><p className="font-semibold">{formatCurrency(forecast.expectedIncome)}</p></div>
-              <div><p className="text-xs opacity-80">Planned bills</p><p className="font-semibold">{formatCurrency(forecast.scheduledBillTotal)}</p></div>
+            <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 text-sm text-cyan-50">
+              <div><p className="text-xs">Expected income</p><p className="font-semibold">{formatCurrency(forecast.expectedIncome)}</p></div>
+              <div><p className="text-xs">Planned bills</p><p className="font-semibold">{formatCurrency(forecast.scheduledBillTotal)}</p></div>
             </div>
           </HeroCard>
         ) : (

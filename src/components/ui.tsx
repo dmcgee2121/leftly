@@ -63,7 +63,7 @@ export function TabButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className={`shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold tracking-[0.01em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`min-h-11 shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold tracking-[0.01em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
         active
           ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-100 shadow-[0_0_0_1px_rgba(34,211,238,0.15)]'
           : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
@@ -187,9 +187,9 @@ export function HeroCard({
         <div className="min-w-0">
           <p className="leftly-hero-label">{label}</p>
           <p className="leftly-hero-value break-words">{value}</p>
-          {caption ? <p className="mt-1.5 text-sm text-cyan-100/80">{caption}</p> : null}
+          {caption ? <p className="mt-1.5 text-sm text-cyan-100">{caption}</p> : null}
         </div>
-        {aside ? <div className="relative z-10 shrink-0 text-right text-sm text-cyan-50/90">{aside}</div> : null}
+        {aside ? <div className="relative z-10 shrink-0 text-right text-sm text-cyan-50">{aside}</div> : null}
       </div>
       {children ? <div className="relative z-10 mt-3">{children}</div> : null}
     </section>

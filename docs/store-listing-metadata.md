@@ -34,7 +34,7 @@ Apple's current App Store Connect reference sets the app name and subtitle limit
 - **Tags:** budget, personal finance (if available and appropriate in Play Console)
 - **Privacy Policy URL:** https://leftly.netlify.app/privacy/
 - **Support approach:** https://leftly.netlify.app/support/; public GitHub Issues are the current fallback. Dedicated public support email is OWNER DECISION REQUIRED.
-- **Version:** 1.0.0 (version code 2). Cloud backup is hidden in the Android app for 1.0 (`VITE_LEFTLY_CLOUD_NATIVE_ENABLED` not set).
+- **Version:** 1.0.0 (version code is set automatically by the release workflow; see `docs/play-release-checklist.md`). Cloud backup is hidden in the Android app for 1.0 (`VITE_LEFTLY_CLOUD_NATIVE_ENABLED` not set).
 - **Application ID:** PHASE 16 / OWNER DECISION
 - **Target API:** Android 16 / API level 36 or higher for new mobile apps submitted from August 31, 2026, per Google's current target API policy.
 - **Content rating notes:** Complete the current IARC questionnaire against the final native build; source audit found no ads, bank integration, or public user-generated content.

@@ -58,7 +58,9 @@ jobs:
           else
             SIGNED=false
           fi
+          if [ "$SIGNED" = "true" ]; then SUFFIX=""; else SUFFIX="-NOT-FOR-PLAY"; fi
           {
+            echo "suffix=$SUFFIX"
             echo "version_name=$VERSION_NAME"
             echo "version_code=$VERSION_CODE"
             echo "short_sha=$SHORT_SHA"
@@ -119,17 +121,13 @@ jobs:
       - name: Name and collect outputs
         env:
           SIGNED: ${{ steps.meta.outputs.signed }}
+          SUFFIX: ${{ steps.meta.outputs.suffix }}
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
           mkdir -p out
           BASE="leftly-${VERSION_NAME}-${VERSION_CODE}-${SHORT_SHA}"
-          if [ "$SIGNED" = "true" ]; then
-            SUFFIX=""
-          else
-            SUFFIX="-NOT-FOR-PLAY"
-          fi
           cp android/app/build/outputs/bundle/release/app-release.aab "out/${BASE}${SUFFIX}.aab"
           cp android/app/build/outputs/apk/release/*.apk "out/${BASE}${SUFFIX}-release.apk"
           cp android/app/build/outputs/mapping/release/mapping.txt "out/${BASE}-mapping.txt"
@@ -148,7 +146,7 @@ jobs:
       - name: Upload bundle
         uses: actions/upload-artifact@v4
         with:
-          name: leftly-release-${{ steps.meta.outputs.version_code }}${{ steps.meta.outputs.signed == 'true' && '' || '-NOT-FOR-PLAY' }}
+          name: leftly-release-${{ steps.meta.outputs.version_code }}${{ steps.meta.outputs.suffix }}
           path: out/
           retention-days: 30
           if-no-files-found: error

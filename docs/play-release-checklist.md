@@ -14,38 +14,50 @@ Never paste passwords, keystores or secrets into chat, issues, pull requests or 
 ## 1. One-time steps only you can do (in this order)
 
 ### 1.1 Check whether an upload key already exists
-An older note in `docs/store-submission-checklist.md` said an upload key was already made and backed up. If you have that key file and its passwords somewhere safe, skip 1.2 and go to 1.3 using that key. If you are not sure, use 1.2: a new upload key is fine as long as Play does not know an old one yet.
+An older note in `docs/store-submission-checklist.md` said an upload key was already made and backed up. If you have that key file and its passwords somewhere safe, skip Option A in 1.2 and add its values as the four secrets by hand (table under Option B; adding them by hand from a phone browser works, but it needs the base64 text, which usually means a computer). If you are not sure, use 1.2: a new upload key is fine as long as Play does not know an old one yet.
 
-### 1.2 Create the upload keystore (phone-friendly, RECOMMENDED: Option A)
+### 1.2 Create the upload keystore and the 4 secrets (phone-friendly, RECOMMENDED: Option A)
 
-**Option A (recommended): GitHub generates it for you.**
-1. On your phone, open github.com in the browser and sign in. Open the repo, then the **Actions** tab (on a phone you may need to tap the menu and choose **Desktop site**).
-2. Tap **Generate Android upload keystore (one time)** in the workflow list, then **Run workflow**. Type `CREATE` in the box and run it.
-3. When the run is green, open it and scroll to **Artifacts**. Tap **leftly-upload-key-PRIVATE** to download a zip. It holds `leftly-upload.keystore` and `leftly-upload-key-PRIVATE.txt`.
-4. Move the zip somewhere safe right away (see 1.4). GitHub deletes the artifact after 1 day.
-5. Open the `.txt` file on your phone. It lists four names and values. Add each as a repository secret (1.3).
+Important: the Leftly repository is PUBLIC. Anyone on the internet can download files that a workflow attaches to a run (artifacts), so this process never attaches a plaintext key or password. Instead, a workflow creates the key on GitHub's machine and writes it straight into the repository secrets, so you never copy long values by hand.
+
+**Option A (recommended): GitHub creates the key and sets the secrets for you.** All steps work in a phone browser (use **Desktop site** if a menu is missing).
+1. Create a short-lived access token. GitHub, tap your profile picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**.
+   - Name: leftly-keystore-setup. Expiration: 7 days.
+   - Repository access: **Only select repositories**, choose `leftly` only.
+   - Permissions, Repository permissions: **Secrets: Read and write**. Nothing else.
+   - Generate and copy the token (it starts with `github_pat_`). It is shown only once.
+2. In the repo, **Settings**, **Secrets and variables**, **Actions**, **New repository secret**:
+   - `ANDROID_SECRETS_ADMIN_TOKEN` = the token from step 1.
+   - `ANDROID_KEYSTORE_BACKUP_PASSPHRASE` = a long passphrase you invent (for example four unrelated words plus numbers). Save it in your password manager first.
+3. Repo, **Actions**, **Generate Android upload keystore (one time)**, **Run workflow**, type `CREATE`, run. It sets `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS` and `ANDROID_UPLOAD_KEY_PASSWORD` and prints only the secret names, never values.
+4. Check **Settings**, **Secrets and variables**, **Actions** lists all four ANDROID_UPLOAD_* secrets.
+5. Clean up: delete the secret `ANDROID_SECRETS_ADMIN_TOKEN`, and revoke the token (Developer settings, Fine-grained tokens, Delete). Do not run the workflow a second time; it would replace the key.
+6. The run also attaches `leftly-upload-key-ENCRYPTED-backup`, a copy encrypted with your passphrase and deleted after 1 day. See 1.4.
 
 Honest tradeoffs:
-- The key is created on a GitHub machine and sits in a private artifact for up to 1 day. Anyone with write access to the repo could download it in that window. Passwords are masked and never printed in the log, but they are in the artifact file.
-- This is acceptable here because of Play App Signing (1.5): Google holds the real app signing key. If this upload key is ever lost or leaked, you ask Play support to reset the upload key. Your app and its users are not lost.
-- Option B below keeps the key off GitHub entirely but needs a computer.
+- The key and passwords exist on a GitHub machine for a few minutes and are masked in logs. They are stored only as encrypted GitHub secrets. Repo admins and the workflow itself can use them (that is how signing works) but nobody can read them back.
+- The setup token is powerful for a short time (it can change this repo's secrets). That is why it is limited to one repo, one permission, 7 days, and you delete it afterwards.
+- Because of Play App Signing (1.5), Google holds the real app signing key. If this upload key is lost or leaked, Play support can reset the upload key; your app and users are not lost.
 
-**Option B: [NEEDS A COMPUTER] make it yourself with Java's `keytool`.** Create a `.jks` outside the repo, back it up, then base64 it for the secret. Slightly safer, harder. Only choose it if you have a computer handy.
+**Option B: [NEEDS A COMPUTER or a trusted friend's PC] make it yourself with Java's `keytool`.** Create a `.jks` outside the repo, back it up, base64 it, and add the four secrets by hand (names in the table below). Keeps the key off GitHub's runner entirely. Only choose it if you have a computer handy. Never send the file or passwords to anyone.
 
-### 1.3 Add the 4 GitHub secrets (works in the phone browser)
-Repo, then **Settings** (use Desktop site if you cannot see it), then **Secrets and variables**, then **Actions**, then **New repository secret**. Add exactly these names:
+Secret names for Option B:
 
-| Secret name | Where the value comes from |
+| Secret name | Value |
 |---|---|
-| `ANDROID_UPLOAD_KEYSTORE_BASE64` | the long line in the `.txt` file |
-| `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | the `.txt` file |
-| `ANDROID_UPLOAD_KEY_ALIAS` | the `.txt` file (it is `leftly-upload`) |
-| `ANDROID_UPLOAD_KEY_PASSWORD` | the `.txt` file |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | base64 of the keystore file |
+| `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_UPLOAD_KEY_ALIAS` | the key alias |
+| `ANDROID_UPLOAD_KEY_PASSWORD` | the key password |
 
-Tip: the long base64 line is easiest to copy by long-pressing it in the text viewer, Select all, Copy. Paste it into the secret box and check it saved. Once all four exist, delete the secret `.txt` from places you do not need it.
+### 1.3 Confirm the build is signed
+After 1.2, run **Build Android release AAB**. Its run summary must say "Signed with the upload key". If it says **NOT FOR PLAY**, the secrets are missing or wrong.
 
-### 1.4 Back up the key (do not skip)
-Save the `.keystore` file and the `.txt` file in at least two private places, for example a password manager attachment and an encrypted note, or a private cloud folder you control. Never in the repo, never in chat. If you lose it and Play App Signing is on, you can still recover through Play support (1.5), but it takes days.
+### 1.4 Back up the key (do not skip, but know the limits)
+GitHub secrets cannot be read back, so the only copy of the key is the encrypted backup artifact from 1.2 step 6, and it disappears after 1 day.
+- On your phone, download the artifact zip (run page, **Artifacts**) and save it to a private place (password manager attachment, private cloud folder). Also keep the passphrase there, in a different place from the file.
+- Opening the backup needs OpenSSL: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in leftly-upload-key-backup.tar.enc -out bundle.tar`. That is **[NEEDS A COMPUTER]** or an Android terminal app such as Termux; a plain phone file manager cannot decrypt it. You only need to do this if you must rebuild the secrets, which is rare.
+- If the backup is lost, nothing breaks while the secrets stay in GitHub. If GitHub secrets are ever lost and you have no backup, Play support can reset your upload key (takes days) and you create a new one by repeating 1.2.
 
 ### 1.5 Play Console: create the app and turn on Play App Signing
 Use a phone browser in **Desktop site** mode at <https://play.google.com/console>. I could not verify in Google's official docs what the Play Console mobile app can do, so use the website rather than the app.
@@ -94,7 +106,7 @@ Do not mention Plus in the store listing until this is live.
 - Does not publish to Play and never sees the keystore or passwords.
 
 ## 3. Order of operations through production
-1. Create the upload key (1.2), add secrets (1.3), back up (1.4).
+1. Create the upload key and secrets (1.2), confirm a signed build (1.3), back up (1.4).
 2. Create the Play app (1.5), check version codes (1.6), fill forms (1.7) and listing (1.8).
 3. Claude runs the release workflow. You upload the `.aab` to Internal testing (1.9) and install it.
 4. Pre-launch checks (section 5) on your real phone.

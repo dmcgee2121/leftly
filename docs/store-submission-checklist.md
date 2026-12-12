@@ -43,7 +43,7 @@
 - [ ] Apple Developer account; Google Play Console account
 - [ ] Developer/legal display name; dedicated public support email
 - [ ] Copyright owner; final Bundle ID; final Android application ID
-- [x] Android owner-controlled upload key created outside the repository and securely backed up
+- [ ] Android upload key: confirm whether one already exists and is backed up. If not, use the keystore workflow in `docs/play-release-checklist.md` (earlier note here said it existed; unverified)
 - [ ] Apple signing keys; certificates/profiles
 - [ ] Store regions; tax/account details if required
 - [ ] Keep credentials and secrets out of the repository
@@ -71,6 +71,6 @@
 
 - [x] Android release signing configured for an owner-controlled upload key
 - [x] Local signing credentials and generated release artifacts excluded from git
-- [x] Signed release AAB built and verified locally (version 0.9.0, version code 1; rebuild required for 1.0.0)
+- [x] Signed release AAB built and verified locally (version 0.9.0, version code 1; rebuild required for 1.0.0). Release AABs now come from the "Build Android release AAB" workflow.
 - [ ] Google Play App Signing configured
 - [ ] Google Play internal testing completed

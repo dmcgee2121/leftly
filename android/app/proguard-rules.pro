@@ -1,21 +1,32 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 rules for the release build (debug builds are not minified).
+# Capacitor loads plugins and the JavaScript bridge by reflection, so these must survive shrinking.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Capacitor core, bridge and plugin base classes
+-keep class com.getcapacitor.** { *; }
+-keep interface com.getcapacitor.** { *; }
+-dontwarn com.getcapacitor.**
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Cordova compatibility layer shipped with Capacitor
+-keep class org.apache.cordova.** { *; }
+-dontwarn org.apache.cordova.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Anything annotated as a plugin or exposed to the WebView
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod public *;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# Capacitor plugin packages used by Leftly (app, browser, filesystem, preferences, share)
+-keep class com.capacitorjs.plugins.** { *; }
+-dontwarn com.capacitorjs.plugins.**
+
+# The app's own activity
+-keep class com.leftly.app.** { *; }
+
+# Keep readable stack traces in Play Console crash reports
+-keepattributes SourceFile, LineNumberTable
+-renamesourcefileattribute SourceFile

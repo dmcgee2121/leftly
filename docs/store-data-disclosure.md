@@ -41,7 +41,7 @@ JSON export serializes backup format v1 in the browser; JSON import reads a user
 
 ## Permissions
 
-The browser app uses browser storage, browser download/file-selection mechanisms for export/import, clipboard write for the optional feedback-template copy action, and optional PWA installation. The Capacitor native projects use WebView storage and user-initiated temporary cache files plus the native share sheet for JSON/CSV exports. The generated Android manifest declares only `android.permission.INTERNET`, required for optional Supabase auth/cloud backup; it declares no location, camera, microphone, contacts, notification, or storage permission. Final store declarations still require final native-build verification.
+The browser app uses browser storage, browser download/file-selection mechanisms for export/import, clipboard write for the optional feedback-template copy action, and optional PWA installation. The Capacitor native projects use WebView storage and user-initiated temporary cache files plus the native share sheet for JSON/CSV exports. The generated Android manifest declares only `android.permission.INTERNET`. In the Android 1.0 build cloud sign-in is hidden, so the app makes no network requests of its own; the permission comes from the Capacitor template and is kept for the optional cloud feature that may return later (opening an external https link hands off to the system browser and does not use it). The manifest also keeps a `com.leftly.app://auth/callback` deep-link filter that is unused while cloud is hidden; it declares no location, camera, microphone, contacts, notification, or storage permission. Final store declarations still require final native-build verification.
 
 ## Native storage and auth notes
 
@@ -57,9 +57,17 @@ Likely disclosures only if optional cloud backup ships enabled: Contact Info (em
 
 ## Google Data safety draft
 
-**DRAFT — MUST BE REVERIFIED AGAINST FINAL NATIVE 1.0 BUILD.**
+**Which build Play uses:** the signed release AAB from the "Build Android release AAB" workflow, built with `npm run build:native` (Vite `--mode native`). It does NOT set `VITE_LEFTLY_CLOUD_NATIVE_ENABLED`, so cloud sign-in and cloud backup are off in the Android app (see `src/lib/cloudConfig.ts`: native needs both `VITE_LEFTLY_CLOUD_ENABLED` and `VITE_LEFTLY_CLOUD_NATIVE_ENABLED`). The website build can have cloud on; that is a separate build and is not what Play receives.
 
-Likely declarations only if optional cloud backup ships: email address and account ID collected for account/cloud-backup functionality; user-entered financial/budget content transferred to Supabase when the user manually uploads. Core local-only use does not send budget content to an app backend. Source indicates no ads, analytics, crash reporting, bank credentials, or data sale/sharing for advertising. Confirm retention/deletion controls, encryption, collection/transfer definitions, and all SDK behavior in the final native build and Play Console questionnaire.
+**Answers for that build (cloud off):**
+- Does the app collect or share any of the required user data types? No. Budget data never leaves the device. Share-sheet exports are user-initiated hand-offs to an app the person picks, not collection by Leftly.
+- No ads, analytics, crash reporting, bank connection, or data sale/sharing. No account.
+- Data deletion: all data is removed by uninstalling or clearing app data; there is no account to delete.
+- Encryption in transit: not applicable (no data in transit). Do not tick it unless Play requires an answer; it is not claimed anywhere else.
+
+**DECISION FOR DONAVAN:** if cloud backup is ever turned on in the Android app, this section is wrong. Then declare email address and user ID (account management, app functionality), plus user-entered financial info transferred to Supabase, provide an account/data deletion path and URL, and update the privacy page (its Android section currently says there is no account or cloud backup). Do not answer "no data collected" for a build with cloud enabled.
+
+**TODO (billing):** when Play Billing for Leftly Plus ships, revisit this form. Google Play handles payment details itself, but the billing library and purchase tokens need to be reviewed against the Data safety questions (purchase history/financial info) before that release, and the privacy page needs a matching line. Not needed for 1.0.
 
 ## Store asset inventory
 

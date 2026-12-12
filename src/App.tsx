@@ -3343,8 +3343,8 @@ function App() {
                 type="button"
                 onClick={() => applyQuickAddRecentExpense(suggestion)}
                 className="leftly-quick-action"
-                aria-label={`Repeat ${suggestion.name}, ${formatCurrency(suggestion.amount)}, ${suggestion.category}, ${suggestion.source === 'current-period' ? 'This period' : 'Recent history'}`}
               >
+                <span className="sr-only">Repeat {suggestion.name}. </span>
                 <span className="min-w-0">
                   <span className="block break-words text-sm font-semibold text-white">{suggestion.name}</span>
                   <span className="mt-1 block break-words text-xs leading-5 text-slate-400">
@@ -3404,8 +3404,8 @@ function App() {
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Name">
-              <input
+            <Field label="Name" required error={expenseError ? 'quick-expense-error' : undefined}>
+              <input autoComplete="off"
                 ref={quickAddNameInputRef}
                 value={expenseDraft.name}
                 onChange={(event) =>
@@ -3417,8 +3417,8 @@ function App() {
                 placeholder="Groceries"
               />
             </Field>
-            <Field label="Amount">
-              <input
+            <Field label="Amount" required error={expenseError ? 'quick-expense-error' : undefined}>
+              <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                 type="number"
                 min="0"
                 step="0.01"
@@ -3462,7 +3462,7 @@ function App() {
           ) : null}
         </div>
 
-        {expenseError ? <FormMessage>{expenseError}</FormMessage> : null}
+        {expenseError ? <FormMessage id="quick-expense-error">{expenseError}</FormMessage> : null}
         {expenseSuccess ? (
           <div className="leftly-success-inline" role="status">
             {expenseSuccess}
@@ -3497,12 +3497,12 @@ function App() {
     <form className="grid gap-4 leftly-shell p-4 sm:p-5" onSubmit={handleQuickAddBill}>
       <div className="leftly-form-grid">
         <div className="leftly-form-grid-full">
-          <Field label="Name">
-            <input ref={quickBillNameInputRef} value={billDraft.name} onChange={(event) => setBillDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Car repair" />
+          <Field label="Name" required error={billError ? 'quick-bill-error' : undefined}>
+            <input autoComplete="off" ref={quickBillNameInputRef} value={billDraft.name} onChange={(event) => setBillDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Car repair" />
           </Field>
         </div>
-        <Field label="Amount">
-          <input type="number" min="0" step="0.01" inputMode="decimal" value={billDraft.amount} onChange={(event) => setBillDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="120" />
+        <Field label="Amount" required error={billError ? 'quick-bill-error' : undefined}>
+          <input autoComplete="off" enterKeyHint="done" type="number" min="0" step="0.01" inputMode="decimal" value={billDraft.amount} onChange={(event) => setBillDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="120" />
         </Field>
         <Field label="Due date">
           <input type="date" value={billDraft.dueDate} onChange={(event) => setBillDraft((current) => ({ ...current, dueDate: event.target.value }))} />
@@ -3527,7 +3527,7 @@ function App() {
         ) : null}
       </div>
 
-      {billError ? <FormMessage>{billError}</FormMessage> : null}
+      {billError ? <FormMessage id="quick-bill-error">{billError}</FormMessage> : null}
       <div className="leftly-action-grid">
         <button type="button" onClick={closeQuickAddBill} className="button-secondary w-full sm:w-auto">Cancel</button>
         <button type="submit" className="button-primary w-full sm:w-auto">Save</button>
@@ -3782,8 +3782,8 @@ function App() {
                         }
                         aside={
                           payPeriod ? (
-                            <button type="button" onClick={() => setActiveTab('upcoming')} className="leftly-hit-text text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
-                              See all ›
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="leftly-hit-text text-sm font-semibold text-cyan-300">
+                              See all<span aria-hidden="true"> ›</span><span className="sr-only"> upcoming</span>
                             </button>
                           ) : undefined
                         }
@@ -3899,7 +3899,7 @@ function App() {
                         </select>
                       </Field>
                       <Field label="Income amount">
-                        <input type="number" min="0" step="0.01" value={payPeriodDraft.income} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, income: event.target.value }))} placeholder="3200" />
+                        <input inputMode="decimal" autoComplete="off" enterKeyHint="done" type="number" min="0" step="0.01" value={payPeriodDraft.income} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, income: event.target.value }))} placeholder="3200" />
                       </Field>
                       <Field label="Start date">
                         <input disabled={Boolean(payPeriod) && !isCorrectingCurrentPeriodDates} type="date" value={payPeriodDraft.startDate} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, startDate: event.target.value }))} />
@@ -4014,7 +4014,7 @@ function App() {
                   <OverviewSectionHeader
                     title="Recent activity"
                     description="Latest bills and expenses"
-                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="leftly-hit-text text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
+                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="leftly-hit-text text-sm font-semibold text-cyan-300">View all<span aria-hidden="true"> ›</span><span className="sr-only"> transactions</span></button>}
                   />
                   {recentActivity.length > 0 ? (
                     <div className="mt-3 space-y-2">
@@ -4251,7 +4251,7 @@ function App() {
                 <div className="mb-4 grid gap-3 rounded-[1.2rem] border border-slate-800/80 bg-slate-950/55 p-3 sm:p-4">
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label="Search current-period items">
-                      <input
+                      <input autoComplete="off" enterKeyHint="search"
                         type="search"
                         value={currentPeriodSearch}
                         onChange={(event) => setCurrentPeriodSearch(event.target.value)}
@@ -4385,7 +4385,7 @@ function App() {
                   {isPlus ? (
                   <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
-                      <input
+                      <input autoComplete="off"
                         value={newCustomCategoryName}
                         onChange={(event) => setNewCustomCategoryName(event.target.value)}
                         maxLength={40}
@@ -4435,7 +4435,7 @@ function App() {
                           {renamingCategory === category ? (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                               <Field label="Rename category">
-                                <input
+                                <input autoComplete="off"
                                   value={renameCategoryDraft}
                                   onChange={(event) => setRenameCategoryDraft(event.target.value)}
                                   maxLength={40}

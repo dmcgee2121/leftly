@@ -258,7 +258,7 @@ export function AccountsSection({
             </select>
           </Field>
           <Field label={isDebt ? 'Amount owed' : 'Current balance'}>
-            <input
+            <input enterKeyHint="done"
               type="text"
               inputMode="decimal"
               value={draft.balance}

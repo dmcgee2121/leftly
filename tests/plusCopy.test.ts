@@ -23,7 +23,7 @@ describe('plus copy', () => {
 
 describe('PlusGate and PlusBadge', () => {
   it('badge has hidden text for screen readers', () => {
-    expect(renderToStaticMarkup(createElement(PlusBadge))).toContain('Leftly Plus feature')
+    expect(renderToStaticMarkup(createElement(PlusBadge))).toContain('requires Leftly Plus')
   })
   it('shows children when unlocked (gating is off)', () => {
     const html = renderToStaticMarkup(createElement(PlusGate, { feature: 'x', title: 'T', description: 'D' }, 'secret-child'))

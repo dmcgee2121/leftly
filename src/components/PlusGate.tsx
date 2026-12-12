@@ -9,10 +9,10 @@ import { PlusBadge } from './PlusBadge'
 export function PlusLockedCard({ feature, title, description }: { feature: string; title: string; description: string }) {
   const { openUpgrade } = useEntitlement()
   return (
-    <section className="leftly-glass grid min-w-0 gap-2 p-4" data-plus-feature={feature} data-plus-compact="true" aria-label={`${title} (Leftly Plus)`}>
+    <section className="leftly-glass grid min-w-0 gap-2 p-4" data-plus-feature={feature} data-plus-compact="true" aria-label={`${title} requires Leftly Plus`}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3 className="min-w-0 break-words text-base font-semibold text-white">{title}</h3>
-        <PlusBadge />
+        <PlusBadge decorative />
       </div>
       <p className="min-w-0 break-words text-sm leading-6 text-slate-400">{description}</p>
       <button type="button" onClick={openUpgrade} className="button-secondary w-full sm:w-auto">See Leftly Plus</button>
@@ -61,7 +61,7 @@ export function PlusGate({
       <div className="leftly-shell grid gap-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold text-white">{title}</h3>
-          <PlusBadge />
+          <PlusBadge decorative />
         </div>
         <p className="text-sm text-slate-200">{description}</p>
         <p className="text-sm text-slate-300">Your data is never locked. Everything you already saved stays here and can be exported.</p>

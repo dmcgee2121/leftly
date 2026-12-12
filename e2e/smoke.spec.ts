@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 
 const PHONE = { width: 390, height: 700 }
 const SHORT_DESKTOP = { width: 1295, height: 656 }
@@ -30,6 +31,30 @@ async function waitForSplashGone(page: Page) {
 async function reloadAndSettle(page: Page) {
   await page.reload()
   await waitForSplashGone(page)
+}
+
+/** Fails on any serious or critical axe violation (colour contrast is covered by tests/contrast.test.ts, and "needs an h1" is not required). */
+async function expectNoSeriousA11yViolations(page: Page, label: string) {
+  const results = await new AxeBuilder({ page }).disableRules(['color-contrast', 'page-has-heading-one']).analyze()
+  const bad = results.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+  expect(bad.map((violation) => `${label}: ${violation.id} ${violation.nodes.slice(0, 3).map((node) => node.html.slice(0, 90)).join(' | ')}`)).toEqual([])
+}
+
+/** Every visible input, select, textarea and button has a non-empty accessible name (label, aria-label, aria-labelledby, text or title). */
+async function expectEveryControlNamed(page: Page, label: string) {
+  const unnamed = await page.evaluate(() => {
+    const nameOf = (el: HTMLElement) => {
+      const labelledBy = el.getAttribute('aria-labelledby')
+      const fromIds = labelledBy ? labelledBy.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : ''
+      const labels = 'labels' in el ? Array.from((el as HTMLInputElement).labels ?? []).map((l) => l.textContent ?? '').join(' ') : ''
+      return (el.getAttribute('aria-label') ?? '') + fromIds + labels + (el.getAttribute('title') ?? '') + (el instanceof HTMLButtonElement ? el.textContent ?? '' : '')
+    }
+    return Array.from(document.querySelectorAll<HTMLElement>('input:not([type=hidden]), select, textarea, button'))
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('.sr-only') })
+      .filter((el) => nameOf(el).trim() === '')
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`)
+  })
+  expect(unnamed, `${label}: controls without a name`).toEqual([])
 }
 
 async function loadDemo(page: Page) {
@@ -184,7 +209,7 @@ test.describe('phone', () => {
   test('cash flow screen loads without side scroll', async ({ page }) => {
     await loadDemo(page)
     await page.getByRole('button', { name: 'Go to Plans' }).click()
-    await page.getByRole('button', { name: 'Open 4-week cash flow' }).click()
+    await page.getByRole('button', { name: 'View cash flow' }).click()
     await expect(page.getByText(/Balance in 4 weeks|Change over 4 weeks/)).toBeVisible()
     await expectNoSideScroll(page)
   })
@@ -363,7 +388,7 @@ test.describe('phone', () => {
     // The next estimate learned from it.
     await openMore(page)
     await clickMenu(page, 'Repeating items')
-    await page.getByRole('button', { name: 'Edit Power', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Power\./ }).click()
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$131\.10/)).toBeVisible()
   })
 
@@ -383,7 +408,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: /^Edit bill Water/ }).click()
     await page.getByRole('checkbox', { name: /^Paid/ }).check()
     await page.getByRole('button', { name: 'Save bill' }).click()
-    await page.getByRole('button', { name: 'Edit Water', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Water\./ }).click()
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
   })
 
@@ -402,7 +427,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Delete bill' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
     // Editing the Repeating item brings its bill back as it is now; the old Undo is withdrawn.
-    await page.getByRole('button', { name: 'Edit Gym', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Gym\./ }).click()
     await dialog.getByLabel('Amount', { exact: true }).fill('35')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
@@ -523,7 +548,7 @@ test.describe('phone', () => {
     expect(left).toBe(promised)
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
     // Unticked: not added. Old paid bills stay in History instead of being copied forward.
-    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(`^Edit bill ${skipped}\\.`) })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Mark .* unpaid$/ })).toHaveCount(0)
   })
 
@@ -796,7 +821,7 @@ test.describe('phone', () => {
     await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
     expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
-    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(`^Edit bill ${skipped}\\.`) })).toHaveCount(0)
   })
 
   test('the Overview is just the sheet: one left-over number, the sheet, the actions, and Coming up', async ({ page }) => {
@@ -1415,10 +1440,10 @@ test.describe('phone', () => {
     // Unlocked: every look-ahead card works exactly as before.
     const leftUnlocked = await readLeft()
     await page.getByRole('button', { name: 'Go to Plans' }).click()
-    await expect(page.getByRole('button', { name: 'Open paycheck planner' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open 4-week cash flow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open planner' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View cash flow' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'View planning horizon' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open debt payoff' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(Add a debt|View payoff plan)/ })).toBeVisible()
     await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
     const titlesUnlocked = await insightTitles()
     await page.getByRole('button', { name: 'View budget details' }).click()
@@ -1455,11 +1480,11 @@ test.describe('phone', () => {
         await expect(card.getByText('Plus', { exact: true })).toBeVisible()
         await expect(card.getByRole('button', { name: 'See Leftly Plus' })).toBeVisible()
       }
-      for (const name of ['Open paycheck planner', 'Open 4-week cash flow', 'View planning horizon', 'Open debt payoff']) {
+      for (const name of ['Open planner', 'View cash flow', 'View planning horizon', 'Add a debt']) {
         await expect(page.getByRole('button', { name })).toHaveCount(0)
       }
       await expect(page.getByText('Next paycheck plan')).toHaveCount(1) // only the locked card's title, no hero value
-      await expect(page.getByRole('button', { name: /Open savings goals/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^(Add a goal|View goals)/ })).toBeVisible()
       await expect(page.getByText('This paycheck in detail')).toBeVisible()
       await expectNothingWiderThanScreen(page)
 
@@ -1595,7 +1620,7 @@ test.describe('phone', () => {
       await expect(page.locator('[data-plus-feature="history-search"]')).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Search History' })).toHaveCount(0)
       await expect(page.locator('[data-plus-feature="history-insights"]')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'View pay period insights details' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'View insights about your pay periods' })).toHaveCount(0)
       await expect(page.getByLabel('Sort history')).toBeVisible()
       const rows = page.getByRole('button', { name: /^Open details for/ })
       expect(await rows.count()).toBeGreaterThan(0)
@@ -1701,6 +1726,79 @@ test.describe('phone', () => {
     })
     expect(afterClick.visible).toBe(false)
     expect(afterClick.style).toBe('none')
+  })
+
+  test('Inputs, names, dialogs and the tab bar are accessible on phones (LFT-087)', async ({ page }) => {
+    test.setTimeout(300000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    // First run: the setup flow's amount and day fields.
+    await page.goto('/')
+    await expectNoSeriousA11yViolations(page, 'landing')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await expectEveryControlNamed(page, 'setup')
+    await expect(page.getByLabel(/income|paycheck amount/i).first()).toHaveAttribute('inputmode', 'decimal')
+    await expectNoSeriousA11yViolations(page, 'setup')
+
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      // Tab bar: labelled nav, and the current tab is marked.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Go to Overview' })).toHaveAttribute('aria-current', 'page')
+      await expect(page.getByRole('button', { name: 'Go to Plans' })).not.toHaveAttribute('aria-current', 'page')
+      await expectEveryControlNamed(page, `overview ${size.width}`)
+
+      // Add expense sheet: a real dialog with a name, amount keypad, Escape closes it and focus goes back to the opener.
+      const opener = page.getByRole('button', { name: 'Add an expense' })
+      await opener.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toHaveAttribute('aria-modal', 'true')
+      await expect(dialog).toHaveAttribute('aria-labelledby', /.+/)
+      await expect(page.getByRole('dialog', { name: /Add expense/ })).toBeVisible()
+      await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('inputmode', 'decimal')
+      await expectEveryControlNamed(page, `add expense ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'add expense')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(opener).toBeFocused()
+
+      // Add bill sheet and the paycheck form amount keypads.
+      await page.getByRole('button', { name: /One-time bill/ }).click()
+      await expect(page.getByRole('dialog').getByLabel('Amount', { exact: true })).toHaveAttribute('inputmode', 'decimal')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // Money Out, Plans, More screens.
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expect(page.getByRole('button', { name: 'Go to Money Out' })).toHaveAttribute('aria-current', 'page')
+      await expectEveryControlNamed(page, `money out ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'money out')
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await expectEveryControlNamed(page, `plans ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'plans')
+      for (const menu of ['Data & backup', 'Help', 'Subscriptions', 'Debt payoff', 'Savings goals']) {
+        await openMore(page)
+        await clickMenu(page, menu) // clickMenu opens the submenu itself when needed
+        await expectEveryControlNamed(page, `${menu} ${size.width}`)
+        if (size.width === 390) await expectNoSeriousA11yViolations(page, menu)
+      }
+      // Debt and goal money fields use the decimal keypad.
+      await openMore(page)
+      await clickMenu(page, 'Debt payoff')
+      await page.getByRole('button', { name: /Add debt/ }).first().click()
+      for (const label of ['Balance you owe', 'Interest rate (APR %)', 'Minimum monthly payment']) {
+        await expect(page.getByRole('dialog').getByLabel(label, { exact: false }).first()).toHaveAttribute('inputmode', 'decimal')
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

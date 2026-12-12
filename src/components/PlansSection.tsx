@@ -76,7 +76,7 @@ export function PlansSection({
 
       <PlusCompactGate feature="planner" title="Paycheck planner" description="Try different income amounts and see what is left after bills.">
         <PlanCard icon={icons.calendar} title="Paycheck planner" caption="Try different income amounts and see what is left after bills.">
-          <button type="button" onClick={onOpenForecast} className="button-secondary w-full" aria-label="Open paycheck planner">
+          <button type="button" onClick={onOpenForecast} className="button-secondary w-full">
             Open planner
           </button>
         </PlanCard>
@@ -84,7 +84,7 @@ export function PlansSection({
 
       <PlusCompactGate feature="cashflow-card" title="4-week cash flow" description="See your balance week by week from paychecks, bills and spending.">
         <PlanCard icon={icons.chart} title="4-week cash flow" caption="See your balance week by week from paychecks, bills and spending.">
-          <button type="button" onClick={onOpenCashFlow} className="button-secondary w-full" aria-label="Open 4-week cash flow">
+          <button type="button" onClick={onOpenCashFlow} className="button-secondary w-full">
             View cash flow
           </button>
         </PlanCard>
@@ -108,7 +108,7 @@ export function PlansSection({
           title="Savings goals"
           caption={goalSummary.count > 0 ? `${formatCurrency(goalSummary.saved)} saved of ${formatCurrency(goalSummary.target)} across ${goalSummary.count} ${goalSummary.count === 1 ? 'goal' : 'goals'}.` : 'Set a target and watch it grow.'}
         >
-          <button type="button" onClick={onOpenGoals} className="button-secondary w-full" aria-label="Open savings goals">
+          <button type="button" onClick={onOpenGoals} className="button-secondary w-full">
             {goalSummary.count > 0 ? 'View goals' : 'Add a goal'}
           </button>
         </PlanCard>
@@ -118,7 +118,7 @@ export function PlansSection({
             title="Debt payoff"
             caption={debtSummary.count > 0 ? `${formatCurrency(debtSummary.balance)} owed across ${debtSummary.count} ${debtSummary.count === 1 ? 'debt' : 'debts'}.` : 'Plan how to pay balances down.'}
           >
-            <button type="button" onClick={onOpenDebt} className="button-secondary w-full" aria-label="Open debt payoff">
+            <button type="button" onClick={onOpenDebt} className="button-secondary w-full">
               {debtSummary.count > 0 ? 'View payoff plan' : 'Add a debt'}
             </button>
           </PlanCard>

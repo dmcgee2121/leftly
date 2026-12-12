@@ -276,7 +276,7 @@ export function HistorySection({
           {isPlus ? (
             <label className="leftly-field">
               <span>Search History</span>
-              <span className="leftly-input-shell"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Walmart, Food, June, biweekly…" /></span>
+              <span className="leftly-input-shell"><input autoComplete="off" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Walmart, Food, June, biweekly…" /></span>
             </label>
           ) : (
             <div className="min-w-0 sm:col-span-2">
@@ -331,7 +331,8 @@ export function HistorySection({
           {filteredSnapshots.map((snapshot) => (
             <article key={snapshot.id} className="leftly-shell p-3 sm:p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <button type="button" onClick={() => onSelectSnapshot(snapshot.id)} aria-label={`Open details for ${snapshot.label}`} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-4 focus:ring-cyan-400/20">
+                <button type="button" onClick={() => onSelectSnapshot(snapshot.id)} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-4 focus:ring-cyan-400/20">
+                  <span className="sr-only">Open details for {snapshot.label}. </span>
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <h3 className="min-w-0 text-sm font-semibold text-white sm:text-base">{snapshot.label}</h3>
                     <Badge muted>{snapshot.cadence}</Badge>
@@ -410,7 +411,7 @@ export function HistoryInsightsSummaryCard({
             </div>
             {insights.selectedCount === 1 ? <p className="mt-3 text-xs leading-5 text-slate-400">This is a descriptive summary. Comparisons require at least two archived periods.</p> : null}
           </div>
-          <button type="button" className="button-secondary w-full sm:w-auto" onClick={onViewInsights} aria-label="View pay period insights details">View insights</button>
+          <button type="button" className="button-secondary w-full sm:w-auto" onClick={onViewInsights}>View insights<span className="sr-only"> about your pay periods</span></button>
         </div>
       )}
     </section>

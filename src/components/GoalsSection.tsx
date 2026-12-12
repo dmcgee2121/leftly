@@ -204,10 +204,10 @@ export function GoalsSection({
             <input type="text" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Emergency fund" autoComplete="off" maxLength={60} />
           </Field>
           <Field label="Amount to reach">
-            <input type="text" inputMode="decimal" value={draft.target} onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))} placeholder="1000.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.target} onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))} placeholder="1000.00" autoComplete="off" />
           </Field>
           <Field label="Saved so far">
-            <input type="text" inputMode="decimal" value={draft.saved} onChange={(event) => setDraft((current) => ({ ...current, saved: event.target.value }))} placeholder="0.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.saved} onChange={(event) => setDraft((current) => ({ ...current, saved: event.target.value }))} placeholder="0.00" autoComplete="off" />
           </Field>
           <Field label="Finish by (optional)">
             <input type="date" value={draft.targetDate} onChange={(event) => setDraft((current) => ({ ...current, targetDate: event.target.value }))} />
@@ -253,7 +253,7 @@ export function GoalsSection({
           noValidate
         >
           <Field label="Amount">
-            <input type="text" inputMode="decimal" value={moneyAmount} onChange={(event) => setMoneyAmount(event.target.value)} placeholder="50.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={moneyAmount} onChange={(event) => setMoneyAmount(event.target.value)} placeholder="50.00" autoComplete="off" />
           </Field>
           {moneyError ? <p className="leftly-banner-danger" role="alert">{moneyError}</p> : null}
           <div className="leftly-sheet-footer leftly-sheet-footer-sticky">

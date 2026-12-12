@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 
 // One slim list row: tap anywhere on the main part to open/edit the item.
 // Optional status chip and one optional quick action (e.g. "mark paid") on the right.
@@ -28,15 +28,12 @@ export function ItemRow({
   quickAction?: ReactNode
   icon?: ReactNode
 }) {
-  // The button's name is the action ("Edit bill Phone"); the visible details are read as its description,
-  // so screen-reader users hear the amount, date/category and status without opening the item.
-  const detailsId = useId()
+  // The button's name starts with the action ("Edit bill Phone") and then carries the visible text (amount, date,
+  // status), so what is on screen is always inside the name (WCAG 2.5.3 label in name) and nothing is read twice.
   return (
     <div className={`leftly-item-row ${dimmed ? 'leftly-item-row-dimmed' : ''}`}>
-      <button type="button" onClick={onOpen} className="leftly-item-row-main" aria-label={openLabel} aria-describedby={detailsId}>
-        <span id={detailsId} className="sr-only">
-          {[amount, typeof subtitle === 'string' ? subtitle : null, status].filter(Boolean).join(', ')}
-        </span>
+      <button type="button" onClick={onOpen} className="leftly-item-row-main">
+        <span className="sr-only">{openLabel}. </span>
         {icon ? <span className="leftly-icon-tile" aria-hidden="true">{icon}</span> : null}
         <span className="min-w-[6rem] flex-1 text-left">
           <span className="block min-w-0 max-w-full [overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</span>

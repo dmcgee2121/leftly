@@ -56,7 +56,7 @@ export function UpgradeSheet({
         </section>
 
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate-100">
-          <PlusBadge />
+          <PlusBadge decorative />
           <span>{priceLabel}</span>
         </p>
         <p className="text-sm text-slate-300">Buying and restoring open in a later update. Nothing is charged today.</p>

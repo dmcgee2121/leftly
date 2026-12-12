@@ -39,8 +39,8 @@ export function PaycheckSheet({
         title="This paycheck"
         description="Money in, money out, money left over"
         aside={
-          <button type="button" onClick={onOpenMoneyOut} className="leftly-hit-text text-sm font-semibold text-cyan-300" aria-label="Open Money Out">
-            Details ›
+          <button type="button" onClick={onOpenMoneyOut} className="leftly-hit-text text-sm font-semibold text-cyan-300" >
+            Details<span aria-hidden="true"> ›</span><span className="sr-only"> (open Money Out)</span>
           </button>
         }
       />

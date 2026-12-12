@@ -183,7 +183,7 @@ export function CategoryCard({
           {targetEditing ? (
             <div className="leftly-shell-faint grid grid-cols-1 gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <Field label="Category target">
-                <input
+                <input autoComplete="off" enterKeyHint="done"
                   type="number"
                   min="0"
                   step="0.01"

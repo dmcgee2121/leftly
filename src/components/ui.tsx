@@ -1,5 +1,5 @@
 // Shared building blocks: section shells, form fields, badges and messages.
-import type { ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 
 export function SectionShell({
   title,
@@ -74,20 +74,32 @@ export function TabButton({
   )
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A label wrapped around one control. Optional: required marks the control aria-required; error is the id of the message
+ * that explains a problem with it (linked with aria-describedby, and the control is marked invalid while that id is set).
+ */
+export function Field({ label, children, required = false, error }: { label: string; children: ReactNode; required?: boolean; error?: string }) {
+  const child = Children.count(children) === 1 ? Children.toArray(children)[0] : null
+  const extra: Record<string, unknown> = {}
+  if (required) extra['aria-required'] = true
+  if (error) {
+    extra['aria-describedby'] = error
+    extra['aria-invalid'] = true
+  }
+  const control = isValidElement(child) && Object.keys(extra).length > 0 ? cloneElement(child as ReactElement<Record<string, unknown>>, extra) : children
   return (
     <label className="leftly-field">
       <span>{label}</span>
       <span className="leftly-input-shell">
-        {children}
+        {control}
       </span>
     </label>
   )
 }
 
-export function FormMessage({ children }: { children: string }) {
+export function FormMessage({ children, id }: { children: string; id?: string }) {
   return (
-    <p className="leftly-banner-warning" role="alert">
+    <p id={id} className="leftly-banner-warning" role="alert">
       {children}
     </p>
   )

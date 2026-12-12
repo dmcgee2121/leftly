@@ -124,7 +124,7 @@ export function ForecastDetail({
         <div><p className="leftly-panel-label">What-if income</p><p className="leftly-panel-copy">Temporarily test a different next paycheck. This is not saved.</p></div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field label="Expected income">
-            <input
+            <input autoComplete="off" enterKeyHint="done"
               type="text"
               inputMode="decimal"
               value={incomeDraft}
@@ -317,7 +317,6 @@ export function OverviewActionCard({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={`${title}. ${helper}`}
       className={`leftly-overview-action-card w-full ${tone === 'accent' ? 'leftly-overview-action-card-accent' : ''} ${wide ? 'sm:col-span-2' : ''} disabled:cursor-not-allowed disabled:opacity-50`}
     >
       {icon ? <span className="leftly-action-icon" aria-hidden="true">{icon}</span> : null}
@@ -426,7 +425,8 @@ export function SpendingBreakdownCard({
 
   return (
     <section className="leftly-glass p-3.5 sm:p-4" aria-label="Spending breakdown">
-      <button type="button" onClick={onView} className="flex min-h-11 w-full items-start justify-between gap-2 text-left" aria-label="View spending by category">
+      <button type="button" onClick={onView} className="flex min-h-11 w-full items-start justify-between gap-2 text-left">
+        <span className="sr-only">View spending by category. </span>
         <span>
           <span className="block text-base font-semibold text-white">Spending breakdown</span>
           <span className="block text-xs text-slate-400">This pay period</span>

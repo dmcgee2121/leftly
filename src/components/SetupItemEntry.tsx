@@ -185,7 +185,7 @@ export function SetupItemEntry({
             />
           </Field>
           <Field label={type === 'bill' ? (recurring.amountVaries ? 'Usual bill amount' : 'Full bill amount') : 'Amount'}>
-            <input
+            <input autoComplete="off" enterKeyHint="done"
               type="number"
               inputMode="decimal"
               min="0"
@@ -231,7 +231,7 @@ export function SetupItemEntry({
               </Field>
               {recurring.frequency === 'monthly' ? (
                 <Field label="Due day of the month">
-                  <input
+                  <input autoComplete="off" enterKeyHint="done"
                     type="number"
                     inputMode="numeric"
                     min="1"
@@ -293,7 +293,7 @@ export function SetupItemEntry({
                 {recurring.setAsideEnabled ? (
                   <>
                     <Field label="Set aside from each paycheck">
-                      <input
+                      <input autoComplete="off" enterKeyHint="done"
                         type="number"
                         min="0"
                         step="0.01"

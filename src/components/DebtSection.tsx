@@ -195,7 +195,7 @@ export function DebtSection({
                   value={formatDuration(plan.months)}
                   caption={`Around ${payoffMonthLabel(plan.months)} · about ${formatCurrency(plan.totalInterest)} in interest`}
                 >
-                  {interestSaved > 0 ? <p className="relative z-10 mt-3 text-sm text-cyan-50/90">Saves about {formatCurrency(interestSaved)} in interest compared with minimums only.</p> : null}
+                  {interestSaved > 0 ? <p className="relative z-10 mt-3 text-sm text-cyan-50">Saves about {formatCurrency(interestSaved)} in interest compared with minimums only.</p> : null}
                 </HeroCard>
                 <ol className="grid gap-2" aria-label="Payoff order">
                   {plan.order.map((step, index) => (

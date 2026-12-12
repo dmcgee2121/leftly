@@ -34,15 +34,15 @@ export function FinancialPulseHero({
         <p className={`leftly-hero-value break-words ${totals.safeToSpend < 0 ? 'text-rose-100' : ''}`} data-testid="hero-money-left">
           {formatCurrency(totals.safeToSpend)}
         </p>
-        <p className="mt-2 text-xs text-cyan-100/80">{leftoverStatus} · {rangeLabel}</p>
+        <p className="mt-2 text-xs text-cyan-100">{leftoverStatus} · {rangeLabel}</p>
       </div>
       {totals.coveredBySetAside > 0 ? (
-        <p className="relative z-10 mt-2 text-xs text-cyan-100/80">
+        <p className="relative z-10 mt-2 text-xs text-cyan-100">
           {formatCurrency(totals.coveredBySetAside)} of bills is paid from money you set aside, so it is not counted twice.
         </p>
       ) : null}
       {payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0 ? (
-        <p className="relative z-10 mt-3 text-xs text-cyan-100/80">Rollover {formatCurrency(payPeriod.rolloverAmount)}</p>
+        <p className="relative z-10 mt-3 text-xs text-cyan-100">Rollover {formatCurrency(payPeriod.rolloverAmount)}</p>
       ) : null}
     </section>
   )
@@ -426,7 +426,7 @@ export function SpendingBreakdownCard({
 
   return (
     <section className="leftly-glass p-3.5 sm:p-4" aria-label="Spending breakdown">
-      <button type="button" onClick={onView} className="flex w-full items-start justify-between gap-2 text-left" aria-label="View spending by category">
+      <button type="button" onClick={onView} className="flex min-h-11 w-full items-start justify-between gap-2 text-left" aria-label="View spending by category">
         <span>
           <span className="block text-base font-semibold text-white">Spending breakdown</span>
           <span className="block text-xs text-slate-400">This pay period</span>

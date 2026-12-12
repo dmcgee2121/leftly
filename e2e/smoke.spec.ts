@@ -1613,6 +1613,96 @@ test.describe('phone', () => {
     expect(await readLeft()).toBe(leftUnlocked)
   })
 
+  test('Key controls are at least 44x44 on phones and keyboard focus draws a visible ring (LFT-086)', async ({ page }) => {
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const expectBig = async (locator: ReturnType<Page['locator']>, label: string) => {
+      await expect(locator.first(), label).toBeVisible()
+      const box = await locator.first().boundingBox()
+      expect(box, label).not.toBeNull()
+      expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(43.5)
+      expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(43.5)
+    }
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      // Tab bar.
+      for (const name of ['Go to Overview', 'Go to Money Out', 'Go to Plans', 'Open More', 'Add an expense']) {
+        await expectBig(page.getByRole('button', { name }), name)
+      }
+      // Overview: small text links and row action buttons.
+      await expectBig(page.getByRole('button', { name: 'Open Money Out' }), 'Open Money Out link')
+      await expectBig(page.getByRole('button', { name: 'See all upcoming' }), 'See all upcoming link')
+      await expectBig(page.locator('.leftly-overview-inline-button'), 'row action button')
+      await expectNothingWiderThanScreen(page)
+      // Money Out chips.
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expectBig(page.locator('.leftly-chip-button').first(), 'Money Out chip')
+      await expectNothingWiderThanScreen(page)
+      // Plans: tappable cards and the spending link.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await expectBig(page.getByRole('button', { name: 'View spending by category' }), 'spending card')
+      await expectNothingWiderThanScreen(page)
+      // Add buttons and filter chips.
+      await openMore(page)
+      await clickMenu(page, 'Subscriptions')
+      await expectBig(page.getByRole('button', { name: 'Add subscription' }), 'Add subscription')
+      await expectNothingWiderThanScreen(page)
+      await openMore(page)
+      await clickMenu(page, 'Categories')
+      await expectBig(page.getByRole('button', { name: 'Unpaid bills', exact: true }), 'filter chip')
+      await expectFitsExceptScrollRows(page)
+      // Sheet close button.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await page.getByRole('button', { name: 'Add an expense' }).click()
+      await expectBig(page.getByRole('button', { name: 'Close Quick Add' }), 'sheet close')
+      await page.getByRole('button', { name: 'Close Quick Add' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+
+    // Keyboard focus: every control reached by Tab shows an outline of at least 2px; a tap or click shows none.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    const seen = new Set<string>()
+    // Forward through the tab bar, then backwards through the screen's own controls.
+    const keys = ['Tab', 'Tab', 'Tab', 'Tab', ...Array.from({ length: 12 }, () => 'Shift+Tab')]
+    for (const [i, key] of keys.entries()) {
+      await page.keyboard.press(key)
+      const ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (!el || el === document.body) return null
+        const style = getComputedStyle(el)
+        return { id: `${el.tagName}:${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 20)}`, visible: el.matches(':focus-visible'), width: parseFloat(style.outlineWidth), style: style.outlineStyle, color: style.outlineColor }
+      })
+      if (ring === null) {
+        expect(key === 'Tab' && i === 4, `focus left the page unexpectedly at stop ${i}`).toBe(true) // past the last control, into the browser's own
+        continue
+      }
+      expect(ring!.visible).toBe(true)
+      expect(ring!.style).toBe('solid')
+      expect(ring!.width).toBeGreaterThanOrEqual(2)
+      expect(ring!.color).not.toBe('rgba(0, 0, 0, 0)')
+      // Mint-filled controls get a dark inner ring: a mint one would disappear into the fill.
+      if (ring!.id.includes('Add an expense')) expect(ring!.color).not.toBe('rgb(98, 233, 184)')
+      seen.add(ring!.id)
+    }
+    expect(seen.size).toBeGreaterThan(8)
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    const afterClick = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      return { visible: el.matches(':focus-visible'), style: getComputedStyle(el).outlineStyle }
+    })
+    expect(afterClick.visible).toBe(false)
+    expect(afterClick.style).toBe('none')
+  })
+
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {
     await loadDemo(page)
     const iso = await todayInBrowser(page)

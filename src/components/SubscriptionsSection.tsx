@@ -147,7 +147,7 @@ export function SubscriptionsSection({
           caption={`${formatCurrency(summary.yearly)} a year across ${summary.activeCount} active ${summary.activeCount === 1 ? 'subscription' : 'subscriptions'}`}
         >
           {summary.renewingSoon.length > 0 ? (
-            <p className="relative z-10 mt-3 text-sm text-cyan-50/90">
+            <p className="relative z-10 mt-3 text-sm text-cyan-50">
               Renewing this week: {summary.renewingSoon.map(({ item }) => item.name).join(', ')}
             </p>
           ) : null}

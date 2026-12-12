@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Bill, BudgetPeriod, CategoryTargets, Expense, PayCadence, PayPeriodSnapshot } from '../types/budget'
 import { formatDateRangeLabel } from '../lib/dateLabels'
+import { Field } from './ui'
 
 const buttonStyles = {
   primary:
@@ -204,7 +205,7 @@ export function StartFromHistoryPanel({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
-                <input
+                <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                   type="number"
                   min="0"
                   step="0.01"
@@ -465,17 +466,6 @@ function PreviewGroup({
         <p className="mt-2 text-sm leading-6 text-slate-400">{emptyLabel}</p>
       )}
     </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="leftly-field">
-      <span>{label}</span>
-      <span className="leftly-input-shell">
-        {children}
-      </span>
-    </label>
   )
 }
 

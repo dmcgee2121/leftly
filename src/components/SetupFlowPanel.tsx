@@ -19,6 +19,7 @@ import {
   type SetupSubscriptionDraft,
 } from '../lib/setupItems'
 import { SetupItemEntry, type SetupEntryValue } from './SetupItemEntry'
+import { Field } from './ui'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -304,7 +305,7 @@ export function SetupFlowPanel({
         <div className="leftly-panel-section">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Paycheck amount">
-              <input
+              <input autoComplete="off" enterKeyHint="done"
                 type="number"
                 inputMode="decimal"
                 min="0"
@@ -527,7 +528,7 @@ function renderPanel(
     <section className="leftly-shell leftly-shell-accent overflow-clip p-4 sm:p-5">
       <div className="border-b border-slate-800/70 pb-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs uppercase tracking-[0.22em] text-cyan-200/70">{stepTitle}</p>
+          <p className="text-xs uppercase tracking-[0.22em] text-cyan-200">{stepTitle}</p>
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" onClick={onClearDraft} className="leftly-text-action">
               Start over
@@ -714,13 +715,3 @@ function SummaryCard({ label, value, detail }: { label: string; value: string; d
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="leftly-field">
-      <span>{label}</span>
-      <span className="leftly-input-shell">
-        {children}
-      </span>
-    </label>
-  )
-}

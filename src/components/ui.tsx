@@ -1,5 +1,5 @@
 // Shared building blocks: section shells, form fields, badges and messages.
-import type { ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 
 export function SectionShell({
   title,
@@ -63,7 +63,7 @@ export function TabButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className={`shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold tracking-[0.01em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`min-h-11 shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold tracking-[0.01em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
         active
           ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-100 shadow-[0_0_0_1px_rgba(34,211,238,0.15)]'
           : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white'
@@ -74,20 +74,32 @@ export function TabButton({
   )
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A label wrapped around one control. Optional: required marks the control aria-required; error is the id of the message
+ * that explains a problem with it (linked with aria-describedby, and the control is marked invalid while that id is set).
+ */
+export function Field({ label, children, required = false, error }: { label: string; children: ReactNode; required?: boolean; error?: string }) {
+  const child = Children.count(children) === 1 ? Children.toArray(children)[0] : null
+  const extra: Record<string, unknown> = {}
+  if (required) extra['aria-required'] = true
+  if (error) {
+    extra['aria-describedby'] = error
+    extra['aria-invalid'] = true
+  }
+  const control = isValidElement(child) && Object.keys(extra).length > 0 ? cloneElement(child as ReactElement<Record<string, unknown>>, extra) : children
   return (
     <label className="leftly-field">
       <span>{label}</span>
       <span className="leftly-input-shell">
-        {children}
+        {control}
       </span>
     </label>
   )
 }
 
-export function FormMessage({ children }: { children: string }) {
+export function FormMessage({ children, id }: { children: string; id?: string }) {
   return (
-    <p className="leftly-banner-warning" role="alert">
+    <p id={id} className="leftly-banner-warning" role="alert">
       {children}
     </p>
   )
@@ -187,9 +199,9 @@ export function HeroCard({
         <div className="min-w-0">
           <p className="leftly-hero-label">{label}</p>
           <p className="leftly-hero-value break-words">{value}</p>
-          {caption ? <p className="mt-1.5 text-sm text-cyan-100/80">{caption}</p> : null}
+          {caption ? <p className="mt-1.5 text-sm text-cyan-100">{caption}</p> : null}
         </div>
-        {aside ? <div className="relative z-10 shrink-0 text-right text-sm text-cyan-50/90">{aside}</div> : null}
+        {aside ? <div className="relative z-10 shrink-0 text-right text-sm text-cyan-50">{aside}</div> : null}
       </div>
       {children ? <div className="relative z-10 mt-3">{children}</div> : null}
     </section>

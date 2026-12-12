@@ -58,7 +58,7 @@ export function RealAmountOverlay({
         <label className="leftly-field">
           <span>Amount paid</span>
           <span className="leftly-input-shell">
-            <input
+            <input autoComplete="off" enterKeyHint="done"
               ref={inputRef}
               type="number"
               min="0"

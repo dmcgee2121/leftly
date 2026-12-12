@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Account, Bill, BudgetCategory, Expense } from '../types/budget'
 import { getAccountKindLabel, localToday } from '../lib/accounts'
+import { Field } from './ui'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -198,15 +199,15 @@ export function EditItemPanel({
 
         <form className="mt-4 grid gap-4" onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Name">
-              <input
+            <Field label="Name" required error={error ? 'edit-item-error' : undefined}>
+              <input autoComplete="off"
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 placeholder={target.kind === 'bill' ? 'Rent' : 'Groceries'}
               />
             </Field>
-            <Field label="Amount">
-              <input
+            <Field label="Amount" required error={error ? 'edit-item-error' : undefined}>
+              <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                 type="number"
                 min="0"
                 step="0.01"
@@ -252,7 +253,7 @@ export function EditItemPanel({
           ) : null}
 
           <Field label="Notes">
-            <input
+            <input autoComplete="off"
               value={draft.notes}
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
               placeholder="Optional"
@@ -278,7 +279,7 @@ export function EditItemPanel({
           ) : null}
 
           {error ? (
-            <p className="leftly-banner-danger" role="alert">
+            <p id="edit-item-error" className="leftly-banner-danger" role="alert">
               {error}
             </p>
           ) : null}
@@ -308,17 +309,6 @@ export function EditItemPanel({
         </form>
       </section>
     </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="leftly-field">
-      <span>{label}</span>
-      <span className="leftly-input-shell">
-        {children}
-      </span>
-    </label>
   )
 }
 

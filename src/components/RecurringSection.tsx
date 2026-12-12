@@ -17,6 +17,7 @@ import {
 import { localToday } from '../lib/accounts'
 import { AppOverlay } from './AppOverlay'
 import { ItemRow } from './ItemRow'
+import { Field } from './ui'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -533,7 +534,7 @@ export function RecurringSection({
               </Field>
             ) : null}
             <Field label="Search">
-              <input
+              <input autoComplete="off"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search repeating items"
@@ -608,14 +609,14 @@ export function RecurringSection({
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Field label="Name">
-                      <input
+                      <input autoComplete="off"
                         value={row.name}
                         onChange={(event) => updateBulkRow(index, { name: event.target.value })}
                         placeholder="Rent"
                       />
                     </Field>
                     <Field label="Amount">
-                      <input
+                      <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                         type="number"
                         min="0"
                         step="0.01"
@@ -647,7 +648,7 @@ export function RecurringSection({
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Due day">
-                      <input
+                      <input inputMode="numeric" autoComplete="off" enterKeyHint="done"
                         type="number"
                         min="1"
                         max="31"
@@ -692,8 +693,8 @@ export function RecurringSection({
         onClose={resetForm}
       >
           <form id="repeating-item-form" className="grid gap-4" onSubmit={handleSubmit}>
-          <Field label="Name">
-            <input
+          <Field label="Name" required error={error ? 'repeating-item-error' : undefined}>
+            <input autoComplete="off"
               value={draft.name}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               placeholder="Rent"
@@ -701,7 +702,7 @@ export function RecurringSection({
           </Field>
 
           <Field label={draft.kind === 'bill' && draft.amountVaries ? 'Usual amount' : 'Amount'}>
-            <input
+            <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
               type="number"
               min="0"
               step="0.01"
@@ -761,7 +762,7 @@ export function RecurringSection({
 
           {hasCustomGroups || (draft.planName.trim() !== '' && draft.planName.trim() !== MAIN_BILL_PLAN) ? (
             <Field label="Group name">
-              <input
+              <input autoComplete="off"
                 list="repeating-group-names"
                 value={draft.planName}
                 onChange={(event) => setDraft({ ...draft, planName: event.target.value })}
@@ -799,7 +800,7 @@ export function RecurringSection({
 
           {draft.scheduleType === 'monthly' ? (
             <Field label="Due day">
-              <input
+              <input inputMode="numeric" autoComplete="off" enterKeyHint="done"
                 type="number"
                 min="1"
                 max="31"
@@ -889,7 +890,7 @@ export function RecurringSection({
               {draft.setAsideEnabled ? (
                 <>
                   <Field label="Amount from each paycheck">
-                    <input
+                    <input autoComplete="off" enterKeyHint="done"
                       type="number"
                       min="0"
                       step="0.01"
@@ -921,7 +922,7 @@ export function RecurringSection({
           ) : null}
 
           {error ? (
-            <p className="leftly-banner-danger" role="alert">
+            <p id="repeating-item-error" className="leftly-banner-danger" role="alert">
               {error}
             </p>
           ) : null}
@@ -1048,17 +1049,6 @@ function Panel({ title, action, helper, children }: { title: string; action: str
       </div>
       {children}
     </section>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="leftly-field">
-      <span>{label}</span>
-      <span className="leftly-input-shell">
-        {children}
-      </span>
-    </label>
   )
 }
 

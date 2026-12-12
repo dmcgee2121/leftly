@@ -147,7 +147,7 @@ export function SubscriptionsSection({
           caption={`${formatCurrency(summary.yearly)} a year across ${summary.activeCount} active ${summary.activeCount === 1 ? 'subscription' : 'subscriptions'}`}
         >
           {summary.renewingSoon.length > 0 ? (
-            <p className="relative z-10 mt-3 text-sm text-cyan-50/90">
+            <p className="relative z-10 mt-3 text-sm text-cyan-50">
               Renewing this week: {summary.renewingSoon.map(({ item }) => item.name).join(', ')}
             </p>
           ) : null}
@@ -240,7 +240,7 @@ export function SubscriptionsSection({
             <input type="text" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Netflix" autoComplete="off" maxLength={60} />
           </Field>
           <Field label="Price each time">
-            <input type="text" inputMode="decimal" value={draft.amount} onChange={(event) => setDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="15.99" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.amount} onChange={(event) => setDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="15.99" autoComplete="off" />
           </Field>
           <Field label="How often">
             <select value={draft.cycle} onChange={(event) => setDraft((current) => ({ ...current, cycle: event.target.value as SubscriptionCycle }))}>

@@ -8,6 +8,7 @@ import { formatDateLabel } from '../lib/dateLabels'
 import type { CategoryTargetProgress, CategorySummary } from '../types/app'
 import { MiniTargetStat, Field, EmptyState } from './ui'
 import { ItemRow, PaidToggle } from './ItemRow'
+import { PlusBadge } from './PlusBadge'
 
 export function TargetProgressCard({
   progress,
@@ -77,6 +78,7 @@ export function CategoryCard({
   summary,
   targetProgress,
   targetEditing,
+  targetLocked = false,
   targetDraft,
   targetError,
   expanded,
@@ -98,6 +100,8 @@ export function CategoryCard({
   summary: CategorySummary
   targetProgress: CategoryTargetProgress | null
   targetEditing: boolean
+  /** Without Plus the Set/Edit target button shows a Plus badge and opens the upgrade sheet. */
+  targetLocked?: boolean
   targetDraft: string
   targetError: string
   expanded: boolean
@@ -179,7 +183,7 @@ export function CategoryCard({
           {targetEditing ? (
             <div className="leftly-shell-faint grid grid-cols-1 gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <Field label="Category target">
-                <input
+                <input autoComplete="off" enterKeyHint="done"
                   type="number"
                   min="0"
                   step="0.01"
@@ -251,8 +255,9 @@ export function CategoryCard({
 
           <div className="flex flex-wrap items-center gap-2">
             {!targetEditing ? (
-              <button type="button" onClick={onStartEditingTarget} className="button-secondary flex-1 sm:flex-none">
+              <button type="button" onClick={onStartEditingTarget} className="button-secondary flex flex-1 items-center justify-center gap-2 sm:flex-none" data-plus-feature={targetLocked ? 'target-edit' : undefined}>
                 {targetProgress ? 'Edit target' : 'Set target'}
+                {targetLocked ? <PlusBadge /> : null}
               </button>
             ) : null}
             {targetProgress && !targetEditing ? (

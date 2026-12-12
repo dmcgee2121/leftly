@@ -9,6 +9,8 @@ import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
 import { formatHistoryPeriodLabel, getSnapshotCarriedOverSummary, getSnapshotTopExpenseCategories, calculateCategoryTargetProgress, getSnapshotLeftlyStatus, formatArchivedDate, getSnapshotStartingIncome } from '../lib/appHelpers'
 import type { HistorySort } from '../types/app'
 import { TargetProgressCard } from './CategoryCards'
+import { PlusLockedCard } from './PlusGate'
+import { useEntitlement } from '../hooks/useEntitlement'
 import { OverviewSectionHeader } from './OverviewCards'
 import { Badge, MiniStat, EmptyState } from './ui'
 
@@ -32,7 +34,10 @@ export function HistorySection({
   formatCurrency: (value: number) => string
 }) {
   const [showAllExpenses, setShowAllExpenses] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
+  const { isPlus } = useEntitlement()
+  const [typedQuery, setSearchQuery] = useState('')
+  // History search is Plus. Without it the query is always empty, so the whole saved list shows and nothing is hidden.
+  const searchQuery = isPlus ? typedQuery : ''
   const [historySort, setHistorySort] = useState<HistorySort>('newest')
 
   const filteredSnapshots = useMemo(() => {
@@ -116,7 +121,7 @@ export function HistorySection({
         <div className="leftly-shell-accent grid gap-3 p-3 sm:p-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/70">Final Leftly</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100">Final Leftly</p>
               <p className={`mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl ${selectedSnapshot.totals.leftover < 0 ? 'text-rose-200' : 'text-cyan-50'}`}>
                 {formatCurrency(selectedSnapshot.totals.leftover)}
               </p>
@@ -268,10 +273,16 @@ export function HistorySection({
     <div className="grid gap-4">
       {snapshots.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-800/70 bg-slate-950/40 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-4">
-          <label className="leftly-field">
-            <span>Search History</span>
-            <span className="leftly-input-shell"><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Walmart, Food, June, biweekly…" /></span>
-          </label>
+          {isPlus ? (
+            <label className="leftly-field">
+              <span>Search History</span>
+              <span className="leftly-input-shell"><input autoComplete="off" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Walmart, Food, June, biweekly…" /></span>
+            </label>
+          ) : (
+            <div className="min-w-0 sm:col-span-2">
+              <PlusLockedCard feature="history-search" title="Search History" description="Find a pay period, bill or purchase across everything you saved. Your full list stays below." />
+            </div>
+          )}
           <label className="leftly-field sm:min-w-56">
             <span>Sort history</span>
             <span className="leftly-input-shell">
@@ -320,7 +331,8 @@ export function HistorySection({
           {filteredSnapshots.map((snapshot) => (
             <article key={snapshot.id} className="leftly-shell p-3 sm:p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <button type="button" onClick={() => onSelectSnapshot(snapshot.id)} aria-label={`Open details for ${snapshot.label}`} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-4 focus:ring-cyan-400/20">
+                <button type="button" onClick={() => onSelectSnapshot(snapshot.id)} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-4 focus:ring-cyan-400/20">
+                  <span className="sr-only">Open details for {snapshot.label}. </span>
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <h3 className="min-w-0 text-sm font-semibold text-white sm:text-base">{snapshot.label}</h3>
                     <Badge muted>{snapshot.cadence}</Badge>
@@ -399,7 +411,7 @@ export function HistoryInsightsSummaryCard({
             </div>
             {insights.selectedCount === 1 ? <p className="mt-3 text-xs leading-5 text-slate-400">This is a descriptive summary. Comparisons require at least two archived periods.</p> : null}
           </div>
-          <button type="button" className="button-secondary w-full sm:w-auto" onClick={onViewInsights} aria-label="View pay period insights details">View insights</button>
+          <button type="button" className="button-secondary w-full sm:w-auto" onClick={onViewInsights}>View insights<span className="sr-only"> about your pay periods</span></button>
         </div>
       )}
     </section>

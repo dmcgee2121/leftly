@@ -9,6 +9,7 @@ import { forecastStatusClass, forecastStatusLabel, formatHistoryPeriodLabel, get
 import type { OverviewTotals, BillPaymentSummary, DueSoonBillRow } from '../types/app'
 import { EmptyState, Field, Badge, IconTile } from './ui'
 import { icons } from './iconSet'
+import { PlusCompactGate } from './PlusGate'
 
 export function FinancialPulseHero({
   payPeriod,
@@ -33,15 +34,15 @@ export function FinancialPulseHero({
         <p className={`leftly-hero-value break-words ${totals.safeToSpend < 0 ? 'text-rose-100' : ''}`} data-testid="hero-money-left">
           {formatCurrency(totals.safeToSpend)}
         </p>
-        <p className="mt-2 text-xs text-cyan-100/80">{leftoverStatus} · {rangeLabel}</p>
+        <p className="mt-2 text-xs text-cyan-100">{leftoverStatus} · {rangeLabel}</p>
       </div>
       {totals.coveredBySetAside > 0 ? (
-        <p className="relative z-10 mt-2 text-xs text-cyan-100/80">
+        <p className="relative z-10 mt-2 text-xs text-cyan-100">
           {formatCurrency(totals.coveredBySetAside)} of bills is paid from money you set aside, so it is not counted twice.
         </p>
       ) : null}
       {payPeriod?.rolloverAmount && payPeriod.rolloverAmount > 0 ? (
-        <p className="relative z-10 mt-3 text-xs text-cyan-100/80">Rollover {formatCurrency(payPeriod.rolloverAmount)}</p>
+        <p className="relative z-10 mt-3 text-xs text-cyan-100">Rollover {formatCurrency(payPeriod.rolloverAmount)}</p>
       ) : null}
     </section>
   )
@@ -57,30 +58,32 @@ export function NextPaycheckForecastCard({
   onView: () => void
 }) {
   return (
-    <section className="leftly-glass p-3.5 sm:p-4" aria-label="Next paycheck forecast">
-      <button
-        type="button"
-        onClick={onView}
-        disabled={!forecast.available}
-        className="flex w-full items-center gap-3 text-left disabled:cursor-default"
-        aria-label="View next paycheck forecast details"
-      >
-        <IconTile>{icons.chart}</IconTile>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.95rem] font-semibold text-white">Cash flow forecast</span>
-          <span className="block text-xs text-slate-400">
-            {forecast.available ? 'To your next paycheck' : 'Forecast unavailable'}
+    <PlusCompactGate feature="forecast-card" title="Cash flow forecast" description="See what is left by your next paycheck.">
+      <section className="leftly-glass p-3.5 sm:p-4" aria-label="Next paycheck forecast">
+        <button
+          type="button"
+          onClick={onView}
+          disabled={!forecast.available}
+          className="flex w-full items-center gap-3 text-left disabled:cursor-default"
+          aria-label="View next paycheck forecast details"
+        >
+          <IconTile>{icons.chart}</IconTile>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.95rem] font-semibold text-white">Cash flow forecast</span>
+            <span className="block text-xs text-slate-400">
+              {forecast.available ? 'To your next paycheck' : 'Forecast unavailable'}
+            </span>
           </span>
-        </span>
-        {forecast.available ? (
-          <span className="shrink-0 text-right">
-            <span className="block whitespace-nowrap text-base font-semibold tracking-[-0.02em] text-cyan-300">{formatCurrency(forecast.projectedLeft)}</span>
-            <span className={`block whitespace-nowrap text-[11px] font-semibold ${forecastStatusClass(forecast.status)}`}>{forecastStatusLabel(forecast.status)}</span>
-          </span>
-        ) : null}
-        <span className="shrink-0 text-slate-500" aria-hidden="true">›</span>
-      </button>
-    </section>
+          {forecast.available ? (
+            <span className="shrink-0 text-right">
+              <span className="block whitespace-nowrap text-base font-semibold tracking-[-0.02em] text-cyan-300">{formatCurrency(forecast.projectedLeft)}</span>
+              <span className={`block whitespace-nowrap text-[11px] font-semibold ${forecastStatusClass(forecast.status)}`}>{forecastStatusLabel(forecast.status)}</span>
+            </span>
+          ) : null}
+          <span className="shrink-0 text-slate-500" aria-hidden="true">›</span>
+        </button>
+      </section>
+    </PlusCompactGate>
   )
 }
 
@@ -121,7 +124,7 @@ export function ForecastDetail({
         <div><p className="leftly-panel-label">What-if income</p><p className="leftly-panel-copy">Temporarily test a different next paycheck. This is not saved.</p></div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field label="Expected income">
-            <input
+            <input autoComplete="off" enterKeyHint="done"
               type="text"
               inputMode="decimal"
               value={incomeDraft}
@@ -314,7 +317,6 @@ export function OverviewActionCard({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={`${title}. ${helper}`}
       className={`leftly-overview-action-card w-full ${tone === 'accent' ? 'leftly-overview-action-card-accent' : ''} ${wide ? 'sm:col-span-2' : ''} disabled:cursor-not-allowed disabled:opacity-50`}
     >
       {icon ? <span className="leftly-action-icon" aria-hidden="true">{icon}</span> : null}
@@ -423,7 +425,8 @@ export function SpendingBreakdownCard({
 
   return (
     <section className="leftly-glass p-3.5 sm:p-4" aria-label="Spending breakdown">
-      <button type="button" onClick={onView} className="flex w-full items-start justify-between gap-2 text-left" aria-label="View spending by category">
+      <button type="button" onClick={onView} className="flex min-h-11 w-full items-start justify-between gap-2 text-left">
+        <span className="sr-only">View spending by category. </span>
         <span>
           <span className="block text-base font-semibold text-white">Spending breakdown</span>
           <span className="block text-xs text-slate-400">This pay period</span>

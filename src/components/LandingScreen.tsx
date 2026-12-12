@@ -23,7 +23,7 @@ export function LandingScreen({
       <div className="grid gap-5">
         <div className="grid gap-3">
           <div className="grid gap-2">
-            <p className="text-[0.75rem] font-semibold uppercase tracking-[0.22em] text-cyan-100/70">Welcome to Leftly</p>
+            <p className="text-[0.75rem] font-semibold uppercase tracking-[0.22em] text-cyan-100">Welcome to Leftly</p>
             <h1 className="max-w-xl text-[2rem] font-semibold tracking-[-0.05em] text-white sm:text-[3rem]">
               Know what&apos;s left before you spend.
             </h1>

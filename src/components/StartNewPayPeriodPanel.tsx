@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { Bill, BudgetPeriod, PayCadence, RecurringItemTemplate } from '../types/budget'
 import { buildRecurringPreview, previewItemKey, type RecurringPreviewItem } from '../lib/recurring'
 import { sortUnpaidForNextPeriod } from '../lib/nextPaycheck'
@@ -9,6 +8,7 @@ import { roundCurrencyAmount } from '../lib/appHelpers'
 import { formatDateLabel, formatDateRangeLabel } from '../lib/dateLabels'
 
 import { startPaycheckDatesProblem, startPaycheckSteps } from '../lib/startPaycheckSteps'
+import { Field } from './ui'
 
 const buttonStyles = {
   primary: 'button-primary',
@@ -387,7 +387,7 @@ export function StartNewPayPeriodPanel({
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Income amount">
-                <input
+                <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                   type="number"
                   min="0"
                   step="0.01"
@@ -792,17 +792,6 @@ function ReadOnlyGroup({ title, note, rows }: { title: string; note: string; row
         </div>
       ))}
     </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="leftly-field">
-      <span>{label}</span>
-      <span className="leftly-input-shell">
-        {children}
-      </span>
-    </label>
   )
 }
 

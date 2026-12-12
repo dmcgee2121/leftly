@@ -44,11 +44,16 @@
   }
 
   .leftly-pill {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
+    @apply inline-flex min-h-11 items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-4 py-2 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300;
   }
 
   .leftly-coming-soon {
     @apply inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-600 bg-slate-900/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400;
+  }
+
+  /* Small text links: a 44px tap box that does not change the layout (the extra height is pulled back with negative margins). */
+  .leftly-hit-text {
+    @apply -mx-2 -my-3 inline-flex min-h-11 min-w-11 items-center justify-center px-2;
   }
 
   .leftly-section-label {
@@ -201,7 +206,7 @@
   .leftly-input-shell:is(input, textarea)::placeholder,
   .leftly-input-shell input::placeholder,
   .leftly-input-shell textarea::placeholder {
-    color: rgb(100 116 139 / 1);
+    color: #8aa0a8; /* AA on every surface, see tests/contrast.test.ts */
   }
 
   .leftly-input-shell:is(input, select, textarea):focus,
@@ -315,7 +320,7 @@
   }
 
   .leftly-chip-button {
-    @apply inline-flex min-h-11 items-center rounded-full border border-slate-700/90 bg-slate-900/75 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white;
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-slate-700/90 bg-slate-900/75 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white;
   }
 
   .leftly-chip-button-active {
@@ -415,7 +420,7 @@
   }
 
   .leftly-action-icon {
-    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cyan-300;
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-cyan-300;
   }
 
   .leftly-donut {
@@ -477,7 +482,7 @@
   }
 
   .leftly-overview-inline-button {
-    @apply inline-flex min-h-9 items-center justify-center rounded-xl border border-cyan-400/15 bg-slate-950/50 px-3.5 py-1.5 text-xs font-semibold text-cyan-100 transition hover:border-cyan-400/30 hover:text-white active:translate-y-px;
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-cyan-400/15 bg-slate-950/50 px-3.5 py-1.5 text-xs font-semibold text-cyan-100 transition hover:border-cyan-400/30 hover:text-white active:translate-y-px;
   }
 
   .leftly-progress-fill {
@@ -1083,4 +1088,27 @@
   .leftly-setup-saved {
     animation: none;
   }
+}
+
+/* ---- LFT-086 keyboard focus ---- */
+/* One ring for every control, only for keyboard focus (not taps). A mint outline with a dark gap works on the dark
+   surfaces and on the mint primary buttons. !important so older per-component focus rules cannot hide it. */
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #62e9b8 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #061317 !important;
+}
+
+/* Inside rows that clip (horizontal chip scrollers, overflow-hidden cards) draw the ring inside the control so it is never cut off. */
+:is(.overflow-x-auto, .overflow-hidden, .overflow-x-hidden, .overflow-y-auto, .overflow-auto, .leftly-tab-bar) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-offset: -3px !important;
+  box-shadow: none !important;
+}
+
+/* Mint-filled controls (primary buttons, the tab bar Add button): a mint ring would vanish into the fill, so use a dark inner ring with a mint halo. */
+html body :is(button, a).button-primary:focus-visible,
+html body :is(button, a).leftly-tab-add:focus-visible {
+  outline: 3px solid #061317 !important;
+  outline-offset: -4px !important;
+  box-shadow: 0 0 0 3px #62e9b8 !important;
 }

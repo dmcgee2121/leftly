@@ -168,7 +168,7 @@ export function MoneyOutSection({
             ))}
           </div>
           <Field label="Search money out">
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, category, note or account" />
+            <input autoComplete="off" enterKeyHint="search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, category, note or account" />
           </Field>
         </div>
       ) : null}

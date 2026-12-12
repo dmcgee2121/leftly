@@ -183,7 +183,7 @@ export function DebtSection({
             ))}
           </div>
           <Field label="Extra you can pay each month (optional)">
-            <input type="text" inputMode="decimal" value={extraText} onChange={(event) => setExtraText(event.target.value)} placeholder="0.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={extraText} onChange={(event) => setExtraText(event.target.value)} placeholder="0.00" autoComplete="off" />
           </Field>
           {extra === null ? <p className="leftly-banner-danger" role="alert">Enter the extra amount as a number, like 100, or leave it empty.</p> : null}
 
@@ -195,7 +195,7 @@ export function DebtSection({
                   value={formatDuration(plan.months)}
                   caption={`Around ${payoffMonthLabel(plan.months)} · about ${formatCurrency(plan.totalInterest)} in interest`}
                 >
-                  {interestSaved > 0 ? <p className="relative z-10 mt-3 text-sm text-cyan-50/90">Saves about {formatCurrency(interestSaved)} in interest compared with minimums only.</p> : null}
+                  {interestSaved > 0 ? <p className="relative z-10 mt-3 text-sm text-cyan-50">Saves about {formatCurrency(interestSaved)} in interest compared with minimums only.</p> : null}
                 </HeroCard>
                 <ol className="grid gap-2" aria-label="Payoff order">
                   {plan.order.map((step, index) => (
@@ -230,13 +230,13 @@ export function DebtSection({
             <input type="text" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Visa card" autoComplete="off" maxLength={60} />
           </Field>
           <Field label="Balance you owe">
-            <input type="text" inputMode="decimal" value={draft.balance} onChange={(event) => setDraft((current) => ({ ...current, balance: event.target.value }))} placeholder="2400.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.balance} onChange={(event) => setDraft((current) => ({ ...current, balance: event.target.value }))} placeholder="2400.00" autoComplete="off" />
           </Field>
           <Field label="Interest rate (APR %)">
-            <input type="text" inputMode="decimal" value={draft.apr} onChange={(event) => setDraft((current) => ({ ...current, apr: event.target.value }))} placeholder="22.99" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.apr} onChange={(event) => setDraft((current) => ({ ...current, apr: event.target.value }))} placeholder="22.99" autoComplete="off" />
           </Field>
           <Field label="Minimum monthly payment">
-            <input type="text" inputMode="decimal" value={draft.minPayment} onChange={(event) => setDraft((current) => ({ ...current, minPayment: event.target.value }))} placeholder="55.00" autoComplete="off" />
+            <input enterKeyHint="done" type="text" inputMode="decimal" value={draft.minPayment} onChange={(event) => setDraft((current) => ({ ...current, minPayment: event.target.value }))} placeholder="55.00" autoComplete="off" />
           </Field>
           {error ? <p className="leftly-banner-danger" role="alert">{error}</p> : null}
           {editing ? (

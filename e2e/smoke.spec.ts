@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 
 const PHONE = { width: 390, height: 700 }
 const SHORT_DESKTOP = { width: 1295, height: 656 }
@@ -17,6 +18,43 @@ test.beforeEach(async ({ page }) => {
 /** The Group picker on the Repeating items screen (its label text also contains the option names, so find it by its title). */
 function groupSelect(page: Page) {
   return page.locator('label.leftly-field').filter({ has: page.locator('span', { hasText: /^Group$/ }) }).locator('select')
+}
+
+/** Waits for the launch splash (it replays after every load) to appear and then leave, so nothing is measured or clicked underneath it. */
+async function waitForSplashGone(page: Page) {
+  const splash = page.locator('.leftly-intro-glow')
+  await splash.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {}) // it mounts a moment after the page loads
+  await splash.waitFor({ state: 'detached', timeout: 15000 })
+}
+
+/** page.reload() that returns only once the launch splash is gone. */
+async function reloadAndSettle(page: Page) {
+  await page.reload()
+  await waitForSplashGone(page)
+}
+
+/** Fails on any serious or critical axe violation (colour contrast is covered by tests/contrast.test.ts, and "needs an h1" is not required). */
+async function expectNoSeriousA11yViolations(page: Page, label: string) {
+  const results = await new AxeBuilder({ page }).disableRules(['color-contrast', 'page-has-heading-one']).analyze()
+  const bad = results.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+  expect(bad.map((violation) => `${label}: ${violation.id} ${violation.nodes.slice(0, 3).map((node) => node.html.slice(0, 90)).join(' | ')}`)).toEqual([])
+}
+
+/** Every visible input, select, textarea and button has a non-empty accessible name (label, aria-label, aria-labelledby, text or title). */
+async function expectEveryControlNamed(page: Page, label: string) {
+  const unnamed = await page.evaluate(() => {
+    const nameOf = (el: HTMLElement) => {
+      const labelledBy = el.getAttribute('aria-labelledby')
+      const fromIds = labelledBy ? labelledBy.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : ''
+      const labels = 'labels' in el ? Array.from((el as HTMLInputElement).labels ?? []).map((l) => l.textContent ?? '').join(' ') : ''
+      return (el.getAttribute('aria-label') ?? '') + fromIds + labels + (el.getAttribute('title') ?? '') + (el instanceof HTMLButtonElement ? el.textContent ?? '' : '')
+    }
+    return Array.from(document.querySelectorAll<HTMLElement>('input:not([type=hidden]), select, textarea, button'))
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('.sr-only') })
+      .filter((el) => nameOf(el).trim() === '')
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`)
+  })
+  expect(unnamed, `${label}: controls without a name`).toEqual([])
 }
 
 async function loadDemo(page: Page) {
@@ -67,6 +105,7 @@ async function expectNoSideScroll(page: Page) {
 
 /** No element may stick out past the right edge. The page hides sideways scroll, so this is how clipping shows up. */
 async function expectNothingWiderThanScreen(page: Page) {
+  await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is a full-bleed layer; never measure under it
   const tooWide = await page.evaluate(() => {
     const limit = window.innerWidth + 2
     return Array.from(document.querySelectorAll('body *'))
@@ -82,6 +121,7 @@ async function expectNothingWiderThanScreen(page: Page) {
 
 /** Like expectNothingWiderThanScreen, but ignores rows that scroll sideways on purpose (the filter chips). */
 async function expectFitsExceptScrollRows(page: Page) {
+  await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is a full-bleed layer; never measure under it
   const tooWide = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
     .filter((element) => {
       const box = element.getBoundingClientRect()
@@ -169,7 +209,7 @@ test.describe('phone', () => {
   test('cash flow screen loads without side scroll', async ({ page }) => {
     await loadDemo(page)
     await page.getByRole('button', { name: 'Go to Plans' }).click()
-    await page.getByRole('button', { name: 'Open 4-week cash flow' }).click()
+    await page.getByRole('button', { name: 'View cash flow' }).click()
     await expect(page.getByText(/Balance in 4 weeks|Change over 4 weeks/)).toBeVisible()
     await expectNoSideScroll(page)
   })
@@ -348,7 +388,7 @@ test.describe('phone', () => {
     // The next estimate learned from it.
     await openMore(page)
     await clickMenu(page, 'Repeating items')
-    await page.getByRole('button', { name: 'Edit Power', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Power\./ }).click()
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$131\.10/)).toBeVisible()
   })
 
@@ -368,7 +408,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: /^Edit bill Water/ }).click()
     await page.getByRole('checkbox', { name: /^Paid/ }).check()
     await page.getByRole('button', { name: 'Save bill' }).click()
-    await page.getByRole('button', { name: 'Edit Water', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Water\./ }).click()
     await expect(page.getByRole('dialog').getByText(/Next estimate: \$40\.00 \(from 1 recent bill\)/)).toBeVisible()
   })
 
@@ -387,7 +427,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Delete bill' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
     // Editing the Repeating item brings its bill back as it is now; the old Undo is withdrawn.
-    await page.getByRole('button', { name: 'Edit Gym', exact: true }).click()
+    await page.getByRole('button', { name: /^Edit Gym\./ }).click()
     await dialog.getByLabel('Amount', { exact: true }).fill('35')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
@@ -466,7 +506,7 @@ test.describe('phone', () => {
     await page.setViewportSize({ width: 320, height: 720 })
     await expectNothingWiderThanScreen(page)
     await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'bill'))
-    await page.reload()
+    await reloadAndSettle(page)
     await expect(page.getByTestId('money-out-total')).toBeVisible()
   })
 
@@ -508,7 +548,7 @@ test.describe('phone', () => {
     expect(left).toBe(promised)
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
     // Unticked: not added. Old paid bills stay in History instead of being copied forward.
-    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(`^Edit bill ${skipped}\\.`) })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Mark .* unpaid$/ })).toHaveCount(0)
   })
 
@@ -774,14 +814,14 @@ test.describe('phone', () => {
     await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
     expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
     // The new paycheck has exactly the dates and income that were set in step 1 (reloaded, so it is what was saved).
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Paycheck')
     await expect(page.getByLabel('Start date').first()).toHaveValue(startValue)
     await expect(page.getByLabel('End date').first()).toHaveValue(endValue)
     expect(Number(await page.getByLabel('Income amount').first().inputValue())).toBe(Number(incomeValue))
     await page.getByRole('button', { name: 'Go to Money Out' }).click()
-    await expect(page.getByRole('button', { name: `Edit bill ${skipped}`, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(`^Edit bill ${skipped}\\.`) })).toHaveCount(0)
   })
 
   test('the Overview is just the sheet: one left-over number, the sheet, the actions, and Coming up', async ({ page }) => {
@@ -928,7 +968,7 @@ test.describe('phone', () => {
       list[0].planName = 'Home'
       localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
     })
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Repeating items')
     const groupFilter = groupSelect(page)
@@ -989,7 +1029,7 @@ test.describe('phone', () => {
     // The suite snoozes the reminder for every test; this one needs it awake.
     await page.addInitScript(() => localStorage.removeItem('leftly.backupReminderSnoozedUntil'))
     await loadDemo(page)
-    await page.reload()
+    await reloadAndSettle(page)
     await page.getByRole('button', { name: 'Go to Overview' }).click()
     await expect(page.getByRole('heading', { name: 'Back up your budget' })).toBeVisible()
     const downloadPromise = page.waitForEvent('download')
@@ -1140,7 +1180,7 @@ test.describe('phone', () => {
         for (const template of list) template.planName = name
         localStorage.setItem('leftly.recurringTemplates', JSON.stringify(list))
       }, longGroup)
-      await page.reload()
+      await reloadAndSettle(page)
 
       // Apply repeating items preview.
       await openMore(page)
@@ -1202,8 +1242,7 @@ test.describe('phone', () => {
         }
         localStorage.setItem('leftly.payPeriodHistory', JSON.stringify(history))
       }, longName)
-      await page.reload()
-      await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 10_000 })
+      await reloadAndSettle(page)
 
       await expect(page.getByText(longName).first()).toBeVisible()
       await expectAmountsVisible()
@@ -1304,7 +1343,7 @@ test.describe('phone', () => {
       ]))
     })
     // Unlocked: the live screens work exactly as before.
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Debt payoff')
     await expect(page.getByRole('button', { name: /Add debt/ }).first()).toBeVisible()
@@ -1317,7 +1356,7 @@ test.describe('phone', () => {
       { width: 320, height: 640 },
     ]) {
       await page.setViewportSize(size)
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await page.locator('.leftly-more-menu-card:visible', { hasText: 'More tools' }).first().click()
       for (const name of ['Debt payoff', 'Trends & habits', 'Import transactions']) {
@@ -1344,12 +1383,12 @@ test.describe('phone', () => {
       await page.getByRole('button', { name: 'Back to More' }).first().click()
 
       // Trends and Import: locked cards. Import still offers Undo for the earlier import, and no file picker.
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await clickMenu(page, 'Trends & habits')
       await expect(page.locator('[data-plus-feature="trends"]')).toBeVisible()
       await expectNothingWiderThanScreen(page)
-      await page.reload()
+      await reloadAndSettle(page)
       await openMore(page)
       await clickMenu(page, 'Import transactions')
       await expect(page.locator('[data-plus-feature="import"]')).toBeVisible()
@@ -1360,9 +1399,8 @@ test.describe('phone', () => {
       // Restored last screen on launch lands on the locked card, not the live screen.
       for (const [tab, feature] of [['debt', 'debt'], ['cashflow', 'cashflow']] as const) {
         await page.evaluate((key) => localStorage.setItem('leftly.activeTab', key), tab)
-        await page.reload()
+        await reloadAndSettle(page)
         await expect(page.locator(`[data-plus-feature="${feature}"]`)).toBeVisible()
-        await expect(page.locator('.leftly-intro-glow')).toHaveCount(0, { timeout: 15000 }) // the launch splash is still fading
         await expectNothingWiderThanScreen(page)
       }
       await page.evaluate(() => localStorage.setItem('leftly.activeTab', 'overview'))
@@ -1370,12 +1408,397 @@ test.describe('phone', () => {
 
     // Undo for the earlier import still works while locked.
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.reload()
+    await reloadAndSettle(page)
     await openMore(page)
     await clickMenu(page, 'Import transactions')
     await page.getByRole('button', { name: 'Undo last import' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove import' }).click()
     await expect(page.getByRole('button', { name: 'Undo last import' })).toHaveCount(0)
+  })
+
+  test('Plans look-ahead cards lock on phones (forced locked), free cards and money math stay put', async ({ page }) => {
+    // LFT-083: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const readLeft = async () => (await page.getByTestId('hero-money-left').textContent())?.trim()
+    const readData = () => page.evaluate(() => {
+      const out: Record<string, string | null> = {}
+      for (const key of Object.keys(localStorage).sort()) {
+        if (key.startsWith('leftly.') && !/plus|meta|safety|lastSeen|snooze/i.test(key)) out[key] = localStorage.getItem(key)
+      }
+      return out
+    })
+    const insightTitles = async () => {
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      const section = page.getByRole('region', { name: 'Smart insights' })
+      await expect(section).toBeVisible()
+      return section.locator('button .font-semibold').allInnerTexts()
+    }
+
+    // Unlocked: every look-ahead card works exactly as before.
+    const leftUnlocked = await readLeft()
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    await expect(page.getByRole('button', { name: 'Open planner' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View cash flow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View planning horizon' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(Add a debt|View payoff plan)/ })).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+    const titlesUnlocked = await insightTitles()
+    await page.getByRole('button', { name: 'View budget details' }).click()
+    await expect(page.locator('#overview-budget-details [data-plus-feature]')).toHaveCount(0)
+    await expect(page.locator('#overview-budget-details')).not.toBeEmpty()
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    // One reload first: loading tidies the stored text (key order), which has nothing to do with locking.
+    await reloadAndSettle(page)
+    const dataUnlocked = await readData()
+    expect(Object.keys(dataUnlocked).length).toBeGreaterThan(3)
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await reloadAndSettle(page)
+      // The launch splash replays after every reload: let it appear, then wait for it to leave.
+
+      // Overview: Money left over, the paycheck sheet and Coming up are free and unchanged.
+      await expect(page.getByTestId('hero-money-left')).toBeVisible()
+      expect(await readLeft()).toBe(leftUnlocked)
+      await expect(page.getByText('Money left over').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'See all upcoming' })).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Plans: each look-ahead card is a compact locked card; free cards are untouched.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      for (const feature of ['forecast-hero', 'planner', 'cashflow-card', 'horizon', 'debt-card']) {
+        const card = page.locator(`[data-plus-feature="${feature}"]`)
+        await expect(card).toBeVisible()
+        await expect(card.getByText('Plus', { exact: true })).toBeVisible()
+        await expect(card.getByRole('button', { name: 'See Leftly Plus' })).toBeVisible()
+      }
+      for (const name of ['Open planner', 'View cash flow', 'View planning horizon', 'Add a debt']) {
+        await expect(page.getByRole('button', { name })).toHaveCount(0)
+      }
+      await expect(page.getByText('Next paycheck plan')).toHaveCount(1) // only the locked card's title, no hero value
+      await expect(page.getByRole('button', { name: /^(Add a goal|View goals)/ })).toBeVisible()
+      await expect(page.getByText('This paycheck in detail')).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+
+      // Smart insights: the free warnings stay, the forecast and target ones are replaced by one locked card.
+      const titlesLocked = await insightTitles()
+      for (const title of titlesLocked) expect(['Overdue bills', 'Upcoming bills', 'Biggest spending category']).toContain(title)
+      for (const title of titlesUnlocked.filter((t) => ['Overdue bills', 'Upcoming bills', 'Biggest spending category'].includes(t))) expect(titlesLocked).toContain(title)
+      const hadPlusInsight = titlesUnlocked.some((t) => !['Overdue bills', 'Upcoming bills', 'Biggest spending category'].includes(t))
+      expect(hadPlusInsight).toBe(true) // the demo has a forecast insight, so the locked insights card must show
+      await expect(page.locator('[data-plus-feature="insights"]')).toHaveCount(hadPlusInsight ? 1 : 0)
+      await expectNothingWiderThanScreen(page)
+
+      // View budget details: the allocation stays, only the calendar view is locked.
+      await page.getByRole('button', { name: 'View budget details' }).click()
+      await expect(page.locator('#overview-budget-details [data-plus-feature="calendar"]')).toBeVisible()
+      await expect(page.locator('#overview-budget-details')).toContainText('Calendar view')
+      await expectNothingWiderThanScreen(page)
+      await page.getByRole('button', { name: 'Hide budget details' }).click()
+
+      // The locked card opens the upgrade sheet; it changes nothing else.
+      await page.locator('[data-plus-feature="planner"]').getByRole('button', { name: 'See Leftly Plus' }).click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // Repeating items: the planning horizon summary is locked, the rest is free.
+      await openMore(page)
+      await clickMenu(page, 'Repeating items')
+      await expect(page.locator('[data-plus-feature="horizon-summary"]')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Apply repeating items to this pay period' })).toBeVisible()
+      await expectFitsExceptScrollRows(page)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+    }
+
+    // Nothing the locked cards touch changed the saved budget, and Money left over is identical locked and unlocked.
+    expect(await readData()).toEqual(dataUnlocked)
+    expect(await readLeft()).toBe(leftUnlocked)
+  })
+
+  test('Custom categories, targets, History search and insights lock on phones (forced locked); existing data and History stay free', async ({ page }) => {
+    // LFT-084: gating is still off for real people, so the test forces the locked state with the test-only device key.
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const iso = await todayInBrowser(page)
+    // An existing custom category with a spending item and targets, as a lapsed person would have.
+    await page.evaluate((today) => {
+      localStorage.setItem('leftly.customCategories', JSON.stringify(['Pets']))
+      localStorage.setItem('leftly.categoryTargets', JSON.stringify({ Pets: 50, Food: 400 }))
+      const expenses = JSON.parse(localStorage.getItem('leftly.expenses') ?? '[]')
+      expenses.push({ id: 'lft084-pets', name: 'Dog food', amount: 30, date: today, category: 'Pets', source: 'manual', createdAt: new Date().toISOString() })
+      localStorage.setItem('leftly.expenses', JSON.stringify(expenses))
+    }, iso)
+    const settle = async () => {
+      await reloadAndSettle(page)
+      await page.getByRole('button', { name: 'Go to Overview' }).click() // the app reopens on the last screen
+    }
+    await settle()
+    const readLeft = async () => (await page.getByTestId('hero-money-left').textContent())?.trim()
+    const leftUnlocked = await readLeft()
+    const readData = () => page.evaluate(() => {
+      const out: Record<string, string | null> = {}
+      for (const key of Object.keys(localStorage).sort()) {
+        if (key.startsWith('leftly.') && !/plus|meta|safety|lastSeen|snooze/i.test(key)) out[key] = localStorage.getItem(key)
+      }
+      return out
+    })
+    const openCategories = async () => {
+      await openMore(page)
+      await clickMenu(page, 'Categories')
+      await page.getByRole('button', { name: /^Pets/ }).first().click()
+    }
+
+    // Unlocked: the add and target buttons work as before.
+    await openCategories()
+    await expect(page.getByRole('button', { name: 'Edit target' }).first()).toBeVisible()
+    await expect(page.locator('[data-plus-feature]')).toHaveCount(0)
+    await page.getByRole('button', { name: /^Manage categories/ }).click()
+    await expect(page.getByLabel('New custom category')).toBeVisible()
+    await page.goto('/')
+    await settle()
+    const dataUnlocked = await readData()
+
+    await page.evaluate(() => localStorage.setItem('leftly.plusTestLock', 'true'))
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await settle()
+      expect(await readLeft()).toBe(leftUnlocked)
+
+      // Categories: the existing custom category and its target still show and count.
+      await openCategories()
+      await expect(page.getByRole('button', { name: /^Pets/ }).first()).toBeVisible()
+      await expect(page.getByText(/Dog food/).first()).toBeVisible()
+      await expect(page.getByText('Edit target').first()).toBeVisible()
+      await expect(page.locator('[data-plus-feature="target-edit"]').first().getByText('Plus', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove target' }).first()).toBeVisible() // existing targets can still be removed
+      await expectNothingWiderThanScreen(page)
+      // Locked target button: opens the upgrade sheet, never the form.
+      await page.locator('[data-plus-feature="target-edit"]').first().click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByLabel('Category target')).toHaveCount(0)
+
+      // Manage categories: Add category is a Plus button, existing Pets can still be renamed or deleted.
+      await page.getByRole('button', { name: /^Manage categories/ }).click()
+      await expect(page.getByLabel('New custom category')).toHaveCount(0)
+      const add = page.locator('[data-plus-feature="add-category"]')
+      await expect(add.getByText('Plus', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Delete' }).first()).toBeVisible()
+      await expectNothingWiderThanScreen(page)
+      await add.click()
+      await expect(page.getByRole('dialog', { name: 'Leftly Plus' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // The existing custom category is still pickable on a new expense.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await page.getByRole('button', { name: /Add expense/ }).first().click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Change details' }).click()
+      await expect(page.getByRole('dialog').locator('select option', { hasText: /^Pets$/ }).first()).toBeAttached()
+      await page.keyboard.press('Escape')
+
+      // History: search and insights are locked, the saved list and its tools are not.
+      await openMore(page)
+      await clickMenu(page, 'History')
+      await expect(page.locator('[data-plus-feature="history-search"]')).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Search History' })).toHaveCount(0)
+      await expect(page.locator('[data-plus-feature="history-insights"]')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'View insights about your pay periods' })).toHaveCount(0)
+      await expect(page.getByLabel('Sort history')).toBeVisible()
+      const rows = page.getByRole('button', { name: /^Open details for/ })
+      expect(await rows.count()).toBeGreaterThan(0)
+      await expectFitsExceptScrollRows(page)
+      await rows.first().click()
+      await expect(page.getByRole('button', { name: 'Use as starting point' }).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Export CSV' }).first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+    }
+
+    // Locked browsing changed no saved data, and Money left over is identical.
+    expect(await readData()).toEqual(dataUnlocked)
+    expect(await readLeft()).toBe(leftUnlocked)
+  })
+
+  test('Key controls are at least 44x44 on phones and keyboard focus draws a visible ring (LFT-086)', async ({ page }) => {
+    test.setTimeout(240000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    const expectBig = async (locator: ReturnType<Page['locator']>, label: string) => {
+      await expect(locator.first(), label).toBeVisible()
+      const box = await locator.first().boundingBox()
+      expect(box, label).not.toBeNull()
+      expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(43.5)
+      expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(43.5)
+    }
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      // Tab bar.
+      for (const name of ['Go to Overview', 'Go to Money Out', 'Go to Plans', 'Open More', 'Add an expense']) {
+        await expectBig(page.getByRole('button', { name }), name)
+      }
+      // Overview: small text links and row action buttons.
+      await expectBig(page.getByRole('button', { name: 'Open Money Out' }), 'Open Money Out link')
+      await expectBig(page.getByRole('button', { name: 'See all upcoming' }), 'See all upcoming link')
+      await expectBig(page.locator('.leftly-overview-inline-button'), 'row action button')
+      await expectNothingWiderThanScreen(page)
+      // Money Out chips.
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expectBig(page.locator('.leftly-chip-button').first(), 'Money Out chip')
+      await expectNothingWiderThanScreen(page)
+      // Plans: tappable cards and the spending link.
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await expectBig(page.getByRole('button', { name: 'View spending by category' }), 'spending card')
+      await expectNothingWiderThanScreen(page)
+      // Add buttons and filter chips.
+      await openMore(page)
+      await clickMenu(page, 'Subscriptions')
+      await expectBig(page.getByRole('button', { name: 'Add subscription' }), 'Add subscription')
+      await expectNothingWiderThanScreen(page)
+      await openMore(page)
+      await clickMenu(page, 'Categories')
+      await expectBig(page.getByRole('button', { name: 'Unpaid bills', exact: true }), 'filter chip')
+      await expectFitsExceptScrollRows(page)
+      // Sheet close button.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await page.getByRole('button', { name: 'Add an expense' }).click()
+      await expectBig(page.getByRole('button', { name: 'Close Quick Add' }), 'sheet close')
+      await page.getByRole('button', { name: 'Close Quick Add' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+
+    // Keyboard focus: every control reached by Tab shows an outline of at least 2px; a tap or click shows none.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Go to Overview' }).click()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    const seen = new Set<string>()
+    // Forward through the tab bar, then backwards through the screen's own controls.
+    const keys = ['Tab', 'Tab', 'Tab', 'Tab', ...Array.from({ length: 12 }, () => 'Shift+Tab')]
+    for (const [i, key] of keys.entries()) {
+      await page.keyboard.press(key)
+      const ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (!el || el === document.body) return null
+        const style = getComputedStyle(el)
+        return { id: `${el.tagName}:${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 20)}`, visible: el.matches(':focus-visible'), width: parseFloat(style.outlineWidth), style: style.outlineStyle, color: style.outlineColor }
+      })
+      if (ring === null) {
+        expect(key === 'Tab' && i === 4, `focus left the page unexpectedly at stop ${i}`).toBe(true) // past the last control, into the browser's own
+        continue
+      }
+      expect(ring!.visible).toBe(true)
+      expect(ring!.style).toBe('solid')
+      expect(ring!.width).toBeGreaterThanOrEqual(2)
+      expect(ring!.color).not.toBe('rgba(0, 0, 0, 0)')
+      // Mint-filled controls get a dark inner ring: a mint one would disappear into the fill.
+      if (ring!.id.includes('Add an expense')) expect(ring!.color).not.toBe('rgb(98, 233, 184)')
+      seen.add(ring!.id)
+    }
+    expect(seen.size).toBeGreaterThan(8)
+    await page.getByRole('button', { name: 'Go to Plans' }).click()
+    const afterClick = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      return { visible: el.matches(':focus-visible'), style: getComputedStyle(el).outlineStyle }
+    })
+    expect(afterClick.visible).toBe(false)
+    expect(afterClick.style).toBe('none')
+  })
+
+  test('Inputs, names, dialogs and the tab bar are accessible on phones (LFT-087)', async ({ page }) => {
+    test.setTimeout(300000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+
+    // First run: the setup flow's amount and day fields.
+    await page.goto('/')
+    await expectNoSeriousA11yViolations(page, 'landing')
+    await page.getByRole('button', { name: 'Set up my first paycheck' }).click()
+    await expectEveryControlNamed(page, 'setup')
+    await expect(page.getByLabel(/income|paycheck amount/i).first()).toHaveAttribute('inputmode', 'decimal')
+    await expectNoSeriousA11yViolations(page, 'setup')
+
+    await loadDemo(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      // Tab bar: labelled nav, and the current tab is marked.
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Go to Overview' })).toHaveAttribute('aria-current', 'page')
+      await expect(page.getByRole('button', { name: 'Go to Plans' })).not.toHaveAttribute('aria-current', 'page')
+      await expectEveryControlNamed(page, `overview ${size.width}`)
+
+      // Add expense sheet: a real dialog with a name, amount keypad, Escape closes it and focus goes back to the opener.
+      const opener = page.getByRole('button', { name: 'Add an expense' })
+      await opener.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toHaveAttribute('aria-modal', 'true')
+      await expect(dialog).toHaveAttribute('aria-labelledby', /.+/)
+      await expect(page.getByRole('dialog', { name: /Add expense/ })).toBeVisible()
+      await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('inputmode', 'decimal')
+      await expectEveryControlNamed(page, `add expense ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'add expense')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(opener).toBeFocused()
+
+      // Add bill sheet and the paycheck form amount keypads.
+      await page.getByRole('button', { name: /One-time bill/ }).click()
+      await expect(page.getByRole('dialog').getByLabel('Amount', { exact: true })).toHaveAttribute('inputmode', 'decimal')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // Money Out, Plans, More screens.
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expect(page.getByRole('button', { name: 'Go to Money Out' })).toHaveAttribute('aria-current', 'page')
+      await expectEveryControlNamed(page, `money out ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'money out')
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await expectEveryControlNamed(page, `plans ${size.width}`)
+      if (size.width === 390) await expectNoSeriousA11yViolations(page, 'plans')
+      for (const menu of ['Data & backup', 'Help', 'Subscriptions', 'Debt payoff', 'Savings goals']) {
+        await openMore(page)
+        await clickMenu(page, menu) // clickMenu opens the submenu itself when needed
+        await expectEveryControlNamed(page, `${menu} ${size.width}`)
+        if (size.width === 390) await expectNoSeriousA11yViolations(page, menu)
+      }
+      // Debt and goal money fields use the decimal keypad.
+      await openMore(page)
+      await clickMenu(page, 'Debt payoff')
+      await page.getByRole('button', { name: /Add debt/ }).first().click()
+      for (const label of ['Balance you owe', 'Interest rate (APR %)', 'Minimum monthly payment']) {
+        await expect(page.getByRole('dialog').getByLabel(label, { exact: false }).first()).toHaveAttribute('inputmode', 'decimal')
+      }
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
   })
 
   test('CSV import skips what you already entered, and the import can be undone', async ({ page }) => {

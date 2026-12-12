@@ -132,7 +132,7 @@ import { ImportCsvSection } from './components/ImportCsvSection'
 import { SubscriptionsSection } from './components/SubscriptionsSection'
 import { GoalsSection } from './components/GoalsSection'
 import { DebtSection } from './components/DebtSection'
-import { PlusGate } from './components/PlusGate'
+import { PlusCompactGate, PlusGate } from './components/PlusGate'
 import { PlusBadge } from './components/PlusBadge'
 import { DebtReadOnlyList, ImportUndoOnly } from './components/PlusLockedViews'
 import { useEntitlement } from './hooks/useEntitlement'
@@ -146,7 +146,7 @@ import { summarizeDebts, type Debt } from './lib/debt'
 import { summarizeGoals, type SavingsGoal } from './lib/goals'
 import { detectSubscriptionCandidates, subscriptionChargesInPeriod, type Subscription, type SubscriptionCharge } from './lib/subscriptions'
 import { renameRuleCategory, type MerchantRule } from './lib/csvImport'
-import { buildSmartInsights, type InsightAction } from './lib/smartInsights'
+import { buildSmartInsights, isPlusInsight, type InsightAction } from './lib/smartInsights'
 import { buildPlanningHorizon, getPlanningPlanNames, type PlanningHorizonLength, type PlanningPlanFilter } from './lib/planningHorizon'
 import { buildPayPeriodInsights, type InsightRange } from './lib/insights'
 import { buildQuickAddSuggestions, type QuickAddSuggestion } from './lib/quickAddSuggestions'
@@ -585,7 +585,7 @@ function isCarriedOverBill(bill: Bill) {
 
 
 function App() {
-  const { isPlus } = useEntitlement()
+  const { isPlus, openUpgrade } = useEntitlement()
   const pwa = usePwaLifecycle()
   const landingBackupInputRef = useRef<HTMLInputElement | null>(null)
   const mainContentRef = useRef<HTMLDivElement | null>(null)
@@ -1403,15 +1403,18 @@ function App() {
 
   const defaultForecastIncome = payPeriod?.income ?? 0
 
-  const smartInsights = buildSmartInsights({
-        dueSoon: dueSoonBills.map((item) => ({ status: item.status, amount: item.bill.amount })),
-        spendingSlices: spendingBreakdown.slices.map((slice) => ({ label: slice.label, value: slice.value })),
-        spendingTotal: spendingBreakdown.total,
-        targetsOver: categoryTargetProgress.filter((item) => item.status === 'Over target').map((item) => item.category),
-        targetsClose: categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').map((item) => item.category),
-        forecast: forecast.available ? { available: true, projectedLeft: forecast.projectedLeft } : null,
-        formatCurrency,
-    })
+  // Forecast and target insights are Plus look-ahead. Overdue and due-soon warnings are always built and shown.
+  const smartInsightInput = {
+    dueSoon: dueSoonBills.map((item) => ({ status: item.status, amount: item.bill.amount })),
+    spendingSlices: spendingBreakdown.slices.map((slice) => ({ label: slice.label, value: slice.value })),
+    spendingTotal: spendingBreakdown.total,
+    targetsOver: categoryTargetProgress.filter((item) => item.status === 'Over target').map((item) => item.category),
+    targetsClose: categoryTargetProgress.filter((item) => item.status === 'Getting close' || item.status === 'At target').map((item) => item.category),
+    forecast: forecast.available ? { available: true, projectedLeft: forecast.projectedLeft } : null,
+    formatCurrency,
+  }
+  const smartInsights = buildSmartInsights(smartInsightInput, { includePlusInsights: isPlus })
+  const hasLockedInsights = !isPlus && buildSmartInsights(smartInsightInput).some(isPlusInsight)
 
   function importTransactions(newExpenses: Expense[], nextRules: MerchantRule[]) {
     if (newExpenses.length === 0) return
@@ -1441,6 +1444,10 @@ function App() {
   }
 
   function openForecast() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setForecastIncomeDraft(String(defaultForecastIncome))
@@ -1458,6 +1465,10 @@ function App() {
   }
 
   function openPlanningHorizon() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setPlanningHorizonLength(3)
@@ -1988,6 +1999,10 @@ function App() {
   }
 
   function openPayPeriodInsights() {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     if (activeOverlay || payPeriodHistory.length === 0) return
     overlayTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setSelectedHistoryId(null)
@@ -2067,6 +2082,11 @@ function App() {
 
   function handleCreateCustomCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Creating a new custom category is Plus. Renaming and deleting existing ones stay free.
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     setCategoryError('')
     setCategoryStatus('')
 
@@ -3224,6 +3244,11 @@ function App() {
   }
 
   function startEditingCategoryTarget(category: BudgetCategory) {
+    // Setting or editing a target is Plus. Existing targets stay visible and counted; they can still be removed.
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     setTargetEditingCategory(category)
     setTargetDraft(categoryTargets[category] !== undefined ? categoryTargets[category].toFixed(2) : '')
     setTargetError('')
@@ -3238,6 +3263,10 @@ function App() {
   }
 
   function saveCategoryTarget(category: BudgetCategory) {
+    if (!isPlus) {
+      openUpgrade()
+      return
+    }
     const trimmed = targetDraft.trim()
     if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
       setTargetError('Target must be a nonnegative currency amount with up to two decimal places.')
@@ -3314,8 +3343,8 @@ function App() {
                 type="button"
                 onClick={() => applyQuickAddRecentExpense(suggestion)}
                 className="leftly-quick-action"
-                aria-label={`Repeat ${suggestion.name}, ${formatCurrency(suggestion.amount)}, ${suggestion.category}, ${suggestion.source === 'current-period' ? 'This period' : 'Recent history'}`}
               >
+                <span className="sr-only">Repeat {suggestion.name}. </span>
                 <span className="min-w-0">
                   <span className="block break-words text-sm font-semibold text-white">{suggestion.name}</span>
                   <span className="mt-1 block break-words text-xs leading-5 text-slate-400">
@@ -3375,8 +3404,8 @@ function App() {
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Name">
-              <input
+            <Field label="Name" required error={expenseError ? 'quick-expense-error' : undefined}>
+              <input autoComplete="off"
                 ref={quickAddNameInputRef}
                 value={expenseDraft.name}
                 onChange={(event) =>
@@ -3388,8 +3417,8 @@ function App() {
                 placeholder="Groceries"
               />
             </Field>
-            <Field label="Amount">
-              <input
+            <Field label="Amount" required error={expenseError ? 'quick-expense-error' : undefined}>
+              <input inputMode="decimal" autoComplete="off" enterKeyHint="done"
                 type="number"
                 min="0"
                 step="0.01"
@@ -3433,7 +3462,7 @@ function App() {
           ) : null}
         </div>
 
-        {expenseError ? <FormMessage>{expenseError}</FormMessage> : null}
+        {expenseError ? <FormMessage id="quick-expense-error">{expenseError}</FormMessage> : null}
         {expenseSuccess ? (
           <div className="leftly-success-inline" role="status">
             {expenseSuccess}
@@ -3468,12 +3497,12 @@ function App() {
     <form className="grid gap-4 leftly-shell p-4 sm:p-5" onSubmit={handleQuickAddBill}>
       <div className="leftly-form-grid">
         <div className="leftly-form-grid-full">
-          <Field label="Name">
-            <input ref={quickBillNameInputRef} value={billDraft.name} onChange={(event) => setBillDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Car repair" />
+          <Field label="Name" required error={billError ? 'quick-bill-error' : undefined}>
+            <input autoComplete="off" ref={quickBillNameInputRef} value={billDraft.name} onChange={(event) => setBillDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Car repair" />
           </Field>
         </div>
-        <Field label="Amount">
-          <input type="number" min="0" step="0.01" inputMode="decimal" value={billDraft.amount} onChange={(event) => setBillDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="120" />
+        <Field label="Amount" required error={billError ? 'quick-bill-error' : undefined}>
+          <input autoComplete="off" enterKeyHint="done" type="number" min="0" step="0.01" inputMode="decimal" value={billDraft.amount} onChange={(event) => setBillDraft((current) => ({ ...current, amount: event.target.value }))} placeholder="120" />
         </Field>
         <Field label="Due date">
           <input type="date" value={billDraft.dueDate} onChange={(event) => setBillDraft((current) => ({ ...current, dueDate: event.target.value }))} />
@@ -3498,7 +3527,7 @@ function App() {
         ) : null}
       </div>
 
-      {billError ? <FormMessage>{billError}</FormMessage> : null}
+      {billError ? <FormMessage id="quick-bill-error">{billError}</FormMessage> : null}
       <div className="leftly-action-grid">
         <button type="button" onClick={closeQuickAddBill} className="button-secondary w-full sm:w-auto">Cancel</button>
         <button type="submit" className="button-primary w-full sm:w-auto">Save</button>
@@ -3753,8 +3782,8 @@ function App() {
                         }
                         aside={
                           payPeriod ? (
-                            <button type="button" onClick={() => setActiveTab('upcoming')} className="text-sm font-semibold text-cyan-300" aria-label="See all upcoming">
-                              See all ›
+                            <button type="button" onClick={() => setActiveTab('upcoming')} className="leftly-hit-text text-sm font-semibold text-cyan-300">
+                              See all<span aria-hidden="true"> ›</span><span className="sr-only"> upcoming</span>
                             </button>
                           ) : undefined
                         }
@@ -3870,7 +3899,7 @@ function App() {
                         </select>
                       </Field>
                       <Field label="Income amount">
-                        <input type="number" min="0" step="0.01" value={payPeriodDraft.income} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, income: event.target.value }))} placeholder="3200" />
+                        <input inputMode="decimal" autoComplete="off" enterKeyHint="done" type="number" min="0" step="0.01" value={payPeriodDraft.income} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, income: event.target.value }))} placeholder="3200" />
                       </Field>
                       <Field label="Start date">
                         <input disabled={Boolean(payPeriod) && !isCorrectingCurrentPeriodDates} type="date" value={payPeriodDraft.startDate} onChange={(event) => setPayPeriodDraft((current) => ({ ...current, startDate: event.target.value }))} />
@@ -3947,6 +3976,7 @@ function App() {
                 forecast={forecast}
                 horizon={planningHorizon}
                 insights={smartInsights}
+                hasLockedInsights={hasLockedInsights}
                 formatCurrency={formatCurrency}
                 onOpenForecast={openForecast}
                 onOpenHorizon={openPlanningHorizon}
@@ -3984,7 +4014,7 @@ function App() {
                   <OverviewSectionHeader
                     title="Recent activity"
                     description="Latest bills and expenses"
-                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="text-sm font-semibold text-cyan-300" aria-label="See all transactions">View all ›</button>}
+                    aside={<button type="button" onClick={() => setActiveTab('activity')} className="leftly-hit-text text-sm font-semibold text-cyan-300">View all<span aria-hidden="true"> ›</span><span className="sr-only"> transactions</span></button>}
                   />
                   {recentActivity.length > 0 ? (
                     <div className="mt-3 space-y-2">
@@ -4036,7 +4066,9 @@ function App() {
                     {isOverviewCalendarOpen ? (
                       <div id="overview-budget-details" className="mt-3 grid gap-3">
                         <PaycheckAllocation totals={totals} formatCurrency={formatCurrency} />
-                        <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
+                        <PlusCompactGate feature="calendar" title="Calendar view" description="See your bills and spending day by day across this pay period.">
+                          <PayPeriodCalendar key={`${payPeriod.startDate}:${payPeriod.endDate}`} payPeriod={payPeriod} bills={bills} expenses={expenses} recurringTemplates={recurringTemplates} onEditBill={startEditBill} onEditExpense={startEditExpense} />
+                        </PlusCompactGate>
                       </div>
                     ) : null}
                   </div>
@@ -4219,7 +4251,7 @@ function App() {
                 <div className="mb-4 grid gap-3 rounded-[1.2rem] border border-slate-800/80 bg-slate-950/55 p-3 sm:p-4">
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label="Search current-period items">
-                      <input
+                      <input autoComplete="off" enterKeyHint="search"
                         type="search"
                         value={currentPeriodSearch}
                         onChange={(event) => setCurrentPeriodSearch(event.target.value)}
@@ -4301,6 +4333,7 @@ function App() {
                       onMoveUp={() => moveCategory(summary.category, -1)}
                       onMoveDown={() => moveCategory(summary.category, 1)}
                       onStartEditingTarget={() => startEditingCategoryTarget(summary.category)}
+                      targetLocked={!isPlus}
                       onTargetDraftChange={setTargetDraft}
                       onSaveTarget={() => saveCategoryTarget(summary.category)}
                       onRemoveTarget={() => removeCategoryTarget(summary.category)}
@@ -4349,9 +4382,10 @@ function App() {
                     </p>
                   </div>
 
+                  {isPlus ? (
                   <form className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleCreateCustomCategory}>
                     <Field label="New custom category">
-                      <input
+                      <input autoComplete="off"
                         value={newCustomCategoryName}
                         onChange={(event) => setNewCustomCategoryName(event.target.value)}
                         maxLength={40}
@@ -4362,6 +4396,11 @@ function App() {
                       Add category
                     </button>
                   </form>
+                  ) : (
+                    <button type="button" onClick={openUpgrade} className="button-primary flex w-full items-center justify-center gap-2 sm:w-auto" data-plus-feature="add-category">
+                      Add category <PlusBadge />
+                    </button>
+                  )}
 
                   {categoryError ? <FormMessage>{categoryError}</FormMessage> : null}
                   {categoryStatus ? <SuccessMessage>{categoryStatus}</SuccessMessage> : null}
@@ -4396,7 +4435,7 @@ function App() {
                           {renamingCategory === category ? (
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                               <Field label="Rename category">
-                                <input
+                                <input autoComplete="off"
                                   value={renameCategoryDraft}
                                   onChange={(event) => setRenameCategoryDraft(event.target.value)}
                                   maxLength={40}
@@ -4546,7 +4585,9 @@ function App() {
                   </button>
                 </div>
               ) : null}
-              <PlanningHorizonSummary horizon={planningHorizon} formatCurrency={formatCurrency} onView={openPlanningHorizon} />
+              <PlusCompactGate feature="horizon-summary" title="Planning horizon" description="See your Repeating items across future pay periods.">
+                <PlanningHorizonSummary horizon={planningHorizon} formatCurrency={formatCurrency} onView={openPlanningHorizon} />
+              </PlusCompactGate>
               {payPeriod ? (
                 <div className="mb-4 leftly-shell-soft p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -4622,11 +4663,13 @@ function App() {
           {activeTab === 'history' ? (
             <SectionShell title="History" description="Review finished pay periods saved on this device.">
               <MoreBackBar onBack={openMoreMenu} />
-              <HistoryInsightsSummaryCard
-                insights={payPeriodInsights}
-                formatCurrency={formatCurrency}
-                onViewInsights={openPayPeriodInsights}
-              />
+              <PlusCompactGate feature="history-insights" title="Pay period insights" description="See averages and trends across your finished pay periods. Your saved History stays below.">
+                <HistoryInsightsSummaryCard
+                  insights={payPeriodInsights}
+                  formatCurrency={formatCurrency}
+                  onViewInsights={openPayPeriodInsights}
+                />
+              </PlusCompactGate>
               {historyStartSnapshot ? (
                 <div className="mb-5">
                   <StartFromHistoryPanel

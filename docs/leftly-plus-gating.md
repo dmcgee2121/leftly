@@ -46,7 +46,29 @@ Approved by Donavan. Leftly Plus is a one-time, Android-only in-app purchase. Th
 - Trends & habits (`trends`) and 4-week cash flow (`cashflow`): locked card only (derived look-ahead, nothing user-entered). `forecast` and the other derived values are still computed, because the free Upcoming list uses them.
 - Import transactions (`import`): the import tool is hidden, but "Undo last import" stays (`ImportUndoOnly`). Already-imported expenses stay in Money Out and merchant rules stay stored.
 - More > More tools: the Debt payoff, Trends & habits and Import rows show a Plus badge when locked. They are never hidden, and tapping one opens the locked card.
-- Not gated here (PR-E): Plans cards and overlays.
+- Plans cards and overlays are gated in PR-E, below.
+
+## Gated Plans cards (PR-E)
+
+`PLUS_GATING_ENABLED` is still `false`, so nobody sees these locked. When locked, each look-ahead card is replaced by a compact locked card (`PlusLockedCard` / `PlusCompactGate` in `PlusGate.tsx`: title, one-line benefit, Plus badge, "See Leftly Plus" button that calls `openUpgrade()`). Gating only hides UI: forecast, horizon, insights and totals are still computed exactly as before, nothing is written to storage, and Money left over, the paycheck sheet, backups and exports are untouched.
+
+Locked (`data-plus-feature`): Plans "Next paycheck plan" hero (`forecast-hero`), Paycheck planner (`planner`), 4-week cash flow card (`cashflow-card`), Planning horizon card (`horizon`) and the Planning horizon summary on Repeating items (`horizon-summary`), the Debt payoff card on Plans (`debt-card`), the calendar inside "View budget details" (`calendar`), and the forecast and category-target smart insights (one `insights` locked card). `openForecast()` and `openPlanningHorizon()` open the upgrade sheet instead of the overlay when locked. The unused `NextPaycheckForecastCard` ("Cash flow forecast") is gated inside the component in case it is wired in later.
+
+Still free on Plans: Savings goals card, Spending breakdown, Bill payment progress, Category targets view, the allocation block in "View budget details", the paycheck sheet and Money Out, Upcoming, and the overdue, due-soon and top-category insights.
+
+Choices where this doc was ambiguous: "forecast and target smart insights" means exactly `forecast-shortfall`, `forecast-cushion`, `targets-over` and `targets-close` (`PLUS_INSIGHT_IDS` in `smartInsights.ts`); "Overview forecast hero" is the Plans "Next paycheck plan" hero, because the Overview's Money left over hero is free; the Category targets progress card in "This paycheck in detail" stays free because it shows targets already set (only creating or editing targets is Plus).
+
+## Gated categories, targets and History (PR-F)
+
+`PLUS_GATING_ENABLED` is still `false`. When locked:
+
+- Gated: the "Add category" button in Manage categories (shows a Plus badge, opens the upgrade sheet, the name field is hidden; `handleCreateCustomCategory` also returns early). The "Set target" / "Edit target" button on each category card (Plus badge, opens the upgrade sheet; `startEditingCategoryTarget` and `saveCategoryTarget` also return early). The History "Search History" box (replaced by a compact locked card; the query is forced empty so the full list always shows). The History "Pay period insights" summary card and `openPayPeriodInsights` (upgrade sheet instead of the overlay).
+- Deliberately left open: existing custom categories and targets stay visible, counted in every total, and usable on bills, expenses, Quick Add, Repeating items and setup pickers. Rename and Delete of custom categories, and "Remove target", stay allowed. The Category targets progress card and category bars stay free. The History list, sorting, History detail, Start from History and CSV/JSON export stay free. Backup restore, JSON import, CSV import mapping, Start New Pay Period (carrying existing targets) and Start from History write categories and targets directly into state and are not gated. Built-in categories are unchanged.
+- No other screen creates a category or sets a target: Quick Add, setup and import only pick existing categories.
+
+## Data-safety tests (PR-G)
+
+`tests/plusDataSafety.test.ts` runs the same code twice, once with `isPlus` true and once with the test-only lock (`isPlus` false, asserted each time) and a frozen clock, and requires identical results. It covers: JSON backup, cloud snapshot and restore round trip of a rich data set (bills, expenses, repeating items, History, custom categories with targets, debts, goals, subscriptions); Safe to spend, Money left over, Money Out and target progress on the paycheck-sheet fixture and on a custom-category/target/debt fixture; lapsed-user reads of debts, categories, targets and History; JSON and CSV export bytes; and that the lock, debug and cache keys never appear in a backup, cloud snapshot, emergency backup or phone copy, and are untouched by restore and re-saves. The e2e suite also waits for the launch splash to leave after every reload (`reloadAndSettle`) so width checks never measure under it.
 
 ### Test-only lock
 

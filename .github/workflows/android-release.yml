@@ -5,6 +5,8 @@ name: Build Android release AAB
 # Without them it still builds, but signs with the public debug key and labels the file NOT-FOR-PLAY.
 on:
   workflow_dispatch:
+  push: # TEMPORARY-PROOF-TRIGGER: remove before merge
+    branches: [lft-089-play-release-mechanics]
 
 permissions:
   contents: read

@@ -71,3 +71,9 @@ For quick installs on a phone without Android Studio:
 3. On the phone, download the `.apk` from that page, open it and allow "install unknown apps" for your browser when asked.
 
 Every test build is signed with the same fixed debug key (`android/app/leftly-debug.keystore`, intentionally not secret), so a new build installs over the previous one and keeps your data. If you previously installed a build made another way (for example from Android Studio on another computer), it is signed with a different key and has to be uninstalled once first. Uninstalling deletes the app's local data, so before you do: open the old app, go to More > Data & backup, export a JSON backup, and save it somewhere safe (not only inside the app). After installing the new APK, import that backup from the same screen. Do not uninstall without the owner's approval and a saved backup. These builds are for testing only and are not the Play Store release build.
+
+## Versioning and CI release builds (LFT-089)
+
+- `android/version.properties` holds `versionName`, the local `versionCode`, and `versionCodeCiBase`.
+- The manual **Build Android release AAB** workflow builds with `-PleftlyVersionCode=<versionCodeCiBase + run number>`, runs R8 (release only), and names the file `leftly-<versionName>-<versionCode>-<sha>.aab`. Without the four `ANDROID_UPLOAD_*` secrets it signs with the public debug key (`-PleftlyUnsignedRelease=true`) and labels the file `NOT-FOR-PLAY`.
+- Debug builds are not minified. See `docs/play-release-checklist.md` for the full release procedure.

@@ -380,6 +380,7 @@ function CloudBackupShell({
     : session
       ? 'No cloud snapshot yet'
       : 'Sign in to manage cloud snapshots'
+  const cloudStateLabel = isLoadingCloudBackup ? 'Loading' : cloudBackupState
   const cloudRestoreSummary = cloudBackupSummary ? formatCloudBackupSummary(cloudBackupSummary) : ''
   const cloudPreview = latestCloudBackup
     ? buildRestorePreview({ source: 'cloud', backup: latestCloudBackup.backup, current: backupSummary, sourceLabel: 'Latest cloud snapshot' })
@@ -423,8 +424,8 @@ function CloudBackupShell({
       </div>
 
       <div className="leftly-shell-faint grid gap-3 p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="text-sm font-semibold text-white">Account</p>
             <p className="mt-1 text-sm leading-6 text-slate-400">Sign in by email only if you want to use cloud backup.</p>
           </div>
@@ -511,15 +512,17 @@ function CloudBackupShell({
       </div>
 
       <div className="leftly-shell-soft grid gap-3 p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="text-sm font-semibold text-white">Cloud snapshot</p>
             <p className="mt-1 text-sm leading-6 text-slate-400">
               This is a manual backup, not live sync. Upload when you want to update the cloud copy.
             </p>
           </div>
-          <Badge muted>{isLoadingCloudBackup ? 'Loading' : cloudBackupState}</Badge>
+          {cloudStateLabel.length <= 16 ? <Badge muted>{cloudStateLabel}</Badge> : null}
         </div>
+        {/* A sentence is not a pill: long states sit under the text as a plain line that wraps at spaces. */}
+        {cloudStateLabel.length > 16 ? <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-300" data-testid="cloud-state-line">{cloudStateLabel}</p> : null}
 
         {cloudError ? <CloudMessage tone="danger">{cloudError}</CloudMessage> : null}
         {cloudNotice ? <CloudMessage tone={cloudNoticeTone}>{cloudNotice}</CloudMessage> : null}
@@ -704,5 +707,5 @@ function Badge({
   success?: boolean
 }) {
   const className = success ? 'leftly-chip-success' : muted ? 'leftly-chip-muted' : 'leftly-chip-default'
-  return <span className={`leftly-chip ${className}`}>{children}</span>
+  return <span className={`leftly-chip ${className} ${typeof children === 'string' && children.length <= 16 ? 'leftly-chip-count' : ''}`}>{children}</span>
 }

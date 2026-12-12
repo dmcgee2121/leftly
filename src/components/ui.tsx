@@ -130,6 +130,9 @@ export function EmptyState({
   )
 }
 
+/** Short status words ("Signed out", "Optional") stay on one line; longer or user-written text wraps at spaces. */
+const isShortLabel = (children: ReactNode) => typeof children === 'string' && children.length <= 16
+
 export function Badge({
   children,
   muted = false,
@@ -141,7 +144,7 @@ export function Badge({
 }) {
   const className = success ? 'leftly-chip-success' : muted ? 'leftly-chip-muted' : 'leftly-chip-default'
 
-  return <span className={`leftly-chip px-3 py-1 text-xs font-medium ${className}`}>{children}</span>
+  return <span className={`leftly-chip px-3 py-1 text-xs font-medium ${className} ${isShortLabel(children) ? 'leftly-chip-count' : ''}`}>{children}</span>
 }
 
 export function MiniStat({

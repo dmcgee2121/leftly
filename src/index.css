@@ -153,10 +153,11 @@
   }
 
   .leftly-chip {
-    @apply inline-flex max-w-full items-center [overflow-wrap:anywhere] text-left rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
+    @apply inline-block min-w-0 max-w-full [overflow-wrap:break-word] text-left rounded-[0.9rem] border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em];
   }
 
-  /* Short count pills such as "4 shown" or "3": never shrink, never wrap. */
+  /* Pills wrap at spaces first (break-word, so the smallest a pill can get is its longest word) and use a modest radius so a
+     two-line pill is a rounded rectangle, never a circle. Short labels ("Signed out", "3") are kept on one line: */
   .leftly-chip-count {
     @apply shrink-0 whitespace-nowrap;
   }

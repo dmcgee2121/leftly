@@ -372,5 +372,5 @@ function DataStatus({ label, value }: { label: string; value: string }) {
 }
 
 function Badge({ children }: { children: string }) {
-  return <span className="leftly-chip leftly-chip-muted px-3 py-1 text-xs font-medium">{children}</span>
+  return <span className={`leftly-chip leftly-chip-muted px-3 py-1 text-xs font-medium ${children.length <= 16 ? 'leftly-chip-count' : ''}`}>{children}</span>
 }

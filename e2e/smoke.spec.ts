@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { expectPillsLaidOutWell } from './pillLayout'
 
 const PHONE = { width: 390, height: 700 }
 const SHORT_DESKTOP = { width: 1295, height: 656 }
@@ -1798,6 +1799,39 @@ test.describe('phone', () => {
       }
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+  })
+
+  test('Chips and pills sit beside text without breaking words or turning into circles (LFT-088)', async ({ page }) => {
+    test.setTimeout(300000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loadDemo(page)
+    // Long, user-written names that sit in chips: they may wrap, but only at spaces first.
+    await page.evaluate(() => {
+      const templates = JSON.parse(localStorage.getItem('leftly.recurringTemplates') ?? '[]')
+      for (const template of templates) template.planName = 'Quarterly homeowners association plan'
+      localStorage.setItem('leftly.recurringTemplates', JSON.stringify(templates))
+      localStorage.setItem('leftly.customCategories', JSON.stringify(['Veterinary and pet care']))
+    })
+    await reloadAndSettle(page)
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.getByRole('button', { name: 'Go to Overview' }).click()
+      await expectPillsLaidOutWell(page, `overview ${size.width}`)
+      await page.getByRole('button', { name: 'Go to Money Out' }).click()
+      await expectPillsLaidOutWell(page, `money out ${size.width}`)
+      await page.getByRole('button', { name: 'Go to Plans' }).click()
+      await expectPillsLaidOutWell(page, `plans ${size.width}`)
+      for (const menu of ['Paycheck', 'Repeating items', 'History', 'Data & backup', 'Help', 'Subscriptions', 'Categories', 'Accounts', 'Savings goals', 'Debt payoff', 'Trends & habits']) {
+        await openMore(page)
+        await clickMenu(page, menu)
+        await expectPillsLaidOutWell(page, `${menu} ${size.width}`)
+      }
     }
   })
 
